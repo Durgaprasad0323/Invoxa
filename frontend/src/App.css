@@ -7200,57 +7200,16 @@ code {
   }
 }
 
-/* ---- STICKY ONE-SCREEN LIVE PREVIEW & FUTURISTIC ANIMATIONS ---- */
-@keyframes invoxaFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes invoxaScaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.97) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.workspace-view-container {
-  animation: invoxaFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.purchase-modal,
-.saved-invoice-modal,
-.action-menu-popover {
-  animation: invoxaScaleIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.swipe-row-clickable {
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.12s ease;
-}
-
-.swipe-row-clickable:hover {
-  background: #f0fdf4 !important;
-}
-
+/* ---- STICKY LIVE PREVIEW & EMBEDDED TEMPLATE STUDIO ---- */
 .editor-layout.mode-split {
   align-items: start;
 }
 
 .editor-layout.mode-split .preview-panel {
   position: sticky;
-  top: 66px;
+  top: 68px;
   align-self: start;
-  max-height: calc(100vh - 78px);
+  max-height: calc(100vh - 82px);
   overflow-y: auto;
   padding-right: 2px;
   scrollbar-width: thin;
@@ -7261,30 +7220,6 @@ code {
   top: auto !important;
 }
 
-/* Scale live invoice preview cleanly so the entire invoice fits on one screen in Split View */
-.editor-layout.mode-split .preview-panel .invoice-preview-wrapper {
-  padding: 8px !important;
-}
-
-.editor-layout.mode-split .preview-panel .invoice-document,
-.editor-layout.mode-split .preview-panel .inv {
-  zoom: 0.66;
-}
-
-@media (min-width: 1480px) {
-  .editor-layout.mode-split .preview-panel .invoice-document,
-  .editor-layout.mode-split .preview-panel .inv {
-    zoom: 0.76;
-  }
-}
-
-@media (max-width: 1200px) {
-  .editor-layout.mode-split .preview-panel .invoice-document,
-  .editor-layout.mode-split .preview-panel .inv {
-    zoom: 0.56;
-  }
-}
-
 .editor-mode-switch {
   margin-left: 4px;
 }
@@ -7292,7 +7227,6 @@ code {
 .editor-embedded-templates {
   max-width: 1400px;
   margin: 0 auto;
-  animation: invoxaFadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .editor-embedded-templates .tm-head-compact {
@@ -7304,10 +7238,6 @@ code {
     position: static;
     max-height: none;
     overflow-y: visible;
-  }
-  .editor-layout.mode-split .preview-panel .invoice-document,
-  .editor-layout.mode-split .preview-panel .inv {
-    zoom: 1;
   }
 }
 

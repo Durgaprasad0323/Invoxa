@@ -661,8 +661,8 @@ export default function InvoiceEditor({
       {/* Top Action Toolbar */}
       <div className="editor-toolbar">
         <div className="toolbar-left">
-          <button type="button" className="row-action-btn" onClick={() => onBack?.(currentInvoice)} title="Back" aria-label="Back">
-            <Icon name="arrowLeft" size={16} />
+          <button type="button" className="back-link-btn" onClick={() => onBack?.(currentInvoice)} title="Back">
+            <Icon name="arrowLeft" size={15} /> Back
           </button>
           <div className="invoice-title-pill">
             <strong>{currentInvoice.invoiceNumber}</strong>

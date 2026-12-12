@@ -1926,42 +1926,39 @@ export default function TemplateMixer({
             <div className="bb" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ display: 'inline-flex', gap: 6, background: '#f8fafc', border: '1px solid #e2e8f0', padding: '4px 6px', borderRadius: 8 }}>
                 <button
-                  type="button"
-                  className="row-action-btn"
+                  className="chip"
                   onClick={handleUndo}
                   disabled={!canUndo}
-                  title="Undo"
-                  aria-label="Undo"
+                  title="Undo last change"
+                  style={{ padding: '4px 10px', fontSize: '13px', fontWeight: 600 }}
                 >
-                  <Icon name="undo" size={15} />
+                  ↶ Undo
                 </button>
                 <button
-                  type="button"
-                  className="row-action-btn"
+                  className="chip"
                   onClick={handleRedo}
                   disabled={!canRedo}
-                  title="Redo"
-                  aria-label="Redo"
+                  title="Redo change"
+                  style={{ padding: '4px 10px', fontSize: '13px', fontWeight: 600 }}
                 >
-                  <Icon name="redo" size={15} />
+                  ↷ Redo
                 </button>
                 <button
                   type="button"
-                  className="row-action-btn"
+                  className="chip"
                   onClick={handleRevertToDraft}
-                  title="Revert to Draft"
-                  aria-label="Revert to Draft"
+                  title="Revert back to initial draft"
+                  style={{ color: '#dc2626', fontWeight: 600, padding: '4px 10px', fontSize: '13px' }}
                 >
-                  <Icon name="clock" size={15} />
+                  <Icon name="clock" size={15} /> Revert to Draft
                 </button>
                 <button
-                  type="button"
-                  className="row-action-btn"
+                  className="chip"
                   onClick={handleResetToStarter}
-                  title="Reset to Starter"
-                  aria-label="Reset to Starter"
+                  title="Reset layout and design back to starter defaults"
+                  style={{ color: '#0284c7', fontWeight: 600, padding: '4px 10px', fontSize: '13px' }}
                 >
-                  <Icon name="refresh" size={15} />
+                  ⟲ Reset to Starter
                 </button>
               </div>
             </div>
@@ -1969,30 +1966,41 @@ export default function TemplateMixer({
 
           {/* Action Steps Bar */}
           <div id="actBar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button className="chip" onClick={() => { setModalStep(1); setModalOpen(true); }} title="Fill invoice details">
-              <Icon name="edit" size={14} /> Details
+            <button className="chip" onClick={() => { setModalStep(1); setModalOpen(true); }}>
+              <Icon name="edit" size={15} /> 1 Fill details
             </button>
-            <button className="chip" onClick={() => { setModalStep(2); setModalOpen(true); }} title="Edit text directly on preview">
-              <Icon name="fileText" size={14} /> Edit Text
+            <button className="chip" onClick={() => { setModalStep(2); setModalOpen(true); }}>
+              <Icon name="fileText" size={15} /> 2 Preview &amp; Edit
             </button>
             <button
-              type="button"
-              className="row-action-btn"
+              className="chip cuPri"
               onClick={handleDownloadPdf}
               disabled={pdfGenerating}
-              title={pdfGenerating ? 'Generating PDF…' : 'Download PDF'}
-              aria-label="Download PDF"
             >
               <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
+              {pdfGenerating ? 'Generating PDF…' : 'Download PDF'}
             </button>
             <button
-              className="btn-primary-action"
+              className="chip mixer-inline-save"
               onClick={handleSaveInvoice}
               disabled={isSaving}
-              title="Save invoice"
+              style={{
+                background: '#15865a',
+                color: '#ffffff',
+                fontWeight: 700,
+                padding: '6px 16px',
+                borderRadius: 8,
+                border: 'none',
+                cursor: isSaving ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: '0 2px 8px rgba(21,134,90,0.25)'
+              }}
+              title="Save this invoice to your list of invoices"
             >
               <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-              {isSaving ? 'Saving…' : 'Save'}
+              {isSaving ? 'Saving…' : 'Save Invoice'}
             </button>
           </div>
 
