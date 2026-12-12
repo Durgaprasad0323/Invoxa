@@ -4,6 +4,7 @@ import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
 import Icon from './ui/Icon'
+import ActionMenu from './ui/ActionMenu'
 
 const localDateValue = () => {
   const date = new Date()
@@ -657,109 +658,86 @@ export default function InvoiceEditor({
       {/* Top Action Toolbar */}
       <div className="editor-toolbar">
         <div className="toolbar-left">
-          <button className="back-link-btn" onClick={() => onBack?.(currentInvoice)}>
-            {originTab === 'templates'
-              ? 'Back to Template & Mixers'
-              : originTab === 'einvoices'
-                ? 'Back to E-Invoices'
-                : originTab === 'ewaybills'
-                  ? 'Back to E-Way Bills'
-                  : originTab === 'quotations' || documentType !== 'invoice'
-                    ? 'Back to Quotations'
-                    : 'Back to Invoices'}
+          <button type="button" className="back-link-btn" onClick={() => onBack?.(currentInvoice)} title="Back">
+            <Icon name="arrowLeft" size={15} /> Back
           </button>
           <div className="invoice-title-pill">
-            <span>Editing:</span>
             <strong>{currentInvoice.invoiceNumber}</strong>
           </div>
         </div>
 
-        {/* Undo / Redo / Revert / Reset Buttons */}
+        {/* Compact Icon Undo / Redo & View Switcher */}
         <div className="toolbar-history">
           <button
-            className="history-btn"
+            type="button"
+            className="row-action-btn"
             onClick={handleUndo}
             disabled={!canUndo}
-            title="Undo last change"
+            title="Undo"
+            aria-label="Undo"
           >
-            ↶ Undo
-          </button>
-          <button
-            className="history-btn"
-            onClick={handleRedo}
-            disabled={!canRedo}
-            title="Redo change"
-          >
-            ↷ Redo
+            <Icon name="undo" size={15} />
           </button>
           <button
             type="button"
-            className="history-btn revert"
-            onClick={handleRevert}
-            title="Revert back to initial AI draft"
+            className="row-action-btn"
+            onClick={handleRedo}
+            disabled={!canRedo}
+            title="Redo"
+            aria-label="Redo"
           >
-            <Icon name="clock" size={15} /> Revert to Draft
+            <Icon name="redo" size={15} />
           </button>
-          <button
-            className="history-btn reset"
-            onClick={handleResetToStarter}
-            title="Reset to starter defaults"
-            style={{ color: '#0284c7' }}
-          >
-            <Icon name="refresh" size={15} /> Reset to Starter
-          </button>
-        </div>
-
-        {/* View Switchers & Export Actions */}
-        <div className="toolbar-right">
           <div className="view-toggle-group">
             <button
+              type="button"
               className={`view-btn ${viewMode === 'split' ? 'active' : ''}`}
               onClick={() => setViewMode('split')}
             >
-              Split View
+              Split
             </button>
             <button
+              type="button"
               className={`view-btn ${viewMode === 'edit' ? 'active' : ''}`}
               onClick={() => setViewMode('edit')}
             >
-              Edit Form
+              Edit
             </button>
             <button
+              type="button"
               className={`view-btn ${viewMode === 'preview' ? 'active' : ''}`}
               onClick={() => setViewMode('preview')}
             >
               Preview
             </button>
           </div>
+        </div>
 
+        {/* Primary Save + PDF icon + 3-dot Menu */}
+        <div className="toolbar-right">
           <button
-            className="secondary-btn whatsapp-share-btn"
-            onClick={handleWhatsAppShare}
-            style={{
-              background: '#25D366',
-              color: '#fff',
-              border: 'none',
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              borderRadius: 6,
-              padding: '7px 13px',
-              cursor: 'pointer'
-            }}
-            title={`Share ${documentTypeLabel} via WhatsApp`}
+            type="button"
+            className="row-action-btn"
+            onClick={() => onPrint?.(currentInvoice)}
+            title={`Download ${documentTypeLabel} PDF / Print`}
+            aria-label="Download PDF"
           >
-            <Icon name="message" size={16} /> Share on WhatsApp
+            <Icon name="printer" size={15} />
           </button>
 
-          <button className="secondary-btn print-btn" onClick={() => onPrint?.(currentInvoice)}>
-            <Icon name="printer" size={16} /> Download {documentTypeLabel} PDF / Print
+          <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
+            {isSavingInvoice ? 'Saving…' : 'Save'}
           </button>
 
-          <button type="button" className="primary-btn save-btn" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
-            {isSavingInvoice ? 'Saving...' : `Save ${documentTypeLabel}`}
-          </button>
+          <ActionMenu
+            label="More document actions"
+            items={[
+              { label: 'Share WhatsApp', icon: 'whatsapp', onClick: handleWhatsAppShare },
+              { label: 'Download PDF / Print', icon: 'download', onClick: () => onPrint?.(currentInvoice) },
+              { label: 'Revert to Draft', icon: 'clock', onClick: handleRevert },
+              { label: 'Reset to Starter', icon: 'refresh', onClick: handleResetToStarter }
+            ]}
+          />
         </div>
       </div>
 

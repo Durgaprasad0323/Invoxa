@@ -184,9 +184,11 @@ export default function InvoicesView({
     const q = searchQuery.toLowerCase().trim()
     const matchesSearch =
       !q ||
-      inv.invoiceNumber.toLowerCase().includes(q) ||
-      inv.client?.name.toLowerCase().includes(q) ||
-      inv.client?.city?.toLowerCase().includes(q)
+      String(inv.invoiceNumber || '').toLowerCase().includes(q) ||
+      String(inv.client?.name || '').toLowerCase().includes(q) ||
+      String(inv.client?.city || '').toLowerCase().includes(q) ||
+      String(inv.client?.phone || '').toLowerCase().includes(q) ||
+      String(inv.status || '').toLowerCase().includes(q)
 
     return matchesStatus && matchesSearch
   })

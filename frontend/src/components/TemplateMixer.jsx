@@ -1275,62 +1275,23 @@ export default function TemplateMixer({
         </div>
       )}
 
-      {/* Header with Formula */}
-      <div className="tm-head">
-        <div>
+      {/* Compact Mixer Header */}
+      <div className="tm-head tm-head-compact">
+        <div className="tm-head-row">
           {onNavigateToInvoices && (
             <button
               type="button"
-              className="chip"
+              className="btn-secondary-action"
               onClick={() => onNavigateToInvoices(cuDocType)}
-              style={{
-                marginBottom: 10,
-                background: '#ffffff',
-                border: '1px solid #cbd5e1',
-                fontWeight: 700,
-                color: '#1e293b',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 14px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                boxShadow: '0 1px 4px rgba(0,0,0,0.06)'
-              }}
             >
-              <Icon name="arrowLeft" size={14} /> Back to {cuDocType === 'quote' ? 'Quotations' : 'Invoices'}
+              <Icon name="arrowLeft" size={14} /> Back
             </button>
           )}
-          <span className="label">Dynamic Design Engine</span>
-          <h1>Invoice Template &amp; Mixers</h1>
-          <p className="muted" style={{ marginTop: 6, fontSize: '0.95rem' }}>
-            Customize layouts, brand palettes, Indian fonts, company seals, and live payment ribbons for your invoices.
-          </p>
+          <div>
+            <h1>Templates</h1>
+            <p className="muted">Pick a design, customize colors, and fill details.</p>
+          </div>
         </div>
-        <div className="tm-stats">
-          <div className="tm-stat"><span className="label">Starters</span><b>19</b></div>
-          <div className="tm-stat"><span className="label">Layouts</span><b>10</b></div>
-          <div className="tm-stat"><span className="label">Palettes</span><b>64</b></div>
-          <div className="tm-stat"><span className="label">Font pairs</span><b>{FONTPAIRS.length}</b></div>
-          <div className="tm-stat"><span className="label">Languages</span><b>10</b></div>
-        </div>
-      </div>
-
-      {/* Combinations Equation Bar */}
-      <div className="tm-formula">
-        <div className="tm-fx"><span className="label">Layouts</span><b>10</b></div>
-        <span className="tm-op">×</span>
-        <div className="tm-fx"><span className="label">Font pairs</span><b>{FONTPAIRS.length}</b></div>
-        <span className="tm-op">×</span>
-        <div className="tm-fx"><span className="label">Palettes</span><b>64</b></div>
-        <span className="tm-op">×</span>
-        <div className="tm-fx"><span className="label">Art styles</span><b>7</b></div>
-        <span className="tm-op">×</span>
-        <div className="tm-fx"><span className="label">Paper finishes</span><b>7</b></div>
-        <span className="tm-op">×</span>
-        <div className="tm-fx"><span className="label">Table styles</span><b>6</b></div>
-        <span className="tm-op">=</span>
-        <div className="tm-fx res"><span className="label">Combinations</span><b>67 lakh+</b></div>
       </div>
 
       {/* Mobile Mixer View Switcher (Visible on mobile/tablet) */}
@@ -1341,7 +1302,7 @@ export default function TemplateMixer({
           onClick={() => setMobileMixerTab('controls')}
           aria-pressed={mobileMixerTab === 'controls'}
         >
-           Customize &amp; Starters
+          Customize
         </button>
         <button
           type="button"
@@ -1349,7 +1310,7 @@ export default function TemplateMixer({
           onClick={() => setMobileMixerTab('stage')}
           aria-pressed={mobileMixerTab === 'stage'}
         >
-           Live Invoice Preview
+          Preview
         </button>
         <button
           type="button"
@@ -1360,7 +1321,7 @@ export default function TemplateMixer({
           }}
           aria-pressed={modalOpen}
         >
-           Split View
+          Fill Details
         </button>
       </div>
 

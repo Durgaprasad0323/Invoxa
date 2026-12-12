@@ -38,8 +38,9 @@ export default function QuotationsView({
     const search = searchQuery.toLowerCase().trim()
     const matchesSearch =
       !search ||
-      q.quoteNumber.toLowerCase().includes(search) ||
-      q.client?.name.toLowerCase().includes(search)
+      String(q.quoteNumber || '').toLowerCase().includes(search) ||
+      String(q.client?.name || '').toLowerCase().includes(search) ||
+      String(q.client?.city || '').toLowerCase().includes(search)
 
     return matchesFilter && matchesSearch
   })

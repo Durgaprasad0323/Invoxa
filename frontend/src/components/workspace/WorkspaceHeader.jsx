@@ -5,8 +5,7 @@ export default function WorkspaceHeader({
   activeTab,
   onNewInvoice,
   onNewQuotation,
-  onOpenPos,
-  onOpenTemplates,
+  onSearchSubmit,
   searchQuery,
   setSearchQuery,
   onToggleMobileMenu
@@ -57,17 +56,42 @@ export default function WorkspaceHeader({
         </span>
       </div>
 
-      {/* Center Search Bar */}
-      <div className="swipe-search-container">
-        <span className="search-icon" aria-hidden="true"><Icon name="search" size={17} /></span>
+      {/* Compact Search Bar */}
+      <form
+        className="swipe-search-container"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSearchSubmit?.()
+        }}
+      >
+        <span className="search-icon" aria-hidden="true"><Icon name="search" size={15} /></span>
         <input
           type="text"
           className="swipe-search-input"
-          placeholder="Search invoices, customers, HSN..."
+          placeholder={
+            activeTab === 'customers' ? 'Search customers...' :
+            activeTab === 'products' ? 'Search products...' :
+            activeTab === 'payments' ? 'Search payments...' :
+            activeTab === 'purchases' ? 'Search purchases...' :
+            activeTab === 'expenses' ? 'Search expenses...' :
+            activeTab === 'quotations' ? 'Search quotes...' :
+            activeTab === 'inventory' ? 'Search stock...' :
+            'Search invoices...'
+          }
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
-      </div>
+        {searchQuery && (
+          <button
+            type="button"
+            className="search-clear-btn"
+            aria-label="Clear search"
+            onClick={() => setSearchQuery('')}
+          >
+            <Icon name="x" size={13} />
+          </button>
+        )}
+      </form>
 
       {/* Right Action Buttons */}
       <div className="swipe-header-right">

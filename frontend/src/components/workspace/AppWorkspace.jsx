@@ -617,8 +617,12 @@ export default function AppWorkspace({
           activeTab={activeTab}
           onNewInvoice={() => onNewInvoice()}
           onNewQuotation={() => onNewQuotation()}
-          onOpenPos={() => setActiveTab('pos')}
-          onOpenTemplates={() => setActiveTab('templates')}
+          onSearchSubmit={() => {
+            const searchableTabs = ['invoices', 'quotations', 'customers', 'products', 'payments', 'purchases', 'expenses', 'inventory', 'credit-notes', 'einvoices', 'ewaybills', 'invite-users']
+            if (!searchableTabs.includes(activeTab) && searchQuery.trim()) {
+              setActiveTab('invoices')
+            }
+          }}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           onToggleMobileMenu={() => setMobileMenuOpen(prev => !prev)}
