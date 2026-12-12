@@ -202,17 +202,6 @@ export default function WorkspaceSidebar({
       {/* Fixed Stable Bottom Section */}
       <div className="swipe-sidebar-footer">
         <div className="sidebar-fixed-nav">
-          {/* Team */}
-          <div
-            className={`nav-item ${activeTab === 'invite-users' ? 'active' : ''}`}
-            onClick={() => handleNav('invite-users')}
-          >
-            <div className="nav-item-left">
-              <span className="nav-icon"><Icon name="userPlus" /></span>
-              <span className="nav-label">Team</span>
-            </div>
-          </div>
-
           {/* Settings */}
           <div
             className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
@@ -221,17 +210,6 @@ export default function WorkspaceSidebar({
             <div className="nav-item-left">
               <span className="nav-icon"><Icon name="settings" /></span>
               <span className="nav-label">Settings</span>
-            </div>
-          </div>
-
-          {/* Refer */}
-          <div
-            className={`nav-item ${activeTab === 'refer' ? 'active' : ''}`}
-            onClick={() => handleNav('refer')}
-          >
-            <div className="nav-item-left">
-              <span className="nav-icon"><Icon name="gift" /></span>
-              <span className="nav-label">Refer &amp; Earn</span>
             </div>
           </div>
         </div>
