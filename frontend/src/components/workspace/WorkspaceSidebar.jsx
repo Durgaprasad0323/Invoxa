@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import Icon from '../ui/Icon'
+import KrinvoiceLogo from '../ui/KrinvoiceLogo'
 
 export default function WorkspaceSidebar({
   activeTab,
@@ -33,6 +34,9 @@ export default function WorkspaceSidebar({
     <aside className={`swipe-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       {/* Brand & Company Switcher */}
       <div className="swipe-sidebar-header">
+        <div className="sidebar-krin-brand">
+          <KrinvoiceLogo size={22} />
+        </div>
         <div className="company-badge-row">
           <div className="company-avatar">{userInitials}</div>
           <div className="company-info" style={{ overflow: 'hidden' }}>

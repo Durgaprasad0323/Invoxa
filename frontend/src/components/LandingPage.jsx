@@ -1,5 +1,6 @@
 import React from 'react'
 import Icon from './ui/Icon'
+import KrinvoiceLogo, { KrinvoiceMark } from './ui/KrinvoiceLogo'
 
 export default function LandingPage({
   onCreateInvoice,
@@ -52,10 +53,15 @@ export default function LandingPage({
   return (
     <div className="landing-page">
       {/* HERO SECTION */}
-      <section className="hero-section" id="home">
+      <section className="hero-section krin-hero" id="home">
+        <div className="krin-hero-bg" aria-hidden="true">
+          <div className="krin-grid-overlay" />
+          <div className="krin-orb krin-orb-one" />
+          <div className="krin-orb krin-orb-two" />
+        </div>
         <div className="hero-content">
           <div className="announcement">
-            <Icon name="checkCircle" size={15} /> Simple billing for your business
+            <Icon name="sparkles" size={14} /> Next-Gen GST Billing by Krinvoice
           </div>
 
           <h1>
@@ -99,9 +105,9 @@ export default function LandingPage({
             <div className="invoice-top">
               <div>
                 <span className="invoice-small">LIVE PREVIEW</span>
-                <h3>Invoxa Enterprise</h3>
+                <h3>Krinvoice Enterprise</h3>
               </div>
-              <div className="invoice-logo">I</div>
+              <div className="invoice-logo krin-preview-mark"><KrinvoiceMark size={24} /></div>
             </div>
 
             <div className="invoice-number">
@@ -147,7 +153,7 @@ export default function LandingPage({
             </div>
 
             <div className="invoice-footer">
-              <span><Icon name="checkCircle" size={14} /> Created with Invoxa</span>
+              <span><Icon name="checkCircle" size={14} /> Created with Krinvoice</span>
               <span>PDF Ready</span>
             </div>
           </div>
@@ -230,7 +236,7 @@ export default function LandingPage({
         <div>
           <span className="eyebrow">START SMARTER BILLING</span>
           <h2>Spend less time creating invoices.</h2>
-          <p>Make your business billing and GST management 10x faster with Invoxa.</p>
+          <p>Make your business billing and GST management 10x faster with Krinvoice.</p>
         </div>
         <button type="button" onClick={onCreateInvoice} className="cta-button">
           Create Invoice Now <Icon name="arrowUpRight" size={16} />
@@ -240,13 +246,12 @@ export default function LandingPage({
       {/* FOOTER */}
       <footer className="footer">
         <div className="brand">
-          <span className="brand-icon">I</span>
-          <span>Invoxa<span className="brand-dot">.</span></span>
+          <KrinvoiceLogo size={26} />
         </div>
 
         <p>Smarter invoicing. Simpler business.</p>
 
-        <span> 2026 Invoxa. All rights reserved.</span>
+        <span>© 2026 Krinvoice. All rights reserved.</span>
       </footer>
     </div>
   )

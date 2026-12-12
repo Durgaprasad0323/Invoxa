@@ -1,4 +1,5 @@
 import React from 'react'
+import KrinvoiceLogo from './ui/KrinvoiceLogo'
 
 export default function Navbar({ currentView, setView, onOpenAuth, onNewInvoice }) {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
@@ -17,8 +18,7 @@ export default function Navbar({ currentView, setView, onOpenAuth, onNewInvoice 
   return (
     <nav className="navbar">
       <div className="brand" onClick={() => handleNavClick('home')} style={{ cursor: 'pointer' }}>
-        <span className="brand-icon">I</span>
-        <span>Invoxa<span className="brand-dot">.</span></span>
+        <KrinvoiceLogo size={28} />
       </div>
 
       <button

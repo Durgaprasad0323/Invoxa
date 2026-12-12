@@ -6,13 +6,17 @@
   --font-heading: 'Manrope', -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  --color-primary: #15865a;
-  --color-primary-dark: #0f6342;
-  --color-primary-light: #eaf6ef;
-  --color-text-main: #1e2e25;
-  --color-text-muted: #69786e;
-  --color-border: #e6ede8;
-  --color-bg-subtle: #f7faf8;
+  --color-obsidian: #090B1A;
+  --color-cobalt: #4F46E5;
+  --color-cobalt-light: #6366F1;
+  --color-cyan: #06B6D4;
+  --color-primary: #4F46E5;
+  --color-primary-dark: #3730A3;
+  --color-primary-light: #EEF2FF;
+  --color-text-main: #090B1A;
+  --color-text-muted: #5B6478;
+  --color-border: #E2E8F0;
+  --color-bg-subtle: #F7F8FC;
 }
 
 * {
@@ -7238,6 +7242,432 @@ code {
     position: static;
     max-height: none;
     overflow-y: visible;
+  }
+}
+
+/* ==========================================================================
+   KRINVOICE FUTURISTIC OBSIDIAN + ELECTRIC COBALT THEME & ANIMATIONS
+   ========================================================================== */
+@keyframes krinAuroraFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -18px, 0) scale(1.07); }
+}
+
+@keyframes krinGridDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 48px 48px; }
+}
+
+@keyframes krinGradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes krinCardFloat {
+  0%, 100% { transform: translateY(0px) rotateX(0deg); }
+  50% { transform: translateY(-10px) rotateX(1.5deg); }
+}
+
+@keyframes krinFloatBadge {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes krinViewReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes krinModalSpring {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes krinBtnSweep {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(240%) skewX(-18deg); }
+}
+
+/* Brand Logo */
+.krin-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  user-select: none;
+}
+
+.krin-logo-mark-wrap {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+}
+
+.krin-logo:hover .krin-logo-mark-wrap {
+  transform: scale(1.06) rotate(-2deg);
+  filter: drop-shadow(0 4px 12px rgba(79, 70, 229, 0.32));
+}
+
+.krin-logo-text {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #090B1A;
+}
+
+.sidebar-krin-brand {
+  padding: 2px 0 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.sidebar-krin-brand .krin-logo-text {
+  font-size: 1.05rem;
+}
+
+/* Futuristic Navbar */
+.navbar {
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+  position: sticky;
+  top: 0;
+  z-index: 900;
+}
+
+.nav-tab-btn.active {
+  color: #4F46E5 !important;
+}
+
+/* Futuristic Cyber Hero */
+.krin-hero {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 80% 20%, rgba(79, 70, 229, 0.06), transparent 52%),
+              radial-gradient(circle at 12% 80%, rgba(6, 182, 212, 0.06), transparent 48%),
+              #ffffff;
+}
+
+.krin-hero-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.krin-grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(9, 11, 26, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 11, 26, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 65% 40%, rgba(0, 0, 0, 0.85) 10%, transparent 72%);
+  animation: krinGridDrift 22s linear infinite;
+}
+
+.krin-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.42;
+  animation: krinAuroraFloat 10s ease-in-out infinite;
+}
+
+.krin-orb-one {
+  width: 340px;
+  height: 340px;
+  top: -70px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.38), rgba(99, 102, 241, 0.08));
+}
+
+.krin-orb-two {
+  width: 280px;
+  height: 280px;
+  bottom: -60px;
+  left: 6%;
+  animation-delay: -5s;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.28), rgba(79, 70, 229, 0.06));
+}
+
+.krin-hero .hero-content,
+.krin-hero .hero-visual {
+  position: relative;
+  z-index: 1;
+}
+
+.krin-hero .announcement {
+  background: rgba(238, 242, 255, 0.9);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  color: #3730A3;
+  animation: krinViewReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.krin-hero h1 {
+  color: #090B1A;
+  animation: krinViewReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+
+.krin-hero h1 span {
+  background: linear-gradient(120deg, #090B1A 0%, #4F46E5 50%, #06B6D4 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: krinGradientShift 6s ease infinite;
+}
+
+.krin-hero .hero-description {
+  animation: krinViewReveal 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+.krin-hero .hero-buttons {
+  animation: krinViewReveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.krin-hero .invoice-card {
+  border: 1px solid rgba(79, 70, 229, 0.18);
+  box-shadow:
+    0 24px 60px rgba(9, 11, 26, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  animation: krinCardFloat 5.5s ease-in-out infinite;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+}
+
+.krin-hero .invoice-card:hover {
+  box-shadow:
+    0 30px 70px rgba(79, 70, 229, 0.2),
+    0 0 0 1px rgba(79, 70, 229, 0.25) inset;
+}
+
+.krin-preview-mark {
+  background: #EEF2FF !important;
+  border: 1px solid rgba(79, 70, 229, 0.2);
+}
+
+.krin-hero .floating-label.label-one {
+  animation: krinFloatBadge 4.2s ease-in-out infinite;
+}
+
+.krin-hero .floating-label.label-two {
+  animation: krinFloatBadge 4.8s ease-in-out -2.1s infinite;
+}
+
+/* Primary Buttons: Obsidian + Electric Cobalt with Specular Sweep */
+.signup-btn,
+.primary-btn,
+.cta-button,
+.btn-primary-action,
+.primary-create-btn,
+.header-action-btn.primary-action-btn,
+.swipe-cta-btn,
+.promo-subscribe-btn,
+.plan-choose-button.plan-choose-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
+  border-color: #4F46E5 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.25) !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, filter 0.2s ease !important;
+}
+
+.signup-btn::after,
+.primary-btn::after,
+.cta-button::after,
+.btn-primary-action::after,
+.primary-create-btn::after,
+.header-action-btn.primary-action-btn::after,
+.swipe-cta-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.signup-btn:hover:not(:disabled)::after,
+.primary-btn:hover:not(:disabled)::after,
+.cta-button:hover:not(:disabled)::after,
+.btn-primary-action:hover:not(:disabled)::after,
+.primary-create-btn:hover:not(:disabled)::after,
+.header-action-btn.primary-action-btn:hover:not(:disabled)::after,
+.swipe-cta-btn:hover:not(:disabled)::after {
+  animation: krinBtnSweep 0.65s ease forwards;
+}
+
+.signup-btn:hover:not(:disabled),
+.primary-btn:hover:not(:disabled),
+.cta-button:hover:not(:disabled),
+.btn-primary-action:hover:not(:disabled),
+.primary-create-btn:hover:not(:disabled),
+.header-action-btn.primary-action-btn:hover:not(:disabled),
+.swipe-cta-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 10px 26px rgba(79, 70, 229, 0.36) !important;
+}
+
+/* Landing Feature / Step / Industry Cards */
+.feature-card,
+.step-card,
+.industry-card {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+.feature-card:hover,
+.step-card:hover,
+.industry-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(79, 70, 229, 0.35) !important;
+  box-shadow: 0 16px 36px rgba(9, 11, 26, 0.08), 0 0 0 1px rgba(79, 70, 229, 0.08) !important;
+}
+
+.feature-icon {
+  background: #EEF2FF !important;
+  color: #4F46E5 !important;
+  transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.feature-card:hover .feature-icon {
+  background: linear-gradient(135deg, #090B1A, #4F46E5) !important;
+  color: #ffffff !important;
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.step-number {
+  color: #4F46E5 !important;
+}
+
+.eyebrow {
+  color: #4F46E5 !important;
+}
+
+/* Workspace Obsidian + Electric Indigo Theme & Micro-Animations */
+.swipe-workspace-container {
+  background: #F4F6FB !important;
+}
+
+.workspace-view-container {
+  animation: krinViewReveal 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swipe-sidebar .nav-item.active,
+.swipe-sidebar .submenu-item.active {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.1), rgba(6, 182, 212, 0.06)) !important;
+  color: #090B1A !important;
+  box-shadow: inset 3px 0 0 #4F46E5 !important;
+}
+
+.swipe-sidebar .nav-item.active .nav-icon {
+  background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3) !important;
+}
+
+.swipe-search-container:focus-within {
+  border-color: #4F46E5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14) !important;
+}
+
+.filter-btn.active {
+  background: #090B1A !important;
+  border-color: #090B1A !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(9, 11, 26, 0.18);
+}
+
+.metric-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease !important;
+}
+
+.metric-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, #090B1A, #4F46E5, #06B6D4);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(79, 70, 229, 0.24);
+  box-shadow: 0 12px 28px rgba(9, 11, 26, 0.07) !important;
+}
+
+.metric-card:hover::before {
+  opacity: 1;
+}
+
+.metric-icon {
+  background: #EEF2FF !important;
+  color: #4F46E5 !important;
+}
+
+.purchase-modal,
+.saved-invoice-modal,
+.action-menu-popover {
+  animation: krinModalSpring 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swipe-table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.swipe-table tbody tr:hover {
+  background: #F5F7FF !important;
+}
+
+.payments-mini-btn.primary {
+  border-color: #4F46E5 !important;
+  background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
+  color: #ffffff !important;
+}
+
+.mobile-create-fab {
+  background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35) !important;
+}
+
+.mobile-bottom-nav button.active {
+  color: #4F46E5 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .krin-grid-overlay,
+  .krin-orb,
+  .krin-hero h1 span,
+  .krin-hero .invoice-card,
+  .krin-hero .floating-label,
+  .workspace-view-container,
+  .purchase-modal,
+  .saved-invoice-modal,
+  .action-menu-popover {
+    animation: none !important;
   }
 }
 
