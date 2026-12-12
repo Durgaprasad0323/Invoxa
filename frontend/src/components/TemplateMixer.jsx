@@ -1269,7 +1269,7 @@ export default function TemplateMixer({
                 opacity: 0.8
               }}
             >
-              ✕
+              <Icon name="x" size={16} />
             </button>
           </div>
         </div>
@@ -1911,7 +1911,7 @@ export default function TemplateMixer({
                     boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
                   }}
                 >
-                  ✕ Exit Edit Mode
+                  <Icon name="x" size={14} /> Exit Edit
                 </button>
               )}
             </div>
@@ -1924,41 +1924,52 @@ export default function TemplateMixer({
               <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{baseStarterName}</span>
             </div>
             <div className="bb" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ display: 'inline-flex', gap: 6, background: '#f8fafc', border: '1px solid #e2e8f0', padding: '4px 6px', borderRadius: 8 }}>
+              <div style={{ display: 'inline-flex', gap: 6, background: '#f8fafc', border: '1px solid #e2e8f0', padding: '4px 6px', borderRadius: 8, flexWrap: 'wrap' }}>
                 <button
-                  className="chip"
+                  type="button"
+                  className="chip tm-icon-chip"
                   onClick={handleUndo}
                   disabled={!canUndo}
                   title="Undo last change"
-                  style={{ padding: '4px 10px', fontSize: '13px', fontWeight: 600 }}
+                  aria-label="Undo last change"
+                  style={{ padding: '4px 9px', fontSize: '12px', fontWeight: 600 }}
                 >
-                  ↶ Undo
-                </button>
-                <button
-                  className="chip"
-                  onClick={handleRedo}
-                  disabled={!canRedo}
-                  title="Redo change"
-                  style={{ padding: '4px 10px', fontSize: '13px', fontWeight: 600 }}
-                >
-                  ↷ Redo
+                  <Icon name="undo" size={14} />
+                  <span className="tm-chip-label">Undo</span>
                 </button>
                 <button
                   type="button"
-                  className="chip"
-                  onClick={handleRevertToDraft}
-                  title="Revert back to initial draft"
-                  style={{ color: '#dc2626', fontWeight: 600, padding: '4px 10px', fontSize: '13px' }}
+                  className="chip tm-icon-chip"
+                  onClick={handleRedo}
+                  disabled={!canRedo}
+                  title="Redo change"
+                  aria-label="Redo change"
+                  style={{ padding: '4px 9px', fontSize: '12px', fontWeight: 600 }}
                 >
-                  <Icon name="clock" size={15} /> Revert to Draft
+                  <Icon name="redo" size={14} />
+                  <span className="tm-chip-label">Redo</span>
                 </button>
                 <button
-                  className="chip"
+                  type="button"
+                  className="chip tm-icon-chip"
+                  onClick={handleRevertToDraft}
+                  title="Revert back to initial draft"
+                  aria-label="Revert back to initial draft"
+                  style={{ color: '#dc2626', fontWeight: 600, padding: '4px 9px', fontSize: '12px' }}
+                >
+                  <Icon name="clock" size={14} />
+                  <span className="tm-chip-label">Revert</span>
+                </button>
+                <button
+                  type="button"
+                  className="chip tm-icon-chip"
                   onClick={handleResetToStarter}
                   title="Reset layout and design back to starter defaults"
-                  style={{ color: '#0284c7', fontWeight: 600, padding: '4px 10px', fontSize: '13px' }}
+                  aria-label="Reset to starter defaults"
+                  style={{ color: '#0284c7', fontWeight: 600, padding: '4px 9px', fontSize: '12px' }}
                 >
-                  ⟲ Reset to Starter
+                  <Icon name="refresh" size={14} />
+                  <span className="tm-chip-label">Reset</span>
                 </button>
               </div>
             </div>
@@ -1966,21 +1977,24 @@ export default function TemplateMixer({
 
           {/* Action Steps Bar */}
           <div id="actBar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button className="chip" onClick={() => { setModalStep(1); setModalOpen(true); }}>
-              <Icon name="edit" size={15} /> 1 Fill details
+            <button type="button" className="chip" onClick={() => { setModalStep(1); setModalOpen(true); }} title="Fill invoice details">
+              <Icon name="edit" size={15} /> Fill Details
             </button>
-            <button className="chip" onClick={() => { setModalStep(2); setModalOpen(true); }}>
-              <Icon name="fileText" size={15} /> 2 Preview &amp; Edit
+            <button type="button" className="chip" onClick={() => { setModalStep(2); setModalOpen(true); }} title="Preview and edit invoice">
+              <Icon name="fileText" size={15} /> Preview &amp; Edit
             </button>
             <button
+              type="button"
               className="chip cuPri"
               onClick={handleDownloadPdf}
               disabled={pdfGenerating}
+              title="Download PDF"
             >
               <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
-              {pdfGenerating ? 'Generating PDF…' : 'Download PDF'}
+              {pdfGenerating ? 'PDF…' : 'PDF'}
             </button>
             <button
+              type="button"
               className="chip mixer-inline-save"
               onClick={handleSaveInvoice}
               disabled={isSaving}
@@ -1988,19 +2002,19 @@ export default function TemplateMixer({
                 background: '#4F46E5',
                 color: '#ffffff',
                 fontWeight: 700,
-                padding: '6px 16px',
+                padding: '6px 14px',
                 borderRadius: 8,
                 border: 'none',
                 cursor: isSaving ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                boxShadow: '0 2px 8px rgba(21,134,90,0.25)'
+                boxShadow: '0 2px 8px rgba(79,70,229,0.28)'
               }}
               title="Save this invoice to your list of invoices"
             >
               <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-              {isSaving ? 'Saving…' : 'Save Invoice'}
+              {isSaving ? 'Saving…' : 'Save'}
             </button>
           </div>
 
@@ -2179,7 +2193,7 @@ export default function TemplateMixer({
                               }}
                               style={{ padding: '3px 8px', fontSize: '11px', marginTop: 4, background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5' }}
                             >
-                              ✕ Remove
+                              <Icon name="x" size={12} /> Remove
                             </button>
                           </div>
                         </div>
@@ -2574,10 +2588,13 @@ export default function TemplateMixer({
                       }}
                     />
                     <button
+                      type="button"
                       className="chip"
+                      title="Remove item"
+                      aria-label="Remove item"
                       onClick={() => setCuItems(prev => prev.filter((_, i) => i !== idx))}
                     >
-                      ✕
+                      <Icon name="x" size={14} />
                     </button>
                   </div>
                 ))}
@@ -2735,13 +2752,13 @@ export default function TemplateMixer({
                   </button>
                 )}
                 {modalStep === 2 && cuDocType !== 'invoice' && (
-                  <button type="button" className="chip" onClick={handleConvertQuoteToInvoice}>
-                    <Icon name="fileCheck" size={15} /> Convert to Invoice
+                  <button type="button" className="chip" onClick={handleConvertQuoteToInvoice} title="Convert to Invoice">
+                    <Icon name="fileCheck" size={15} /> Convert
                   </button>
                 )}
                 {modalStep === 2 && (
-                  <button type="button" className="chip" onClick={handleShareWhatsApp}>
-                    <Icon name="message" size={15} /> Share on WhatsApp
+                  <button type="button" className="chip" onClick={handleShareWhatsApp} title="Share on WhatsApp">
+                    <Icon name="message" size={15} /> WhatsApp
                   </button>
                 )}
                 {modalStep === 2 && (

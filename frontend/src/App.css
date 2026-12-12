@@ -7760,6 +7760,113 @@ code {
   }
 }
 
+/* ---- MOBILE POLISH (<= 768px & <= 640px) ---- */
+@media (max-width: 768px) {
+  .saved-invoice-modal {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: calc(100vh - 24px) !important;
+  }
+
+  .saved-invoice-modal-preview .invoice-document,
+  .saved-invoice-modal-preview .inv {
+    zoom: 0.56 !important;
+  }
+
+  .preview-toolbar-controls {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .preview-toolbar-controls select,
+  .preview-toolbar-controls button {
+    max-width: 100%;
+  }
+
+  .template-mixer-view .basebar {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+
+  .template-mixer-view #actBar {
+    gap: 6px !important;
+  }
+
+  .template-mixer-view #actBar .chip {
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .swipe-header {
+    height: auto !important;
+    min-height: 52px;
+    padding: 8px 12px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .swipe-header .swipe-search-container {
+    order: 3;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    height: 36px !important;
+  }
+
+  .swipe-header .header-actions {
+    margin-left: auto;
+    gap: 6px !important;
+  }
+
+  .swipe-header .header-actions .btn-primary-create {
+    padding: 6px 10px !important;
+    font-size: 12.5px !important;
+  }
+
+  .editor-toolbar {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .editor-toolbar .toolbar-left {
+    gap: 6px !important;
+  }
+
+  .editor-toolbar .editor-mode-switch .mode-btn {
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
+  }
+
+  .saved-invoice-modal-head {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  .saved-invoice-modal-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .saved-invoice-modal-preview {
+    padding: 10px !important;
+  }
+
+  .saved-invoice-modal-preview .invoice-document,
+  .saved-invoice-modal-preview .inv {
+    zoom: 0.44 !important;
+  }
+
+  .payments-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+
 
 
 
