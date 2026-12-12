@@ -111,7 +111,7 @@ export default function InvoiceEditor({
   }, [initialInvoice?.id])
 
   // View mode: 'split', 'edit', 'preview'
-  const [viewMode, setViewMode] = useState('split')
+  const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 'edit' : 'split'))
   const [saveToast, setSaveToast] = useState('')
   const [saveToastTone, setSaveToastTone] = useState('success')
   const [isSavingInvoice, setIsSavingInvoice] = useState(false)
@@ -951,7 +951,7 @@ export default function InvoiceEditor({
                           onClick={handleRemoveLogo}
                           style={{ padding: '3px 8px', fontSize: '11px', marginTop: 4, background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: 4, cursor: 'pointer' }}
                         >
-                          ✕ Remove
+                          <Icon name="x" size={12} /> Remove
                         </button>
                       </div>
                     </div>
@@ -1357,7 +1357,7 @@ export default function InvoiceEditor({
                             onClick={() => handleDeleteItem(index)}
                             title="Remove item"
                           >
-                            ✕
+                            <Icon name="x" size={14} />
                           </button>
                         </td>
                       </tr>

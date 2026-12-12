@@ -7895,10 +7895,34 @@ code {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 8px 10px !important;
   }
 
   .editor-toolbar .toolbar-left {
+    flex: 1 1 100% !important;
+    display: flex !important;
     flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  .editor-toolbar .toolbar-history {
+    display: inline-flex !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    gap: 4px !important;
+  }
+
+  .editor-toolbar .toolbar-right {
+    display: inline-flex !important;
+    margin-left: auto !important;
+    flex: 0 0 auto !important;
     gap: 6px !important;
   }
 
@@ -7916,24 +7940,64 @@ code {
   .form-card,
   .preview-panel,
   .preview-sticky-wrap,
-  .invoice-preview-wrapper {
+  .invoice-preview-wrapper,
+  .editor-embedded-templates {
     min-width: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
     box-sizing: border-box;
   }
 
+  .form-card {
+    padding: 14px !important;
+    overflow: hidden;
+  }
+
+  .form-row,
+  .form-row.two-col,
+  .form-row.three-col,
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .form-field {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .table-responsive {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .editor-items-table {
+    min-width: 560px !important;
+  }
+
   .invoice-preview-wrapper {
     overflow-x: auto !important;
   }
 
-  .form-grid-2,
-  .form-grid-3 {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
   .seal-options {
     flex-wrap: wrap !important;
+  }
+
+  .editor-embedded-templates .tm-grid,
+  .editor-embedded-templates .grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   /* Prevent iOS Safari auto-zoom when tapping form fields */
