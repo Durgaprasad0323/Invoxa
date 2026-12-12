@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const getStorageKey = user => `invoxa_purchases_${user?.companyId || user?.id || user?.email || 'workspace'}`
 const todayValue = () => {
@@ -423,7 +424,7 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
       <div className="table-controls-bar purchases-heading">
         <div>
           <h3>Purchases</h3>
-          <p className="section-subtext">Track supplier bills, received stock, GST and payments in one place.</p>
+          <p className="section-subtext">Supplier bills, stock receipts, and payouts.</p>
         </div>
         <button className="btn-primary-action" type="button" onClick={openNewForm} disabled={loading || Boolean(loadError)}>+ Add Purchase</button>
       </div>
@@ -468,9 +469,23 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
                   <td>{formatDate(purchase.dueDate)}</td>
                   <td><span className={`status-pill purchase-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</span></td>
                   <td><div className="row-actions">
-                    <button type="button" className="row-action-btn" title="Edit purchase" aria-label={`Edit ${purchase.purchaseNo}`} disabled={loading} onClick={() => openEditForm(purchase)}><Icon name="edit" size={15} /></button>
-                    <button type="button" className="row-action-btn" title={getBalanceDue(purchase) > 0 ? 'Record supplier payment' : 'View payment history'} aria-label={`${getBalanceDue(purchase) > 0 ? 'Record payment for' : 'View payment history for'} ${purchase.purchaseNo}`} disabled={loading} onClick={() => openPaymentHistory(purchase)}><Icon name="wallet" size={15} /></button>
-                    <button type="button" className="row-action-btn danger" title={hasStockOrPayments ? 'Cannot delete a purchase with stock or payment history' : 'Delete purchase'} aria-label={`Delete ${purchase.purchaseNo}`} disabled={loading || hasStockOrPayments} onClick={() => removePurchase(purchase)}><Icon name="trash" size={15} /></button>
+                    <button type="button" className="row-action-btn" title={getBalanceDue(purchase) > 0 ? 'Record payment' : 'Payment history'} aria-label={`${getBalanceDue(purchase) > 0 ? 'Record payment for' : 'Payment history for'} ${purchase.purchaseNo}`} disabled={loading} onClick={() => openPaymentHistory(purchase)}><Icon name="wallet" size={15} /></button>
+                    <ActionMenu
+                      label={`Actions for ${purchase.purchaseNo}`}
+                      disabled={loading}
+                      items={[
+                        { label: getBalanceDue(purchase) > 0 ? 'Record Payment' : 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(purchase) },
+                        { label: 'Edit Purchase', icon: 'edit', onClick: () => openEditForm(purchase) },
+                        {
+                          label: 'Delete',
+                          icon: 'trash',
+                          danger: true,
+                          disabled: hasStockOrPayments,
+                          title: hasStockOrPayments ? 'Cannot delete a purchase with stock or payment history' : 'Delete purchase',
+                          onClick: () => removePurchase(purchase)
+                        }
+                      ]}
+                    />
                   </div></td>
                 </tr>
               )

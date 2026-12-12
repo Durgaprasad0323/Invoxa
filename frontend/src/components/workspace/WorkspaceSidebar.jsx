@@ -84,7 +84,7 @@ export default function WorkspaceSidebar({
                 className={`submenu-item ${activeTab === 'quotations' ? 'active' : ''}`}
                 onClick={() => handleNav('quotations')}
               >
-                <span>Quotations+</span>
+                <span>Quotations</span>
                 {quotesCount > 0 && <span className="item-counter quote-counter">{quotesCount}</span>}
               </div>
               <div
@@ -126,25 +126,25 @@ export default function WorkspaceSidebar({
           </div>
         </div>
 
-        {/* Products & Services */}
+        {/* Products */}
         <div
           className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
           onClick={() => handleNav('products')}
         >
           <div className="nav-item-left">
             <span className="nav-icon"><Icon name="package" /></span>
-            <span className="nav-label">Products &amp; Services</span>
+            <span className="nav-label">Products</span>
           </div>
         </div>
 
-        {/* Expenses+ */}
+        {/* Expenses */}
         <div
           className={`nav-item ${activeTab === 'expenses' ? 'active' : ''}`}
           onClick={() => handleNav('expenses')}
         >
           <div className="nav-item-left">
             <span className="nav-icon"><Icon name="chartDown" /></span>
-            <span className="nav-label">Expenses+</span>
+            <span className="nav-label">Expenses</span>
           </div>
         </div>
 
@@ -182,14 +182,14 @@ export default function WorkspaceSidebar({
           {customersCount > 0 && <span className="item-counter">{customersCount}</span>}
         </div>
 
-        {/* Invoice Template & Mixers */}
+        {/* Templates */}
         <div
           className={`nav-item ${activeTab === 'templates' ? 'active' : ''}`}
           onClick={() => handleNav('templates')}
         >
           <div className="nav-item-left">
             <span className="nav-icon"><Icon name="layout" /></span>
-            <span className="nav-label">Invoice Template &amp; Mixers</span>
+            <span className="nav-label">Templates</span>
           </div>
         </div>
 
@@ -209,14 +209,14 @@ export default function WorkspaceSidebar({
       {/* Fixed Stable Bottom Section */}
       <div className="swipe-sidebar-footer">
         <div className="sidebar-fixed-nav">
-          {/* Invite Users */}
+          {/* Team */}
           <div
             className={`nav-item ${activeTab === 'invite-users' ? 'active' : ''}`}
             onClick={() => handleNav('invite-users')}
           >
             <div className="nav-item-left">
               <span className="nav-icon"><Icon name="userPlus" /></span>
-              <span className="nav-label">Invite Users</span>
+              <span className="nav-label">Team</span>
             </div>
           </div>
 
@@ -231,36 +231,35 @@ export default function WorkspaceSidebar({
             </div>
           </div>
 
-          {/* Refer a friend */}
+          {/* Refer */}
           <div
             className={`nav-item ${activeTab === 'refer' ? 'active' : ''}`}
             onClick={() => handleNav('refer')}
           >
             <div className="nav-item-left">
               <span className="nav-icon"><Icon name="gift" /></span>
-              <span className="nav-label">Refer a friend</span>
+              <span className="nav-label">Refer &amp; Earn</span>
             </div>
           </div>
         </div>
 
-        {/* Subscribe Promo Card */}
-        <div className="subscribe-promo-card">
-          <p className="promo-text">Compare plans and unlock more tools</p>
-          <button className="promo-subscribe-btn" onClick={() => handleNav('subscriptions')}>View Plans</button>
+        <button className="promo-subscribe-btn sidebar-plan-btn" onClick={() => handleNav('subscriptions')}>
+          Plans &amp; Billing
+        </button>
+
+        <div className="sidebar-footer-actions">
+          <button className="back-website-btn" onClick={onBackToPublicSite} title="View Public Website">
+            <Icon name="globe" size={15} /> Website
+          </button>
+
+          <button
+            className="back-website-btn sidebar-signout-btn"
+            onClick={onBackToPublicSite}
+            title="Sign out"
+          >
+            <Icon name="logOut" size={15} /> Sign Out
+          </button>
         </div>
-
-        <button className="back-website-btn" onClick={onBackToPublicSite} style={{ marginBottom: 6 }}>
-          <Icon name="globe" size={16} /> View Public Website
-        </button>
-
-        <button
-          className="back-website-btn"
-          onClick={onBackToPublicSite}
-          style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}
-          title="Sign out of this account"
-        >
-          <Icon name="logOut" size={16} /> Sign Out
-        </button>
       </div>
     </aside>
   )

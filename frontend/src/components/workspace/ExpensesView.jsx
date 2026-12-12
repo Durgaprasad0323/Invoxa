@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const getStorageKey = user => `invoxa_expenses_${user?.companyId || user?.id || user?.email || 'workspace'}`
 const CATEGORIES = ['Office rent', 'Travel', 'Vehicle & fuel', 'Utilities', 'Telephone & internet', 'Office supplies', 'Marketing', 'Professional fees', 'Repairs & maintenance', 'Shipping & delivery', 'Software & subscriptions', 'Insurance', 'Bank charges', 'Taxes & government fees', 'Other']
@@ -368,7 +369,7 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
   return (
     <div className="workspace-view-container expenses-page">
       <div className="table-controls-bar purchases-heading">
-        <div><h3>Expenses</h3><p className="section-subtext">Track vendor bills, due dates, receipt files, GST amounts and payment history.</p></div>
+        <div><h3>Expenses</h3><p className="section-subtext">Business expenses, GST, and receipts.</p></div>
         <button type="button" className="btn-primary-action" onClick={openNew} disabled={loading || Boolean(loadError)}>+ Add Expense</button>
       </div>
 
@@ -405,9 +406,17 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
                 <td><span className={`status-pill purchase-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</span></td>
                 <td>{expense.receipt?.available || expense.receipt?.dataUrl ? <button type="button" className="row-action-btn" title="Download receipt" aria-label={`Download receipt for ${expense.expenseNo}`} disabled={receiptLoadingId === expense.id} onClick={() => downloadReceipt(expense)}><Icon name="download" size={15} /></button> : <span className="expense-secondary-line">—</span>}</td>
                 <td><div className="row-actions">
-                  <button type="button" className="row-action-btn" title="Edit expense" aria-label={`Edit ${expense.expenseNo}`} disabled={loading || saving} onClick={() => openEdit(expense)}><Icon name="edit" size={15} /></button>
-                  <button type="button" className="row-action-btn" title={getBalanceDue(expense) > 0 ? 'Record payment' : 'View payment history'} aria-label={`${getBalanceDue(expense) > 0 ? 'Record payment for' : 'View payment history for'} ${expense.expenseNo}`} disabled={loading || saving} onClick={() => openPaymentHistory(expense)}><Icon name="wallet" size={15} /></button>
-                  <button type="button" className="row-action-btn danger" title="Delete expense" aria-label={`Delete ${expense.expenseNo}`} disabled={loading || saving} onClick={() => removeExpense(expense)}><Icon name="trash" size={15} /></button>
+                  <button type="button" className="row-action-btn" title={getBalanceDue(expense) > 0 ? 'Record payment' : 'Payment history'} aria-label={`${getBalanceDue(expense) > 0 ? 'Record payment for' : 'Payment history for'} ${expense.expenseNo}`} disabled={loading || saving} onClick={() => openPaymentHistory(expense)}><Icon name="wallet" size={15} /></button>
+                  <ActionMenu
+                    label={`Actions for ${expense.expenseNo}`}
+                    disabled={loading || saving}
+                    items={[
+                      { label: getBalanceDue(expense) > 0 ? 'Record Payment' : 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(expense) },
+                      { label: 'Edit Expense', icon: 'edit', onClick: () => openEdit(expense) },
+                      (expense.receipt?.available || expense.receipt?.dataUrl) ? { label: 'Download Receipt', icon: 'download', disabled: receiptLoadingId === expense.id, onClick: () => downloadReceipt(expense) } : null,
+                      { label: 'Delete', icon: 'trash', danger: true, onClick: () => removeExpense(expense) }
+                    ]}
+                  />
                 </div></td>
               </tr>
             })}

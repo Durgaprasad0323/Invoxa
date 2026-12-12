@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const PAYMENT_MODES = ['UPI', 'Bank Transfer', 'Cash', 'Cheque', 'Card', 'Other']
 const roundMoney = amount => Math.round((Number(amount || 0) + Number.EPSILON) * 100) / 100
@@ -845,16 +846,17 @@ export default function PaymentsView({
       {/* Header + Quick Swipe-Style Action Buttons */}
       <div className="table-controls-bar payments-header-bar">
         <div>
-          <h3>Payments Hub</h3>
-          <p className="section-subtext">Record Pay-Ins &amp; Pay-Outs, settle customer balances, share UPI payment links, and track party ledgers.</p>
+          <h3>Payments</h3>
+          <p className="section-subtext">Receipts, payouts, settlements, and party balances.</p>
         </div>
         <div className="payments-header-actions">
           <button
             type="button"
             className="btn-secondary-action"
             onClick={() => openPaymentLinkModal(null)}
+            title="Create UPI payment link or QR"
           >
-            <Icon name="qrCode" size={15} /> Payment Link &amp; QR
+            <Icon name="qrCode" size={15} /> QR Link
           </button>
           <button
             type="button"
@@ -863,14 +865,14 @@ export default function PaymentsView({
             disabled={!pendingPayables.length}
             title={pendingPayables.length ? 'Record a vendor or expense payment' : 'No pending purchases or expenses'}
           >
-            <Icon name="arrowUpRight" size={15} /> Record Pay-Out
+            + Pay-Out
           </button>
           <button
             type="button"
             className="btn-primary-action"
             onClick={() => openPayInForInvoice(null)}
           >
-            + Record Pay-In
+            + Pay-In
           </button>
         </div>
       </div>
@@ -878,28 +880,28 @@ export default function PaymentsView({
       {/* Swipe-style Cash Flow Summary Cards */}
       <div className="metrics-row payments-metrics-row">
         <div className="metric-card">
-          <span className="metric-label">Total Collected (Pay-In)</span>
+          <span className="metric-label">Collected</span>
           <span className="metric-value payments-metric-in">{formatINR(metrics.collectedIn)}</span>
-          <span className="metric-sub">{metrics.inCount} {metrics.inCount === 1 ? 'receipt' : 'receipts'} recorded</span>
+          <span className="metric-sub">{metrics.inCount} receipts</span>
         </div>
         <div className="metric-card">
-          <span className="metric-label">You Get (Pending Receivables)</span>
+          <span className="metric-label">Receivables</span>
           <span className="metric-value payments-metric-due">{formatINR(metrics.pendingIn)}</span>
           <span className="metric-sub">
-            {pendingInvoices.length} unpaid {pendingInvoices.length === 1 ? 'invoice' : 'invoices'}
+            {pendingInvoices.length} unpaid
             {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} overdue` : ''}
           </span>
         </div>
         <div className="metric-card">
-          <span className="metric-label">Total Paid Out (Pay-Out)</span>
+          <span className="metric-label">Paid Out</span>
           <span className="metric-value">{formatINR(metrics.paidOut)}</span>
-          <span className="metric-sub">{metrics.outCount} supplier &amp; expense {metrics.outCount === 1 ? 'payout' : 'payouts'}</span>
+          <span className="metric-sub">{metrics.outCount} payouts</span>
         </div>
         <div className="metric-card">
-          <span className="metric-label">You Give (Pending Payables)</span>
+          <span className="metric-label">Payables</span>
           <span className="metric-value payments-metric-out">{formatINR(metrics.pendingOut)}</span>
           <span className="metric-sub">
-            {loadingPayables ? 'Checking bills…' : `${pendingPayables.length} unpaid ${pendingPayables.length === 1 ? 'bill/expense' : 'bills/expenses'}`}
+            {loadingPayables ? 'Checking…' : `${pendingPayables.length} unpaid`}
           </span>
         </div>
       </div>
@@ -908,10 +910,10 @@ export default function PaymentsView({
       <div className="payments-tabs-bar">
         <div className="tab-filters" role="tablist" aria-label="Payments views">
           {[
-            ['transactions', 'All Transactions', allTransactions.length],
-            ['settlements', 'Pending Settlements', pendingInvoices.length + pendingPayables.length],
+            ['transactions', 'Transactions', allTransactions.length],
+            ['settlements', 'Settlements', pendingInvoices.length + pendingPayables.length],
             ['ledger', 'Party Ledger', partyLedgers.length],
-            ['accounts', 'UPI QR & Bank Accounts', null]
+            ['accounts', 'UPI & Bank', null]
           ].map(([key, label, count]) => (
             <button
               key={key}
@@ -1115,32 +1117,27 @@ export default function PaymentsView({
                           >
                             Collect
                           </button>
-                          <button
-                            type="button"
-                            className="payments-mini-btn"
-                            title="Generate UPI QR for exact balance"
-                            onClick={() => openPaymentLinkModal(inv)}
-                          >
-                            <Icon name="qrCode" size={13} /> QR
-                          </button>
-                          <a
-                            className="payments-mini-btn whatsapp"
-                            href={buildWhatsAppShareUrl({
-                              phone: inv.client?.phone,
-                              businessName,
-                              partyName: inv.client?.name,
-                              docNumber: inv.invoiceNumber,
-                              amount: inv._state.balance,
-                              dueDate: inv.dueDate,
-                              upiId,
-                              bankDetails
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Send payment reminder on WhatsApp"
-                          >
-                            <Icon name="whatsapp" size={13} /> Remind
-                          </a>
+                          <ActionMenu
+                            label={`Actions for ${inv.invoiceNumber}`}
+                            items={[
+                              { label: 'UPI QR Link', icon: 'qrCode', onClick: () => openPaymentLinkModal(inv) },
+                              {
+                                label: 'WhatsApp Reminder',
+                                icon: 'whatsapp',
+                                href: buildWhatsAppShareUrl({
+                                  phone: inv.client?.phone,
+                                  businessName,
+                                  partyName: inv.client?.name,
+                                  docNumber: inv.invoiceNumber,
+                                  amount: inv._state.balance,
+                                  dueDate: inv.dueDate,
+                                  upiId,
+                                  bankDetails
+                                })
+                              },
+                              onOpenInvoice ? { label: 'Open Invoice', icon: 'fileText', onClick: () => onOpenInvoice(inv) } : null
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -1253,22 +1250,43 @@ export default function PaymentsView({
                     </td>
                     <td>
                       <div className="payments-inline-actions">
-                        <button
-                          type="button"
-                          className="payments-mini-btn"
-                          onClick={() => setSelectedPartyKey(party.key)}
-                        >
-                          View Ledger
-                        </button>
-                        {party.balanceDue > 0.009 && (
+                        {party.balanceDue > 0.009 ? (
                           <button
                             type="button"
                             className="payments-mini-btn primary"
                             onClick={() => openPayInForCustomer(party)}
                           >
-                            Settle Balance
+                            Settle
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="payments-mini-btn"
+                            onClick={() => setSelectedPartyKey(party.key)}
+                          >
+                            Ledger
                           </button>
                         )}
+                        <ActionMenu
+                          label={`Actions for ${party.name}`}
+                          items={[
+                            { label: 'View Statement', icon: 'fileText', onClick: () => setSelectedPartyKey(party.key) },
+                            party.invoices.length ? { label: 'Export CSV', icon: 'download', onClick: () => handleExportPartyCsv(party) } : null,
+                            party.balanceDue > 0.009 ? {
+                              label: 'WhatsApp Reminder',
+                              icon: 'whatsapp',
+                              href: buildWhatsAppShareUrl({
+                                phone: party.phone,
+                                businessName,
+                                partyName: party.name,
+                                amount: party.balanceDue,
+                                upiId,
+                                bankDetails,
+                                note: `Outstanding balance across ${party.invoices.filter(i => i._state.balance > 0.009).length} invoice(s)`
+                              })
+                            } : null
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>

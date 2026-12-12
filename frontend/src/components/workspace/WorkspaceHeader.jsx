@@ -13,17 +13,25 @@ export default function WorkspaceHeader({
 }) {
   const getBreadcrumbTitle = () => {
     switch (activeTab) {
-      case 'invoices': return 'Sales  Invoices'
-      case 'quotations': return 'Sales  Quotations'
-      case 'templates': return 'Invoice Template & Mixers'
-      case 'customers': return 'Directory  Customers'
-      case 'products': return 'Inventory  Products & Services'
-      case 'payments': return 'Payments  Pay-In, Pay-Out & Ledgers'
-      case 'api': return 'Developer  API Keys & Claude MCP'
-      case 'settings': return 'Configuration  Business Settings'
-      case 'pos': return 'POS Terminal  80mm Thermal Receipt'
-      case 'ewaybills': return 'Sales  E-Way Bills'
-      default: return 'Sales'
+      case 'invoices': return 'Invoices'
+      case 'quotations': return 'Quotations'
+      case 'templates': return 'Templates'
+      case 'customers': return 'Customers'
+      case 'products': return 'Products'
+      case 'payments': return 'Payments'
+      case 'purchases': return 'Purchases'
+      case 'expenses': return 'Expenses'
+      case 'inventory': return 'Inventory'
+      case 'credit-notes': return 'Credit Notes'
+      case 'einvoices': return 'E-Invoices'
+      case 'ewaybills': return 'E-Way Bills'
+      case 'subscriptions': return 'Plans'
+      case 'api': return 'Developer API'
+      case 'invite-users': return 'Team'
+      case 'settings': return 'Settings'
+      case 'refer': return 'Refer & Earn'
+      case 'pos': return 'POS Billing'
+      default: return 'Workspace'
     }
   }
 
@@ -55,45 +63,27 @@ export default function WorkspaceHeader({
         <input
           type="text"
           className="swipe-search-input"
-          placeholder="Search invoices, customers, HSN... (Ctrl+K)"
+          placeholder="Search invoices, customers, HSN..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
-        <span className="shortcut-badge">ctrl+k</span>
       </div>
 
       {/* Right Action Buttons */}
       <div className="swipe-header-right">
         <button
-          className="header-action-btn ghost-btn desktop-templates-btn"
-          onClick={onOpenTemplates}
-        >
-          Templates
-        </button>
-
-        <button
-          className="header-action-btn pos-btn"
-          onClick={onOpenPos}
-          title="Print 80mm thermal receipt"
-        >
-          POS Billing
-        </button>
-
-        <button
           className="header-action-btn quote-action-btn"
           onClick={onNewQuotation}
         >
-          + Quotation
+          + Quote
         </button>
 
         <button
           className="header-action-btn primary-action-btn"
           onClick={onNewInvoice}
         >
-          + Create Invoice
+          + New Invoice
         </button>
-
-        <div className="header-user-avatar" aria-label="Current user">D</div>
 
       </div>
     </header>

@@ -5,6 +5,7 @@ import { addFreeInvoiceWatermark } from '../../utils/invoiceWatermark'
 import { loadHtml2Pdf } from '../../utils/pdfGenerator'
 import { sanitizeInvoiceHtml } from '../../utils/sanitizeInvoiceHtml'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 import '../../templateEngine.css'
 
 const todayValue = () => {
@@ -214,7 +215,7 @@ export default function InvoicesView({
             <span className="metric-icon"><Icon name="wallet" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.totalSales)}</div>
-          <span className="metric-sub">{invoices.length} invoices generated</span>
+          <span className="metric-sub">{invoices.length} invoices</span>
         </div>
 
         <div className="metric-card paid-metric">
@@ -223,16 +224,16 @@ export default function InvoicesView({
             <span className="metric-icon"><Icon name="checkCircle" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.paidAmount)}</div>
-          <span className="metric-sub">{totals.paidCount} fully paid · includes partial receipts</span>
+          <span className="metric-sub">{totals.paidCount} paid</span>
         </div>
 
         <div className="metric-card pending-metric">
           <div className="metric-header">
-            <span className="metric-title">PENDING COLLECTION</span>
+            <span className="metric-title">PENDING</span>
             <span className="metric-icon"><Icon name="clock" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.unpaidAmount)}</div>
-          <span className="metric-sub">{totals.unpaidCount} invoices with a balance</span>
+          <span className="metric-sub">{totals.unpaidCount} unpaid</span>
         </div>
       </div>
 
@@ -243,22 +244,22 @@ export default function InvoicesView({
             className={`filter-btn ${statusFilter === 'all' ? 'active' : ''}`}
             onClick={() => setStatusFilter('all')}
           >
-            All Invoices ({invoices.length})
+            All ({invoices.length})
           </button>
           {[
-            ['Unpaid', totals.unpaidCount - totals.partialCount - totals.overdueCount],
-            ['Partially paid', totals.partialCount],
-            ['Overdue', totals.overdueCount],
-            ['Paid', totals.paidCount]
-          ].map(([label, count]) => (
-            <button key={label} className={`filter-btn ${statusFilter === label.toLowerCase() ? 'active' : ''}`} onClick={() => setStatusFilter(label.toLowerCase())}>
+            ['Unpaid', 'Unpaid', totals.unpaidCount - totals.partialCount - totals.overdueCount],
+            ['Partially paid', 'Partial', totals.partialCount],
+            ['Overdue', 'Overdue', totals.overdueCount],
+            ['Paid', 'Paid', totals.paidCount]
+          ].map(([filterKey, label, count]) => (
+            <button key={filterKey} className={`filter-btn ${statusFilter === filterKey.toLowerCase() ? 'active' : ''}`} onClick={() => setStatusFilter(filterKey.toLowerCase())}>
               {label} ({Math.max(0, count)})
             </button>
           ))}
         </div>
 
         <button className="primary-create-btn" onClick={() => onNewInvoice && onNewInvoice()}>
-          + Create New Invoice
+          + New Invoice
         </button>
       </div>
 
@@ -266,10 +267,10 @@ export default function InvoicesView({
       {filteredInvoices.length === 0 ? (
         <div className="swipe-empty-state">
           <div className="empty-illustration"><Icon name="fileText" size={28} /></div>
-          <h3>Creating invoices lightning fast.</h3>
-          <p>Create GST invoices in 10 seconds, share them on WhatsApp, and track payments.</p>
+          <h3>No invoices yet</h3>
+          <p>Create your first GST invoice and export or share it in seconds.</p>
           <button className="swipe-cta-btn" onClick={() => onNewInvoice && onNewInvoice()}>
-            + Create your first invoice
+            + New Invoice
           </button>
         </div>
       ) : (
@@ -294,7 +295,7 @@ export default function InvoicesView({
                       className={`status-pill ${statusClass(status)}`}
                       title={`Invoice status: ${status}`}
                     >
-                      <Icon name={status === 'Paid' ? 'checkCircle' : 'clock'} size={13} /> {status}
+                      {status}
                     </span>
                   </div>
 
@@ -305,56 +306,51 @@ export default function InvoicesView({
                     </div>
                     <div className="mic-amount-col">
                       <span className="mic-total">{formatINR(grandTotal)}</span>
-                      <small className="mic-tax">Tax: {formatINR(totalTax)}</small>
-                      <small className="mic-tax">Paid: {formatINR(paid)} · Due: {formatINR(balanceDue)}{creditApplied > 0 ? ` · Credit: ${formatINR(creditApplied)}` : ''}</small>
+                      <small className="mic-tax">{balanceDue > 0 ? `Due ${formatINR(balanceDue)}` : 'Settled'}</small>
                     </div>
                   </div>
 
                   <div className="mic-dates-row">
-                    <span> {inv.invoiceDate || 'Today'}</span>
+                    <span>{inv.invoiceDate || 'Today'}</span>
                     <span className={status === 'Overdue' ? 'due-alert' : ''}>
-                      Due: {inv.dueDate || 'Immediate'}
+                      Due {inv.dueDate || 'Immediate'}
                     </span>
                   </div>
 
                   <div className="mic-actions">
-                    {balanceDue > 0 && <button type="button" className="mic-btn mic-payment" onClick={() => openPaymentHistory(inv)} title="Record a customer payment">Record payment</button>}
-                    {(inv.payments || []).length > 0 && balanceDue <= 0 && <button type="button" className="mic-btn mic-payment" onClick={() => openPaymentHistory(inv)} title="View payment history">Payment history</button>}
-                    <button
-                      className="mic-btn mic-wa"
-                      onClick={() => handleWhatsAppShare(inv)}
-                      title="Share on WhatsApp"
-                    >
-                       WhatsApp
-                    </button>
-                    <button
-                      className="mic-btn mic-pdf"
-                      onClick={() => handleDownloadPdf(inv)}
-                      disabled={downloadingPdfId === inv.id}
-                      title="Download PDF"
-                    >
-                      {downloadingPdfId === inv.id ? ' PDF…' : ' PDF'}
-                    </button>
-                    <button
-                      className="mic-btn mic-edit"
-                      onClick={() => onEditInvoice(inv)}
-                      title="Edit in the invoice's original editor"
-                    >
-                      <Icon name="edit" size={15} /> Edit
-                    </button>
+                    {balanceDue > 0 ? (
+                      <button type="button" className="mic-btn mic-payment" onClick={() => openPaymentHistory(inv)}>
+                        Pay
+                      </button>
+                    ) : (
+                      <button type="button" className="mic-btn mic-pdf" onClick={() => handleDownloadPdf(inv)} disabled={downloadingPdfId === inv.id}>
+                        {downloadingPdfId === inv.id ? 'PDF…' : 'PDF'}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="mic-btn mic-delete"
-                      onClick={() => {
-                        if (window.confirm(`Delete invoice ${inv.invoiceNumber}?`)) {
-                          onDeleteInvoice(inv.id)
-                        }
-                      }}
-                      title="Delete invoice"
-                      aria-label={`Delete invoice ${inv.invoiceNumber}`}
+                      className="mic-btn mic-edit"
+                      onClick={() => onEditInvoice(inv)}
                     >
-                      <Icon name="trash" size={16} />
+                      Edit
                     </button>
+                    <ActionMenu
+                      label={`Actions for ${inv.invoiceNumber}`}
+                      items={[
+                        balanceDue <= 0 && (inv.payments || []).length > 0 ? { label: 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(inv) } : null,
+                        { label: downloadingPdfId === inv.id ? 'Generating PDF…' : 'Download PDF', icon: 'download', disabled: downloadingPdfId === inv.id, onClick: () => handleDownloadPdf(inv) },
+                        { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppShare(inv) },
+                        { label: 'Edit Invoice', icon: 'edit', onClick: () => onEditInvoice(inv) },
+                        {
+                          label: 'Delete',
+                          icon: 'trash',
+                          danger: true,
+                          onClick: () => {
+                            if (window.confirm(`Delete invoice ${inv.invoiceNumber}?`)) onDeleteInvoice(inv.id)
+                          }
+                        }
+                      ]}
+                    />
                   </div>
                 </div>
               )
@@ -404,55 +400,47 @@ export default function InvoicesView({
                       <td>
                         <div className="amount-cell">
                           <strong>{formatINR(grandTotal)}</strong>
-                          <small>Tax: {formatINR(totalTax)}</small>
-                          <small>Paid: {formatINR(paid)} · Balance: {formatINR(balanceDue)}{creditApplied > 0 ? ` · Credit: ${formatINR(creditApplied)}` : ''}</small>
+                          <small>{balanceDue > 0 ? `Due: ${formatINR(balanceDue)}` : `Tax: ${formatINR(totalTax)}`}</small>
                         </div>
                       </td>
                       <td>
                         <span className={`status-pill ${statusClass(status)}`} title={`Invoice status: ${status}`}>
-                          <Icon name={status === 'Paid' ? 'checkCircle' : 'clock'} size={13} /> {status}
+                          {status}
                         </span>
                       </td>
                       <td>
                         <div className="action-buttons-group">
-                          {balanceDue > 0 && <button type="button" className="action-icon-btn invoice-payment-btn" onClick={() => openPaymentHistory(inv)} title="Record customer payment">Record payment</button>}
-                          {(inv.payments || []).length > 0 && balanceDue <= 0 && <button type="button" className="action-icon-btn invoice-payment-btn" onClick={() => openPaymentHistory(inv)} title="View payment history">Payment history</button>}
+                          {balanceDue > 0 && (
+                            <button type="button" className="action-icon-btn invoice-payment-btn" onClick={() => openPaymentHistory(inv)} title="Record payment">
+                              Pay
+                            </button>
+                          )}
                           <button
-                            className="action-icon-btn wa-btn"
-                            onClick={() => handleWhatsAppShare(inv)}
-                            title="Share on WhatsApp"
-                          >
-                             WhatsApp
-                          </button>
-
-                          <button
-                            className="action-icon-btn pdf-btn"
+                            type="button"
+                            className="row-action-btn"
                             onClick={() => handleDownloadPdf(inv)}
                             disabled={downloadingPdfId === inv.id}
                             title="Download PDF"
+                            aria-label={`Download PDF for ${inv.invoiceNumber}`}
                           >
-                            {downloadingPdfId === inv.id ? ' PDF…' : ' PDF'}
+                            <Icon name="download" size={15} />
                           </button>
-
-                          <button
-                            className="action-icon-btn edit-btn"
-                            onClick={() => onEditInvoice(inv)}
-                            title="Edit Invoice"
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            className="action-icon-btn delete-btn"
-                            onClick={() => {
-                              if (window.confirm(`Delete invoice ${inv.invoiceNumber}?`)) {
-                                onDeleteInvoice(inv.id)
+                          <ActionMenu
+                            label={`More actions for ${inv.invoiceNumber}`}
+                            items={[
+                              { label: 'Edit Invoice', icon: 'edit', onClick: () => onEditInvoice(inv) },
+                              { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppShare(inv) },
+                              (inv.payments || []).length > 0 ? { label: 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(inv) } : null,
+                              {
+                                label: 'Delete',
+                                icon: 'trash',
+                                danger: true,
+                                onClick: () => {
+                                  if (window.confirm(`Delete invoice ${inv.invoiceNumber}?`)) onDeleteInvoice(inv.id)
+                                }
                               }
-                            }}
-                            title="Delete"
-                          >
-                            Delete
-                          </button>
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>

@@ -54,7 +54,8 @@ const SHAPES = {
   external: <><path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></>,
   filter: <><path d="M4 7h16M7 12h10m-7 5h4"/><circle cx="7" cy="7" r="1"/><circle cx="17" cy="12" r="1"/><circle cx="10" cy="17" r="1"/></>,
   receipt: <><path d="M4 2v20l4-2 4 2 4-2 4 2V2l-4 2-4-2-4 2-4-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
-  qrCode: <><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v3M14 19h3M19 19h2v2"/></>
+  qrCode: <><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v3M14 19h3M19 19h2v2"/></>,
+  moreVertical: <><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></>
 }
 
 export default function Icon({ name, size = 18, className = '', strokeWidth = 1.8, ...props }) {

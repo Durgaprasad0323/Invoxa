@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const blankCustomer = () => ({ name: '', phone: '', email: '', gstin: '', city: '', state: '', pincode: '', address: '', creditPeriod: 'Due on receipt' })
 const clean = value => String(value || '').trim().toLowerCase()
@@ -108,7 +109,7 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
 
   return (
     <div className="workspace-view-container customers-page">
-      <div className="table-controls-bar purchases-heading"><div><h3>Customers</h3><p className="section-subtext">Manage customer contacts, balances and billing details.</p></div><button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button></div>
+      <div className="table-controls-bar purchases-heading"><div><h3>Customers</h3><p className="section-subtext">Customer directory and balances.</p></div><button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button></div>
       <div className="metrics-row purchases-metrics customers-metrics">
         <div className="metric-card"><span className="metric-label">Customers</span><span className="metric-value">{customers.length}</span></div>
         <div className="metric-card"><span className="metric-label">Total Sales</span><span className="metric-value">{formatINR(totalSales)}</span></div>
@@ -125,7 +126,7 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
           <td><div className="purchase-vendor-cell"><span>{customer.phone || '—'}</span><small>{customer.email || ''}</small></div></td>
           <td>{customer.gstin || 'Unregistered'}</td><td>{[customer.city, customer.state].filter(Boolean).join(', ') || '—'}</td>
           <td><strong>{formatINR(amounts.sales)}</strong></td><td><strong className={amounts.due > 0.009 ? 'purchases-due-value' : 'purchases-itc-value'}>{formatINR(amounts.due)}</strong></td>
-          <td><div className="row-actions"><button type="button" className="row-action-btn" title="Edit customer" aria-label={`Edit ${customer.name}`} disabled={saving || deletingId === customer.id} onClick={() => openEdit(customer)}><Icon name="edit" size={15} /></button>{amounts.due > 0.009 && <button type="button" className="row-action-btn" title="Send WhatsApp reminder" aria-label={`Send payment reminder to ${customer.name}`} onClick={() => sendReminder(customer)}><Icon name="message" size={15} /></button>}<button type="button" className="row-action-btn" title="Create invoice" aria-label={`Create invoice for ${customer.name}`} disabled={saving || deletingId === customer.id} onClick={() => onBillCustomer?.(customer)}><Icon name="plus" size={15} /></button><button type="button" className="row-action-btn danger" title="Delete customer" aria-label={`Delete ${customer.name}`} disabled={saving || deletingId === customer.id} onClick={() => removeCustomer(customer)}><Icon name="trash" size={15} /></button></div></td>
+          <td><div className="row-actions"><button type="button" className="row-action-btn" title="Create invoice" aria-label={`Create invoice for ${customer.name}`} disabled={saving || deletingId === customer.id} onClick={() => onBillCustomer?.(customer)}><Icon name="plus" size={15} /></button><ActionMenu label={`Actions for ${customer.name}`} disabled={saving || deletingId === customer.id} items={[{ label: 'Edit Customer', icon: 'edit', onClick: () => openEdit(customer) }, amounts.due > 0.009 ? { label: 'WhatsApp Reminder', icon: 'whatsapp', onClick: () => sendReminder(customer) } : null, { label: 'New Invoice', icon: 'plus', onClick: () => onBillCustomer?.(customer) }, { label: 'Delete', icon: 'trash', danger: true, onClick: () => removeCustomer(customer) }]} /></div></td>
         </tr>
         })}</tbody>
       </table></div>

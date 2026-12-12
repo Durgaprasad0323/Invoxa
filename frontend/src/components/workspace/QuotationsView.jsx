@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 export default function QuotationsView({
   quotations,
@@ -65,25 +66,25 @@ export default function QuotationsView({
             <span className="metric-icon"><Icon name="fileText" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.totalValue)}</div>
-            <span className="metric-sub">{quotations.length} quotations</span>
+          <span className="metric-sub">{quotations.length} quotes</span>
         </div>
 
         <div className="metric-card pending-metric">
           <div className="metric-header">
-            <span className="metric-title">OPEN PIPELINE</span>
+            <span className="metric-title">OPEN</span>
             <span className="metric-icon"><Icon name="clock" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.openValue)}</div>
-          <span className="metric-sub">{totals.openCount} quotes awaiting client deal</span>
+          <span className="metric-sub">{totals.openCount} pending</span>
         </div>
 
         <div className="metric-card paid-metric">
           <div className="metric-header">
-            <span className="metric-title">CONVERTED TO INVOICE</span>
+            <span className="metric-title">CONVERTED</span>
             <span className="metric-icon"><Icon name="checkCircle" /></span>
           </div>
-          <div className="metric-value">{totals.convertedCount} Deals</div>
-          <span className="metric-sub">Closed & converted to Tax Bills</span>
+          <div className="metric-value">{totals.convertedCount}</div>
+          <span className="metric-sub">Converted to invoices</span>
         </div>
       </div>
 
@@ -94,13 +95,13 @@ export default function QuotationsView({
             className={`filter-btn ${filter === 'all' ? 'active' : ''}`}
             onClick={() => setFilter('all')}
           >
-            All Quotes ({quotations.length})
+            All ({quotations.length})
           </button>
           <button
             className={`filter-btn ${filter === 'open' ? 'active' : ''}`}
             onClick={() => setFilter('open')}
           >
-            Active / Open ({totals.openCount})
+            Open ({totals.openCount})
           </button>
           <button
             className={`filter-btn ${filter === 'converted' ? 'active' : ''}`}
@@ -111,7 +112,7 @@ export default function QuotationsView({
         </div>
 
         <button className="primary-create-btn" onClick={onNewQuotation}>
-          + Create New Quotation
+          + New Quote
         </button>
       </div>
 
@@ -119,10 +120,10 @@ export default function QuotationsView({
       {filteredQuotes.length === 0 ? (
         <div className="swipe-empty-state">
           <div className="empty-illustration"><Icon name="fileCheck" size={28} /></div>
-          <h3>Send quotations & close deals faster.</h3>
-          <p>Create professional quotations, share via WhatsApp, and convert them to invoices with 1 click.</p>
+          <h3>No quotations yet</h3>
+          <p>Create a quote, share it on WhatsApp, or convert it to an invoice in one click.</p>
           <button className="swipe-cta-btn" onClick={onNewQuotation}>
-            + Create your first quote
+            + New Quote
           </button>
         </div>
       ) : (
@@ -141,7 +142,7 @@ export default function QuotationsView({
                       <span className="badge-type-pill">Quotation</span>
                     </div>
                     <span className={`status-pill ${isConverted ? 'converted' : 'draft'}`}>
-                      <Icon name={isConverted ? 'fileCheck' : 'clock'} size={13} /> {isConverted ? 'Converted' : 'Sent'}
+                      {isConverted ? 'Converted' : 'Open'}
                     </span>
                   </div>
 
@@ -152,13 +153,13 @@ export default function QuotationsView({
                     </div>
                     <div className="mic-amount-col">
                       <span className="mic-total">{formatINR(grandTotal)}</span>
-                      <small className="mic-tax">Tax: {formatINR(totalTax)}</small>
+                      <small className="mic-tax">Tax {formatINR(totalTax)}</small>
                     </div>
                   </div>
 
                   <div className="mic-dates-row">
-                    <span> {q.quoteDate}</span>
-                    <span className="valid-until-cell">Valid: {q.validUntil}</span>
+                    <span>{q.quoteDate}</span>
+                    <span className="valid-until-cell">Valid {q.validUntil}</span>
                   </div>
 
                   <div className="mic-actions">
@@ -166,49 +167,38 @@ export default function QuotationsView({
                       <button
                         className="mic-btn mic-convert"
                         onClick={() => onConvertQuoteToInvoice(q)}
-                        title="Convert to Tax Invoice"
                       >
-                         Convert
+                        Convert
                       </button>
                     ) : (
-                      <span className="converted-label"><Icon name="checkCircle" size={13} /> Invoiced</span>
+                      <button className="mic-btn mic-pdf" onClick={() => onPrintQuotation(q)}>
+                        PDF
+                      </button>
                     )}
-
-                    <button
-                      className="mic-btn mic-wa"
-                      onClick={() => handleWhatsAppQuote(q)}
-                      title="Share Quote on WhatsApp"
-                    >
-                       WA
-                    </button>
-
-                    <button
-                      className="mic-btn mic-pdf"
-                      onClick={() => onPrintQuotation(q)}
-                      title="Download PDF"
-                    >
-                       PDF
-                    </button>
 
                     <button
                       className="mic-btn mic-edit"
                       onClick={() => onEditQuotation(q)}
-                      title="Edit Quote"
                     >
-                       Edit
+                      Edit
                     </button>
 
-                    <button
-                      className="mic-btn mic-delete"
-                      onClick={() => {
-                        if (window.confirm(`Delete quote ${q.quoteNumber}?`)) {
-                          onDeleteQuotation(q.id)
+                    <ActionMenu
+                      label={`Actions for ${q.quoteNumber}`}
+                      items={[
+                        { label: 'Download PDF', icon: 'download', onClick: () => onPrintQuotation(q) },
+                        { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppQuote(q) },
+                        { label: 'Edit Quote', icon: 'edit', onClick: () => onEditQuotation(q) },
+                        {
+                          label: 'Delete',
+                          icon: 'trash',
+                          danger: true,
+                          onClick: () => {
+                            if (window.confirm(`Delete quote ${q.quoteNumber}?`)) onDeleteQuotation(q.id)
+                          }
                         }
-                      }}
-                      title="Delete"
-                    >
-                      Delete
-                    </button>
+                      ]}
+                    />
                   </div>
                 </div>
               )
@@ -260,7 +250,7 @@ export default function QuotationsView({
                       </td>
                       <td>
                         <span className={`status-pill ${isConverted ? 'converted' : 'draft'}`}>
-                          <Icon name={isConverted ? 'fileCheck' : 'clock'} size={13} /> {isConverted ? 'Converted' : 'Sent'}
+                          {isConverted ? 'Converted' : 'Open'}
                         </span>
                       </td>
                       <td>
@@ -269,49 +259,37 @@ export default function QuotationsView({
                             <button
                               className="action-convert-btn"
                               onClick={() => onConvertQuoteToInvoice(q)}
-                              title="Convert this quote directly into an official GST Tax Invoice"
+                              title="Convert to Invoice"
                             >
-                               Convert to Invoice
+                              Convert
                             </button>
                           ) : (
-                            <span className="converted-label"><Icon name="checkCircle" size={13} /> Invoiced</span>
+                            <span className="converted-label">Invoiced</span>
                           )}
-
                           <button
-                            className="action-icon-btn wa-btn"
-                            onClick={() => handleWhatsAppQuote(q)}
-                            title="Share Quote on WhatsApp"
-                          >
-                             WA
-                          </button>
-
-                          <button
-                            className="action-icon-btn pdf-btn"
+                            type="button"
+                            className="row-action-btn"
                             onClick={() => onPrintQuotation(q)}
-                            title="Download Quote PDF"
+                            title="Download PDF"
+                            aria-label={`Download PDF for ${q.quoteNumber}`}
                           >
-                             PDF
+                            <Icon name="download" size={15} />
                           </button>
-
-                          <button
-                            className="action-icon-btn edit-btn"
-                            onClick={() => onEditQuotation(q)}
-                            title="Edit Quote"
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            className="action-icon-btn delete-btn"
-                            onClick={() => {
-                              if (window.confirm(`Delete quote ${q.quoteNumber}?`)) {
-                                onDeleteQuotation(q.id)
+                          <ActionMenu
+                            label={`More actions for ${q.quoteNumber}`}
+                            items={[
+                              { label: 'Edit Quote', icon: 'edit', onClick: () => onEditQuotation(q) },
+                              { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppQuote(q) },
+                              {
+                                label: 'Delete',
+                                icon: 'trash',
+                                danger: true,
+                                onClick: () => {
+                                  if (window.confirm(`Delete quote ${q.quoteNumber}?`)) onDeleteQuotation(q.id)
+                                }
                               }
-                            }}
-                            title="Delete"
-                          >
-                            Delete
-                          </button>
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
