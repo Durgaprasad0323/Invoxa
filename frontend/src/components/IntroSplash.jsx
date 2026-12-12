@@ -66,15 +66,6 @@ export default function IntroSplash() {
         onError={triggerExit}
       />
 
-      <button
-        type="button"
-        className="krin-intro-skip"
-        onClick={triggerExit}
-        aria-label="Skip intro animation"
-      >
-        Skip
-      </button>
-
       <div className="krin-intro-progress" aria-hidden="true">
         <div className="krin-intro-progress-bar" />
       </div>
