@@ -18,7 +18,7 @@ export default function WorkspaceHeader({
       case 'templates': return 'Invoice Template & Mixers'
       case 'customers': return 'Directory  Customers'
       case 'products': return 'Inventory  Products & Services'
-      case 'payments': return 'Payments  UPI QR & Bank'
+      case 'payments': return 'Payments  Pay-In, Pay-Out & Ledgers'
       case 'api': return 'Developer  API Keys & Claude MCP'
       case 'settings': return 'Configuration  Business Settings'
       case 'pos': return 'POS Terminal  80mm Thermal Receipt'

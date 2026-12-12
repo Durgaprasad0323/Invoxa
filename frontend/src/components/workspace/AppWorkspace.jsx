@@ -336,10 +336,13 @@ export default function AppWorkspace({
       : invoice.dueDate && invoice.dueDate < todayString
         ? 'Overdue'
         : paid > 0 ? 'Partially paid' : 'Unpaid'
-    const updatedInvoice = { ...invoice, payments, status }
-    if (localStorage.getItem('invoxa_token')) await api.updateInvoice(id, { payments, status })
-    setInvoices(previous => previous.map(item => item.id === id ? updatedInvoice : item))
-    return updatedInvoice
+    let savedInvoice = { ...invoice, payments, status }
+    if (localStorage.getItem('invoxa_token')) {
+      const response = await api.updateInvoice(id, { payments, status })
+      if (response?.invoice) savedInvoice = response.invoice
+    }
+    setInvoices(previous => previous.map(item => item.id === id ? savedInvoice : item))
+    return savedInvoice
   }
 
   const handleDeleteQuotation = (id) => {
@@ -769,7 +772,18 @@ export default function AppWorkspace({
           )}
 
           {activeTab === 'payments' && (
-            <PaymentsView profile={businessProfile} />
+            <PaymentsView
+              profile={businessProfile}
+              currentUser={planUser}
+              invoices={invoices}
+              customers={customers}
+              searchQuery={searchQuery}
+              onRecordInvoicePayment={handleRecordInvoicePayment}
+              onOpenSettings={() => setActiveTab('settings')}
+              onOpenInvoice={handleEditInvoice}
+              onNavigateTab={setActiveTab}
+              onShowToast={showToast}
+            />
           )}
 
           {activeTab === 'templates' && (
