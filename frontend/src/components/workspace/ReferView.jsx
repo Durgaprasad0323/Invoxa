@@ -34,9 +34,7 @@ export default function ReferView({ currentUser = {} }) {
         {message && <p className="refer-feedback" role="status">{message}</p>}
       </section>
 
-      <section className="refer-status-card"><div><strong>Referral tracking and rewards</strong><p>This app currently shares the website link only. It does not track signups or award referral rewards yet.</p></div><span className="refer-status-badge">Not active</span></section>
-
-      <section className="refer-steps-card"><h3>How sharing works</h3><div className="refer-steps-grid"><article><span>01</span><h4>Share the link</h4><p>Send it to a friend or another business owner.</p></article><article><span>02</span><h4>They explore Invoxa</h4><p>They can view the website and sign up on their own.</p></article><article><span>03</span><h4>Referral credit</h4><p>Signup attribution and reward tracking are not enabled yet.</p></article></div></section>
+      <section className="refer-steps-card"><h3>How sharing works</h3><div className="refer-steps-grid"><article><span>01</span><h4>Share Link</h4><p>Send your invite link to a business.</p></article><article><span>02</span><h4>They Sign Up</h4><p>They explore Invoxa directly.</p></article><article><span>03</span><h4>Rewards</h4><p>Attribution tracking coming soon.</p></article></div></section>
     </div>
   )
 }

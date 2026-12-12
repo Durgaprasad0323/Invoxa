@@ -202,27 +202,27 @@ export default function EWayBillsView({
     <div className="workspace-view-container ewaybill-page">
       <div className="table-controls-bar">
         <div>
-          <h3>Select an invoice for an E-Way Bill</h3>
-          <p className="section-subtext">Choose a sales invoice. Its details will fill in automatically before you add transport information.</p>
+          <h3>E-Way Bills</h3>
+          <p className="section-subtext">Link transport details and GST portal E-Way Bill numbers to invoices.</p>
         </div>
       </div>
 
       <div className="ewaybill-connection-banner">
         <span className="ewaybill-connection-icon"><Icon name="truck" size={20} /></span>
         <div>
-          <strong>{demoConnected ? 'Local demo simulator connected' : 'Government E-Way Bill connection is not configured'}</strong>
+          <strong>{demoConnected ? 'Demo mode active' : 'GST Portal Link'}</strong>
           <p>{demoConnected
-            ? 'This browser is simulating the E-Way Bill steps. It sends no data to a government portal and creates no official bill.'
-            : 'Generate an official E-Way Bill through the GST portal or an authorised GSP, then record its issued number here. Invoxa is not connected to issue it directly.'}</p>
+            ? 'Local simulation only — no official bill is issued.'
+            : 'Issue on the GST portal, then record the 12-digit number here.'}</p>
         </div>
         {localDemoAvailable && <button type="button" className="local-demo-button" onClick={disconnectDemoProvider}>Disconnect demo</button>}
         <a href="https://ewaybillgst.gov.in/" target="_blank" rel="noreferrer">Open GST portal</a>
       </div>
 
       <div className="metrics-row ewaybill-metrics">
-        <div className="metric-card"><span className="metric-label">Sales invoices</span><span className="metric-value">{salesInvoices.length}</span><span className="metric-sub">Available to link</span></div>
-        <div className="metric-card"><span className="metric-label">Numbers recorded</span><span className="metric-value">{recordedCount}</span><span className="metric-sub">Manually recorded from the portal</span></div>
-        <div className="metric-card"><span className="metric-label">Not recorded</span><span className="metric-value">{salesInvoices.length - recordedCount}</span><span className="metric-sub">No E-Way Bill number saved</span></div>
+        <div className="metric-card"><span className="metric-label">Invoices</span><span className="metric-value">{salesInvoices.length}</span><span className="metric-sub">Eligible</span></div>
+        <div className="metric-card"><span className="metric-label">Recorded</span><span className="metric-value">{recordedCount}</span><span className="metric-sub">Linked</span></div>
+        <div className="metric-card"><span className="metric-label">Pending</span><span className="metric-value">{salesInvoices.length - recordedCount}</span><span className="metric-sub">Unrecorded</span></div>
       </div>
 
       <div className="table-wrapper ewaybill-table-wrap">

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const getStockStatus = item => Number(item.stock) <= 0 ? 'Out of stock' : Number(item.stock) <= Number(item.minStock || 0) ? 'Low stock' : 'In stock'
 const formatMovementDate = value => {
@@ -73,7 +74,7 @@ export default function InventoryView({ products = [], onUpdateProduct, onOpenPr
 
   return (
     <div className="workspace-view-container inventory-page">
-      <div className="table-controls-bar purchases-heading"><div><h3>Inventory</h3><p className="section-subtext">Track product quantities, stock adjustments and low stock alerts.</p></div><button type="button" className="btn-primary-action" onClick={onOpenProducts}>Open Products &amp; Services</button></div>
+      <div className="table-controls-bar purchases-heading"><div><h3>Inventory</h3><p className="section-subtext">Stock levels, adjustments, and alerts.</p></div><button type="button" className="btn-primary-action" onClick={onOpenProducts}>Manage Products</button></div>
       <div className="metrics-row purchases-metrics">
         <div className="metric-card"><span className="metric-label">Tracked Items</span><span className="metric-value">{items.length}</span></div>
         <div className="metric-card"><span className="metric-label">Stock Cost Value</span><span className="metric-value">{formatINR(stockValue)}</span></div>
@@ -83,12 +84,11 @@ export default function InventoryView({ products = [], onUpdateProduct, onOpenPr
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
       <div className="swipe-table-wrap purchases-table-wrap"><table className="swipe-table purchases-table">
         <thead><tr><th>Item / SKU</th><th>Category</th><th>Available</th><th>Reorder at</th><th>Cost / Unit</th><th>Stock Value</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>{visible.length === 0 ? <tr><td colSpan={8} className="empty-row">{items.length ? 'No stock items match this filter.' : 'No stock-tracked products yet. Add a product in Products & Services and enable stock tracking.'}</td></tr> : visible.map(item => {
+        <tbody>{visible.length === 0 ? <tr><td colSpan={8} className="empty-row">{items.length ? 'No stock items match this filter.' : 'No stock-tracked products yet. Enable stock tracking in Products.'}</td></tr> : visible.map(item => {
           const status = getStockStatus(item)
-          return <tr key={item.id}><td><div className="purchase-vendor-cell"><strong>{item.name}</strong><small>{item.sku || item.hsnSac || 'No SKU'}</small></div></td><td>{item.category || 'General'}</td><td><strong>{Number(item.stock) || 0} {item.unit || 'Pcs'}</strong></td><td>{Number(item.minStock) || 0} {item.unit || 'Pcs'}</td><td>{formatINR(Number(item.buyPrice) || 0)}</td><td><strong>{formatINR((Number(item.stock) || 0) * (Number(item.buyPrice) || 0))}</strong></td><td><span className={`status-pill ${status === 'In stock' ? 'pill-paid' : status === 'Low stock' ? 'pill-unpaid' : 'purchase-status-overdue'}`}>{status}</span></td><td><div className="row-actions"><button type="button" className="row-action-btn" title="Adjust stock" aria-label={`Adjust stock for ${item.name}`} onClick={() => openAdjustment(item)}><Icon name="settings" size={15} /></button><button type="button" className="row-action-btn" title="Stock history" aria-label={`Stock history for ${item.name}`} onClick={() => setHistoryItem(item)}><Icon name="fileText" size={15} /></button><button type="button" className="row-action-btn danger" title="Stop tracking item" aria-label={`Stop tracking ${item.name}`} onClick={() => stopTracking(item)}><Icon name="x" size={15} /></button></div></td></tr>
+          return <tr key={item.id}><td><div className="purchase-vendor-cell"><strong>{item.name}</strong><small>{item.sku || item.hsnSac || 'No SKU'}</small></div></td><td>{item.category || 'General'}</td><td><strong>{Number(item.stock) || 0} {item.unit || 'Pcs'}</strong></td><td>{Number(item.minStock) || 0} {item.unit || 'Pcs'}</td><td>{formatINR(Number(item.buyPrice) || 0)}</td><td><strong>{formatINR((Number(item.stock) || 0) * (Number(item.buyPrice) || 0))}</strong></td><td><span className={`status-pill ${status === 'In stock' ? 'pill-paid' : status === 'Low stock' ? 'pill-unpaid' : 'purchase-status-overdue'}`}>{status}</span></td><td><div className="row-actions"><button type="button" className="row-action-btn" title="Adjust stock" aria-label={`Adjust stock for ${item.name}`} onClick={() => openAdjustment(item)}><Icon name="edit" size={15} /></button><ActionMenu label={`Actions for ${item.name}`} items={[{ label: 'Adjust Stock', icon: 'edit', onClick: () => openAdjustment(item) }, { label: 'Stock History', icon: 'fileText', onClick: () => setHistoryItem(item) }, { label: 'Stop Tracking', icon: 'x', danger: true, onClick: () => stopTracking(item) }]} /></div></td></tr>
         })}</tbody>
       </table></div>
-      <p className="purchases-storage-note">Add and edit products in Products &amp; Services. Inventory is for stock adjustments and history.</p>
 
       {adjustingItem && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setAdjustingItem(null) }}><form className="purchase-modal inventory-adjust-modal" onSubmit={saveAdjustment} role="dialog" aria-modal="true" aria-labelledby="inventory-adjust-title">
         <header className="purchase-modal-header"><div><span className="purchases-eyebrow">STOCK MOVEMENT</span><h2 id="inventory-adjust-title">Adjust {adjustingItem.name}</h2><p>Current quantity: {adjustingItem.stock} {adjustingItem.unit}</p></div><button type="button" className="purchase-modal-close" aria-label="Close" onClick={() => setAdjustingItem(null)}>×</button></header>

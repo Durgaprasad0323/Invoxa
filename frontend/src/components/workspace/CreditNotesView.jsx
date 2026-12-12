@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '../../utils/apiClient'
 import { formatINR } from '../../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../../utils/customerCredits'
+import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const LOCAL_KEY = 'invoxa_credit_notes_v2'
 const today = () => new Date().toISOString().slice(0, 10)
@@ -350,18 +352,18 @@ export default function CreditNotesView({
       <div className="table-controls-bar">
         <div>
           <h3>Credit Notes</h3>
-          <p className="section-subtext">Record sales returns, billing corrections, and customer credits.</p>
+          <p className="section-subtext">Sales returns and customer credits.</p>
         </div>
-        <button className="primary-create-btn" onClick={openCreateForm}>+ Create Credit Note</button>
+        <button className="primary-create-btn" onClick={openCreateForm}>+ New Credit Note</button>
       </div>
 
       {error && <div className="credit-note-alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
       {storageMessage && <div className="credit-note-save-message">{storageMessage}</div>}
 
       <div className="metrics-row">
-        <div className="metric-card"><span className="metric-label">Credit notes</span><span className="metric-value">{notes.length}</span><span className="metric-sub">All issued notes</span></div>
-        <div className="metric-card"><span className="metric-label">Total credited</span><span className="metric-value">{formatINR(aggregate.total)}</span><span className="metric-sub">Across all credit notes</span></div>
-        <div className="metric-card"><span className="metric-label">Customer credit available</span><span className="metric-value">{formatINR(aggregate.available)}</span><span className="metric-sub">Can be applied to a future invoice</span></div>
+        <div className="metric-card"><span className="metric-label">Notes</span><span className="metric-value">{notes.length}</span><span className="metric-sub">Issued</span></div>
+        <div className="metric-card"><span className="metric-label">Credited</span><span className="metric-value">{formatINR(aggregate.total)}</span><span className="metric-sub">Total value</span></div>
+        <div className="metric-card"><span className="metric-label">Available</span><span className="metric-value">{formatINR(aggregate.available)}</span><span className="metric-sub">Usable on invoices</span></div>
       </div>
 
       <div className="table-wrapper credit-note-table-wrap">
@@ -382,10 +384,16 @@ export default function CreditNotesView({
                   ? `${formatINR(getAvailableCustomerCredits([note], invoices, note.customer).reduce((sum, credit) => sum + credit.available, 0))} available`
                   : 'Refund separately'}</span></td>
                 <td><div className="row-actions">
-                  <button className="row-action-btn" title="View credit note" onClick={() => setPreviewNote(note)}>View</button>
-                  <button className="row-action-btn" title="Share on WhatsApp" onClick={() => shareNote(note)}></button>
-                  <button className="row-action-btn" title="Print or save as PDF" onClick={() => printNote(note)}>⎙</button>
-                  <button className="row-action-btn danger" title="Delete credit note" onClick={() => handleDelete(note)}>×</button>
+                  <button className="row-action-btn" title="View" onClick={() => setPreviewNote(note)}><Icon name="fileText" size={15} /></button>
+                  <ActionMenu
+                    label={`Actions for ${note.creditNoteNumber}`}
+                    items={[
+                      { label: 'View Details', icon: 'fileText', onClick: () => setPreviewNote(note) },
+                      { label: 'Print / PDF', icon: 'printer', onClick: () => printNote(note) },
+                      { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => shareNote(note) },
+                      { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(note) }
+                    ]}
+                  />
                 </div></td>
               </tr>
             ))}

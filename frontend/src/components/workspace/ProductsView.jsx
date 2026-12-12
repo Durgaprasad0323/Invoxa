@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
+import ActionMenu from '../ui/ActionMenu'
 
 const blankProduct = () => ({ name: '', itemType: 'product', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0 })
 const productRate = product => Number(product.rate ?? product.price ?? 0)
@@ -83,7 +84,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
   return (
     <div className="workspace-view-container catalog-page">
       <div className="table-controls-bar purchases-heading">
-        <div><h3>Products & Services</h3><p className="section-subtext">Manage your item catalog, pricing, HSN/SAC and GST defaults.</p></div>
+        <div><h3>Products &amp; Services</h3><p className="section-subtext">Catalog items, pricing, and GST.</p></div>
         <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Item</button>
       </div>
 
@@ -112,8 +113,8 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
                 <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemType === 'product' && product.trackInventory ? ` · Cost: ${formatINR(Number(product.buyPrice) || 0)}` : ''}</small></div></td>
                 <td><div className="purchase-vendor-cell"><span>{product.sku || '—'}</span>{product.hsnSac && <small>HSN/SAC: {product.hsnSac}</small>}</div></td>
                 <td>{product.category || 'General'}</td><td>{product.unit || 'Pcs'}</td><td><strong>{formatINR(productRate(product))}</strong></td><td>{Number(product.taxRate) || 0}%</td>
-                <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'} · ${stockStatus}` : stockStatus}</span></td>
-                <td><div className="row-actions"><button type="button" className="row-action-btn" title="Edit item" aria-label={`Edit ${product.name}`} onClick={() => openEdit(product)}><Icon name="edit" size={15} /></button><button type="button" className="row-action-btn danger" title="Delete item" aria-label={`Delete ${product.name}`} onClick={() => removeProduct(product)}><Icon name="trash" size={15} /></button></div></td>
+                <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'}` : 'Untracked'}</span></td>
+                <td><div className="row-actions"><ActionMenu label={`Actions for ${product.name}`} items={[{ label: 'Edit Item', icon: 'edit', onClick: () => openEdit(product) }, { label: 'Delete', icon: 'trash', danger: true, onClick: () => removeProduct(product) }]} /></div></td>
               </tr>
             })}
           </tbody>

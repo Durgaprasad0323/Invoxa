@@ -59,17 +59,10 @@ export default function SubscriptionsView({ currentUser = {}, proTrial, onChoose
                 <strong>{price === 0 ? 'Free' : formatINR(price)}</strong>
                 {price > 0 && <span>/ {billingCycle === 'monthly' ? 'month' : 'year'}</span>}
               </div>
-              <div className="plan-billing-note">{price > 0 ? `${billingCycle === 'monthly' ? 'One month' : 'One year'} of access · no automatic renewal` : 'Free forever · Pro trial starts on your first Pro feature'}</div>
+              <div className="plan-billing-note">{price > 0 ? `${billingCycle === 'monthly' ? 'Monthly' : 'Annual'} access · no auto-renewal` : 'Free forever · 7-day Pro trial included'}</div>
               <ul className="plan-feature-list">
                 {plan.features.map(feature => <li key={feature}><Icon name="checkCircle" size={14} />{feature}</li>)}
               </ul>
-              {plan.plannedFeatures?.length > 0 && (
-                <div className="plan-planned-features">
-                  <strong>Planned for {plan.name} · not unlocked yet</strong>
-                  <ul>{plan.plannedFeatures.map(feature => <li key={feature}>{feature}</li>)}</ul>
-                  {plan.planNotes?.map(note => <p key={note}>{note}</p>)}
-                </div>
-              )}
               <button
                 type="button"
                 className={`plan-choose-button ${plan.popular ? 'plan-choose-primary' : ''}`}
@@ -84,8 +77,8 @@ export default function SubscriptionsView({ currentUser = {}, proTrial, onChoose
       </div>
 
       <div className="plans-access-note">
-        <strong>How plan access works</strong>
-        <p>Eligible free accounts get Pro access for 7 days or 3 Pro document creations, whichever comes first. The trial starts when a user first opens a Pro feature. A paid plan activates only after payment is verified; cancelled or failed payments do not change the current plan.</p>
+        <strong>Trial &amp; Billing</strong>
+        <p>Free accounts include a 7-day / 3-document Pro trial. Paid plans activate immediately after payment verification with no auto-renewal.</p>
       </div>
     </div>
   )

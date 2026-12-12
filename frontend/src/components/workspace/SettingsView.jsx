@@ -57,8 +57,8 @@ export default function SettingsView({ profile, onSaveProfile }) {
     <div className="workspace-view-container">
       <div className="table-controls-bar">
         <div>
-          <h3>Business & Document Settings</h3>
-          <p className="section-subtext">Manage your business profile, tax information, and banking details.</p>
+          <h3>Business Settings</h3>
+          <p className="section-subtext">Company profile, tax IDs, and banking details.</p>
         </div>
       </div>
 

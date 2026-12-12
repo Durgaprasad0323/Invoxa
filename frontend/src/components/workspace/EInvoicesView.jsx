@@ -351,8 +351,8 @@ export default function EInvoicesView({
     <div className="workspace-view-container einvoice-page">
       <div className="table-controls-bar">
         <div>
-          <h3>Select an eligible invoice</h3>
-          <p className="section-subtext">Choose a saved tax invoice. Its details will be filled in automatically for review.</p>
+          <h3>E-Invoices</h3>
+          <p className="section-subtext">Validate GSTIN fields and export IRP JSON drafts.</p>
         </div>
         <button className="primary-create-btn" onClick={() => { setShowPicker(true); setMessage('') }} disabled={!salesInvoices.length}>+ Create E-Invoice</button>
       </div>
@@ -360,20 +360,20 @@ export default function EInvoicesView({
       <div className="einvoice-connection-banner">
         <span className="einvoice-connection-icon"><Icon name="fileCheck" size={20} /></span>
         <div>
-          <strong>{demoConnected ? 'Local demo simulator connected' : 'IRP connection not configured'}</strong>
+          <strong>{demoConnected ? 'Demo mode active' : 'IRP JSON Drafts'}</strong>
           <p>{demoConnected
-            ? 'This browser is simulating the IRP steps. It sends no data to IRIS and issues no official IRN.'
-            : 'Invoxa can review invoice details and download a JSON draft. Receiving an official IRN requires an IRP/API connection.'}</p>
+            ? 'Local simulation only — no official IRN is issued.'
+            : 'Export IRP-ready JSON drafts here. Live IRN registration requires an IRP connection.'}</p>
         </div>
         {localDemoAvailable && <button type="button" className="local-demo-button" onClick={disconnectDemoProvider}>Disconnect demo</button>}
-        <a href="https://einvoice6.gst.gov.in/content/api-integration/" target="_blank" rel="noreferrer">IRP setup guide</a>
+        <a href="https://einvoice6.gst.gov.in/content/api-integration/" target="_blank" rel="noreferrer">IRP guide</a>
       </div>
 
       <div className="metrics-row einvoice-metrics">
-        <div className="metric-card"><span className="metric-label">Sales invoices</span><span className="metric-value">{counts.all}</span><span className="metric-sub">Available to review</span></div>
-        <div className="metric-card"><span className="metric-label">Ready to register</span><span className="metric-value">{counts.ready}</span><span className="metric-sub">Required details are present</span></div>
-        <div className="metric-card"><span className="metric-label">Needs details</span><span className="metric-value">{counts.missing}</span><span className="metric-sub">Review missing invoice data</span></div>
-        <div className="metric-card"><span className="metric-label">IRNs generated</span><span className="metric-value">{counts.generated}</span><span className="metric-sub">Registered e-invoices</span></div>
+        <div className="metric-card"><span className="metric-label">Invoices</span><span className="metric-value">{counts.all}</span><span className="metric-sub">Total</span></div>
+        <div className="metric-card"><span className="metric-label">Ready</span><span className="metric-value">{counts.ready}</span><span className="metric-sub">Valid GSTIN</span></div>
+        <div className="metric-card"><span className="metric-label">Missing Data</span><span className="metric-value">{counts.missing}</span><span className="metric-sub">Needs review</span></div>
+        <div className="metric-card"><span className="metric-label">IRN Issued</span><span className="metric-value">{counts.generated}</span><span className="metric-sub">Registered</span></div>
       </div>
 
       <div className="einvoice-filter-row">
