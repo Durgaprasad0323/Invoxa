@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import InvoicePreview from './InvoicePreview'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
-import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
+import { LAYOUTS, STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
 import Icon from './ui/Icon'
 import ActionMenu from './ui/ActionMenu'
 
@@ -784,12 +784,9 @@ export default function InvoiceEditor({
                 <div className="form-field">
                   <label>{documentType === 'invoice' ? 'Payment Status' : 'Document Status'}</label>
                   {documentType === 'invoice' ? (
-                    <>
-                      <div className={`invoice-payment-status status-${paymentSummary.status.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">
-                        {paymentSummary.status}
-                      </div>
-                      <small className="invoice-payment-status-help">Calculated from received payments and the due date.</small>
-                    </>
+                    <div className={`invoice-payment-status status-${paymentSummary.status.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">
+                      {paymentSummary.status}
+                    </div>
                   ) : (
                     <select
                       value={currentInvoice.status || 'Draft'}
@@ -814,32 +811,59 @@ export default function InvoiceEditor({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Design Template Theme</label>
-                  <select
-                    value={currentInvoice.theme || 'emerald'}
-                    onChange={(e) => handleThemeChange(e.target.value)}
-                  >
-                    <option value="emerald">Invoxa Emerald (Modern)</option>
-                    <option value="navy">Corporate Navy Blue</option>
-                    <option value="charcoal">Minimal Monochrome</option>
-                  </select>
+                  <label>Theme Color</label>
+                  <div className="editor-theme-swatches" role="group" aria-label="Theme color">
+                    {[
+                      ['emerald', 'Emerald', '#15865a'],
+                      ['navy', 'Navy', '#1e3a8a'],
+                      ['charcoal', 'Mono', '#1f2937']
+                    ].map(([id, label, color]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`editor-theme-chip ${(currentInvoice.theme || 'emerald') === id ? 'active' : ''}`}
+                        onClick={() => handleThemeChange(id)}
+                        title={label}
+                      >
+                        <span className="editor-theme-dot" style={{ background: color }} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Inline Template Layout Picker right inside New Invoice */}
+              <div className="editor-template-strip" data-preview-section="document">
+                <span className="editor-template-label">Template Layout</span>
+                <div className="editor-layout-chips" role="group" aria-label="Invoice layout">
+                  {LAYOUTS.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`editor-layout-chip ${(currentInvoice.layout || 'classic') === id ? 'active' : ''}`}
+                      onClick={() => handlePreviewLayoutChange(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
               {documentType === 'invoice' && (
                 <div className="form-row three-col" style={{ marginTop: '12px' }}>
                   <div className="form-field">
-                    <label>Payment received now (₹)</label>
+                    <label>Paid Now (₹)</label>
                     <input
                       type="number"
                       min="0"
                       max={paymentSummary.balance + (Number(paymentEntry.amount) || 0)}
                       step="0.01"
                       value={paymentEntry.amount}
-                      placeholder="Leave blank if unpaid"
+                      placeholder="0.00"
                       onChange={event => setPaymentEntry(current => ({ ...current, amount: event.target.value }))}
                     />
-                    <small>Balance due after this payment: <strong>{formatINR(paymentSummary.balance)}</strong>. Status updates automatically.</small>
+                    <small>Due: <strong>{formatINR(paymentSummary.balance)}</strong></small>
                   </div>
                   <div className="form-field">
                     <label>Payment date</label>
