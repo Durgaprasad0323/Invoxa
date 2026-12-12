@@ -182,17 +182,6 @@ export default function WorkspaceSidebar({
           {customersCount > 0 && <span className="item-counter">{customersCount}</span>}
         </div>
 
-        {/* Templates */}
-        <div
-          className={`nav-item ${activeTab === 'templates' ? 'active' : ''}`}
-          onClick={() => handleNav('templates')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="layout" /></span>
-            <span className="nav-label">Templates</span>
-          </div>
-        </div>
-
         {/* Developer API & MCP */}
         <div
           className={`nav-item developer-api-nav-item ${activeTab === 'api' ? 'active' : ''}`}

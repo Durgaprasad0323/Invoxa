@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import InvoicePreview from './InvoicePreview'
+import TemplateMixer from './TemplateMixer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
-import { LAYOUTS, STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
+import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
 import Icon from './ui/Icon'
 import ActionMenu from './ui/ActionMenu'
 
@@ -50,7 +51,8 @@ export default function InvoiceEditor({
   invoices = [],
   creditNotes = [],
   customers = [],
-  products = []
+  products = [],
+  businessProfile = {}
 }) {
   // Direct responsive invoice state for instant, lag-free typing
   const safeClone = (inv) => {
@@ -72,6 +74,7 @@ export default function InvoiceEditor({
   }
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
+  const [editorMode, setEditorMode] = useState(originTab === 'templates' ? 'templates' : 'form')
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
 
@@ -664,81 +667,105 @@ export default function InvoiceEditor({
           <div className="invoice-title-pill">
             <strong>{currentInvoice.invoiceNumber}</strong>
           </div>
-        </div>
-
-        {/* Compact Icon Undo / Redo & View Switcher */}
-        <div className="toolbar-history">
-          <button
-            type="button"
-            className="row-action-btn"
-            onClick={handleUndo}
-            disabled={!canUndo}
-            title="Undo"
-            aria-label="Undo"
-          >
-            <Icon name="undo" size={15} />
-          </button>
-          <button
-            type="button"
-            className="row-action-btn"
-            onClick={handleRedo}
-            disabled={!canRedo}
-            title="Redo"
-            aria-label="Redo"
-          >
-            <Icon name="redo" size={15} />
-          </button>
-          <div className="view-toggle-group">
+          <div className="view-toggle-group editor-mode-switch" role="tablist" aria-label="Invoice creator mode">
             <button
               type="button"
-              className={`view-btn ${viewMode === 'split' ? 'active' : ''}`}
-              onClick={() => setViewMode('split')}
+              role="tab"
+              aria-selected={editorMode === 'form'}
+              className={`view-btn ${editorMode === 'form' ? 'active' : ''}`}
+              onClick={() => setEditorMode('form')}
             >
-              Split
+              Form
             </button>
             <button
               type="button"
-              className={`view-btn ${viewMode === 'edit' ? 'active' : ''}`}
-              onClick={() => setViewMode('edit')}
+              role="tab"
+              aria-selected={editorMode === 'templates'}
+              className={`view-btn ${editorMode === 'templates' ? 'active' : ''}`}
+              onClick={() => setEditorMode('templates')}
             >
-              Edit
-            </button>
-            <button
-              type="button"
-              className={`view-btn ${viewMode === 'preview' ? 'active' : ''}`}
-              onClick={() => setViewMode('preview')}
-            >
-              Preview
+              Templates
             </button>
           </div>
         </div>
 
-        {/* Primary Save + PDF icon + 3-dot Menu */}
-        <div className="toolbar-right">
-          <button
-            type="button"
-            className="row-action-btn"
-            onClick={() => onPrint?.(currentInvoice)}
-            title={`Download ${documentTypeLabel} PDF / Print`}
-            aria-label="Download PDF"
-          >
-            <Icon name="printer" size={15} />
-          </button>
+        {editorMode === 'form' && (
+          <>
+            {/* Compact Icon Undo / Redo & View Switcher */}
+            <div className="toolbar-history">
+              <button
+                type="button"
+                className="row-action-btn"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                title="Undo"
+                aria-label="Undo"
+              >
+                <Icon name="undo" size={15} />
+              </button>
+              <button
+                type="button"
+                className="row-action-btn"
+                onClick={handleRedo}
+                disabled={!canRedo}
+                title="Redo"
+                aria-label="Redo"
+              >
+                <Icon name="redo" size={15} />
+              </button>
+              <div className="view-toggle-group">
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === 'split' ? 'active' : ''}`}
+                  onClick={() => setViewMode('split')}
+                >
+                  Split
+                </button>
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === 'edit' ? 'active' : ''}`}
+                  onClick={() => setViewMode('edit')}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === 'preview' ? 'active' : ''}`}
+                  onClick={() => setViewMode('preview')}
+                >
+                  Preview
+                </button>
+              </div>
+            </div>
 
-          <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
-            {isSavingInvoice ? 'Saving…' : 'Save'}
-          </button>
+            {/* Primary Save + PDF icon + 3-dot Menu */}
+            <div className="toolbar-right">
+              <button
+                type="button"
+                className="row-action-btn"
+                onClick={() => onPrint?.(currentInvoice)}
+                title={`Download ${documentTypeLabel} PDF / Print`}
+                aria-label="Download PDF"
+              >
+                <Icon name="printer" size={15} />
+              </button>
 
-          <ActionMenu
-            label="More document actions"
-            items={[
-              { label: 'Share WhatsApp', icon: 'whatsapp', onClick: handleWhatsAppShare },
-              { label: 'Download PDF / Print', icon: 'download', onClick: () => onPrint?.(currentInvoice) },
-              { label: 'Revert to Draft', icon: 'clock', onClick: handleRevert },
-              { label: 'Reset to Starter', icon: 'refresh', onClick: handleResetToStarter }
-            ]}
-          />
-        </div>
+              <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
+                {isSavingInvoice ? 'Saving…' : 'Save'}
+              </button>
+
+              <ActionMenu
+                label="More document actions"
+                items={[
+                  { label: 'Share WhatsApp', icon: 'whatsapp', onClick: handleWhatsAppShare },
+                  { label: 'Download PDF / Print', icon: 'download', onClick: () => onPrint?.(currentInvoice) },
+                  { label: 'Revert to Draft', icon: 'clock', onClick: handleRevert },
+                  { label: 'Reset to Starter', icon: 'refresh', onClick: handleResetToStarter }
+                ]}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {saveToast && (
@@ -747,7 +774,22 @@ export default function InvoiceEditor({
         </div>
       )}
 
-      {/* Main Content Area */}
+      {editorMode === 'templates' ? (
+        <div className="editor-embedded-templates">
+          <TemplateMixer
+            invoiceToEdit={currentInvoice}
+            onClearEditInvoice={() => setEditorMode('form')}
+            onSaveInvoice={onSave}
+            onNavigateToInvoices={(docType) => onViewInvoices?.({ docType: docType || documentType })}
+            isPro={isPro}
+            onUpgrade={onUpgrade}
+            businessProfile={businessProfile}
+            customers={customers}
+            products={products}
+          />
+        </div>
+      ) : (
+      /* Main Content Area */
       <div className={`editor-layout mode-${viewMode}`}>
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
@@ -812,41 +854,14 @@ export default function InvoiceEditor({
                 </div>
                 <div className="form-field">
                   <label>Theme Color</label>
-                  <div className="editor-theme-swatches" role="group" aria-label="Theme color">
-                    {[
-                      ['emerald', 'Emerald', '#15865a'],
-                      ['navy', 'Navy', '#1e3a8a'],
-                      ['charcoal', 'Mono', '#1f2937']
-                    ].map(([id, label, color]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`editor-theme-chip ${(currentInvoice.theme || 'emerald') === id ? 'active' : ''}`}
-                        onClick={() => handleThemeChange(id)}
-                        title={label}
-                      >
-                        <span className="editor-theme-dot" style={{ background: color }} />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Inline Template Layout Picker right inside New Invoice */}
-              <div className="editor-template-strip" data-preview-section="document">
-                <span className="editor-template-label">Template Layout</span>
-                <div className="editor-layout-chips" role="group" aria-label="Invoice layout">
-                  {LAYOUTS.map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`editor-layout-chip ${(currentInvoice.layout || 'classic') === id ? 'active' : ''}`}
-                      onClick={() => handlePreviewLayoutChange(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  <select
+                    value={currentInvoice.theme || 'emerald'}
+                    onChange={(e) => handleThemeChange(e.target.value)}
+                  >
+                    <option value="emerald">Emerald</option>
+                    <option value="navy">Navy</option>
+                    <option value="charcoal">Mono</option>
+                  </select>
                 </div>
               </div>
 
@@ -1605,9 +1620,10 @@ export default function InvoiceEditor({
           </div>
         )}
       </div>
+      )}
 
       {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
-      <div className="mobile-editor-action-bar">
+      {editorMode === 'form' && <div className="mobile-editor-action-bar">
         <button
           className="meab-btn meab-back"
           onClick={() => onBack?.(currentInvoice)}
@@ -1653,7 +1669,7 @@ export default function InvoiceEditor({
         >
           <Icon name="fileCheck" size={15} /> Save {documentTypeLabel}
         </button>
-      </div>
+      </div>}
       {savedInvoiceForView && (
         <div
           className="saved-invoice-modal-backdrop"

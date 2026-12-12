@@ -669,6 +669,7 @@ export default function App() {
             creditNotes={creditNotes}
             customers={customers}
             products={products}
+            businessProfile={businessProfile}
             isPro={getEffectivePlan(planAccessUser) !== 'free'}
             originTab={editorOrigin}
             onSave={handleSaveInvoice}
@@ -687,7 +688,7 @@ export default function App() {
             onBack={(document) => {
               if (appState === 'workspace') {
                 if (editorOrigin === 'templates') {
-                  setWorkspaceTab('templates')
+                  setWorkspaceTab('invoices')
                 } else if (editorOrigin === 'quotations' || ['quote', 'quotation', 'estimate'].includes(document?.docType)) {
                   setWorkspaceTab('quotations')
                 } else if (editorOrigin) {

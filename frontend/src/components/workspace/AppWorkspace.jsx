@@ -907,11 +907,11 @@ export default function AppWorkspace({
         </button>
         <button
           type="button"
-          className={activeTab === 'templates' ? 'active' : ''}
-          onClick={() => setActiveTab('templates')}
+          className={activeTab === 'customers' ? 'active' : ''}
+          onClick={() => setActiveTab('customers')}
         >
-          <Icon name="layout" size={20} />
-          <span>Templates</span>
+          <Icon name="users" size={20} />
+          <span>Customers</span>
         </button>
         <button
           type="button"
