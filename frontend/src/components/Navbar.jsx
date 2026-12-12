@@ -36,11 +36,8 @@ export default function Navbar({ currentView, setView, onOpenAuth, onNewInvoice 
         >
           Home
         </button>
-        <button
-          className={`nav-tab-btn ${currentView === 'generator' ? 'active' : ''}`}
-          onClick={() => onOpenAuth()}
-        >
-          AI Invoice Creator
+        <button className="nav-tab-btn" onClick={onNewInvoice}>
+          Create Invoice
         </button>
         <button
           className={`nav-tab-btn ${currentView === 'dashboard' ? 'active' : ''}`}

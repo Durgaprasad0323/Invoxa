@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 
-const blankProduct = () => ({ name: '', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0 })
+const blankProduct = () => ({ name: '', itemType: 'product', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0 })
 const productRate = product => Number(product.rate ?? product.price ?? 0)
+const getItemType = product => product.itemType || (product.trackInventory ? 'product' : 'service')
 
 export default function ProductsView({ products = [], onAddProduct, onUpdateProduct, onDeleteProduct, searchQuery = '' }) {
   const [showForm, setShowForm] = useState(false)
@@ -11,12 +12,14 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
   const [form, setForm] = useState(blankProduct)
   const [filter, setFilter] = useState('All')
   const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [saving, setSaving] = useState(false)
   const stockProducts = products.filter(product => product.trackInventory)
   const stockValue = stockProducts.reduce((sum, product) => sum + (Number(product.stock) || 0) * (Number(product.buyPrice) || 0), 0)
   const visible = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     return products.filter(product => {
-      const kindMatches = filter === 'All' || (filter === 'Products' ? product.trackInventory : !product.trackInventory)
+      const kindMatches = filter === 'All' || getItemType(product) === (filter === 'Products' ? 'product' : 'service')
       const textMatches = !query || [product.name, product.category, product.sku, product.hsnSac].some(value => String(value || '').toLowerCase().includes(query))
       return kindMatches && textMatches
     })
@@ -29,8 +32,9 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
     setError('')
     setShowForm(true)
   }
-  const handleSave = event => {
+  const handleSave = async event => {
     event.preventDefault()
+    if (saving) return
     const rate = Number(form.rate)
     if (!form.name.trim() || !Number.isFinite(rate) || rate < 0) {
       setError('Enter an item name and a valid selling price.')
@@ -43,22 +47,37 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
       category: form.category.trim() || 'General',
       sku: form.sku.trim(),
       hsnSac: form.hsnSac.trim(),
+      itemType: form.itemType,
       rate,
       price: rate,
       buyPrice: Number(form.buyPrice) || 0,
       taxRate: Number(form.taxRate) || 0,
-      stock: form.trackInventory ? Math.max(0, Number(form.stock) || 0) : 0,
-      minStock: form.trackInventory ? Math.max(0, Number(form.minStock) || 0) : 0,
-      trackInventory: Boolean(form.trackInventory)
+      stock: form.itemType === 'product' && form.trackInventory ? Math.max(0, Number(form.stock) || 0) : 0,
+      minStock: form.itemType === 'product' && form.trackInventory ? Math.max(0, Number(form.minStock) || 0) : 0,
+      trackInventory: form.itemType === 'product' && Boolean(form.trackInventory)
     }
-    if (editingId) onUpdateProduct?.(editingId, saved)
-    else onAddProduct?.(saved)
-    setShowForm(false)
-    setEditingId(null)
+    setSaving(true)
+    setError('')
+    try {
+      if (editingId) await onUpdateProduct?.(editingId, saved)
+      else await onAddProduct?.(saved)
+      setShowForm(false)
+      setEditingId(null)
+    } catch (saveError) {
+      setError(saveError.message || 'The item could not be saved. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const removeProduct = product => {
-    if (window.confirm(`Delete ${product.name} from your catalog?`)) onDeleteProduct?.(product.id)
+  const removeProduct = async product => {
+    if (!window.confirm(`Delete ${product.name} from your catalog?`)) return
+    setActionError('')
+    try {
+      await onDeleteProduct?.(product.id)
+    } catch (deleteError) {
+      setActionError(deleteError.message || 'The item could not be deleted. Please try again.')
+    }
   }
 
   return (
@@ -78,6 +97,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
         <div className="tab-filters" role="group" aria-label="Filter catalog items">{['All', 'Products', 'Services'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div>
         <span className="purchases-count">{visible.length} {visible.length === 1 ? 'item' : 'items'}</span>
       </div>
+      {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
 
       <div className="swipe-table-wrap purchases-table-wrap">
         <table className="swipe-table purchases-table">
@@ -86,12 +106,13 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
             {visible.length === 0 ? <tr><td colSpan={8} className="empty-row">{products.length ? 'No items match your search.' : 'Your catalog is empty. Add a product or service to use it in invoices.'}</td></tr> : visible.map(product => {
               const stock = Number(product.stock) || 0
               const threshold = Number(product.minStock) || 0
-              const stockStatus = !product.trackInventory ? 'Service' : stock === 0 ? 'Out of stock' : stock <= threshold ? 'Low stock' : 'In stock'
+              const itemType = getItemType(product)
+              const stockStatus = !product.trackInventory ? 'Not tracked' : stock === 0 ? 'Out of stock' : stock <= threshold ? 'Low stock' : 'In stock'
               return <tr key={product.id}>
-                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong>{product.trackInventory && <small>Cost: {formatINR(Number(product.buyPrice) || 0)}</small>}</div></td>
+                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemType === 'product' && product.trackInventory ? ` · Cost: ${formatINR(Number(product.buyPrice) || 0)}` : ''}</small></div></td>
                 <td><div className="purchase-vendor-cell"><span>{product.sku || '—'}</span>{product.hsnSac && <small>HSN/SAC: {product.hsnSac}</small>}</div></td>
                 <td>{product.category || 'General'}</td><td>{product.unit || 'Pcs'}</td><td><strong>{formatINR(productRate(product))}</strong></td><td>{Number(product.taxRate) || 0}%</td>
-                <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'} · ${stockStatus}` : 'Not tracked'}</span></td>
+                <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'} · ${stockStatus}` : stockStatus}</span></td>
                 <td><div className="row-actions"><button type="button" className="row-action-btn" title="Edit item" aria-label={`Edit ${product.name}`} onClick={() => openEdit(product)}><Icon name="edit" size={15} /></button><button type="button" className="row-action-btn danger" title="Delete item" aria-label={`Delete ${product.name}`} onClick={() => removeProduct(product)}><Icon name="trash" size={15} /></button></div></td>
               </tr>
             })}
@@ -99,28 +120,38 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
         </table>
       </div>
 
-      {showForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowForm(false) }}>
+      {showForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (!saving && event.target === event.currentTarget) setShowForm(false) }}>
         <form className="purchase-modal catalog-modal" onSubmit={handleSave} role="dialog" aria-modal="true" aria-labelledby="catalog-modal-title">
-          <header className="purchase-modal-header"><div><span className="purchases-eyebrow">ITEM CATALOG</span><h2 id="catalog-modal-title">{editingId ? 'Edit item' : 'Add product or service'}</h2><p>Set invoice defaults and choose whether to track stock.</p></div><button className="purchase-modal-close" type="button" aria-label="Close item form" onClick={() => setShowForm(false)}>×</button></header>
+          <header className="purchase-modal-header"><div><span className="purchases-eyebrow">ITEM CATALOG</span><h2 id="catalog-modal-title">{editingId ? 'Edit item' : 'Add product or service'}</h2><p>Choose whether this is a product or service. Stock tracking is optional for products.</p></div><button className="purchase-modal-close" type="button" aria-label="Close item form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
           <div className="purchase-modal-content">
             <div className="purchase-form-grid">
               <label className="purchase-field purchase-field-wide">Item name *<input autoFocus required value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} placeholder="Product or service name" /></label>
+              <label className="purchase-field">Item type<select value={form.itemType} onChange={event => setForm(current => ({
+                ...current,
+                itemType: event.target.value,
+                trackInventory: event.target.value === 'product' ? current.trackInventory : false,
+                unit: event.target.value === 'product' && current.unit === 'Hour'
+                  ? 'Pcs'
+                  : event.target.value === 'service' && current.unit === 'Pcs'
+                    ? 'Hour'
+                    : current.unit
+              }))}><option value="product">Product</option><option value="service">Service</option></select></label>
               <label className="purchase-field">Category<input value={form.category} onChange={event => setForm(current => ({ ...current, category: event.target.value }))} placeholder="General" /></label>
               <label className="purchase-field">SKU / code<input value={form.sku} onChange={event => setForm(current => ({ ...current, sku: event.target.value }))} /></label>
               <label className="purchase-field">HSN / SAC<input value={form.hsnSac} onChange={event => setForm(current => ({ ...current, hsnSac: event.target.value }))} /></label>
               <label className="purchase-field">Unit<input value={form.unit} onChange={event => setForm(current => ({ ...current, unit: event.target.value }))} placeholder="Pcs, kg, hour" /></label>
               <label className="purchase-field">Selling price (₹) *<input type="number" min="0" step="0.01" required value={form.rate} onChange={event => setForm(current => ({ ...current, rate: event.target.value }))} /></label>
               <label className="purchase-field">GST rate<select value={form.taxRate} onChange={event => setForm(current => ({ ...current, taxRate: event.target.value }))}>{[0, 3, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
-              <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(form.trackInventory)} onChange={event => setForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>
-              {form.trackInventory && <>
+              {form.itemType === 'product' && <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(form.trackInventory)} onChange={event => setForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>}
+              {form.itemType === 'product' && <label className="purchase-field">Cost / buy price (₹)<input type="number" min="0" step="0.01" value={form.buyPrice} onChange={event => setForm(current => ({ ...current, buyPrice: event.target.value }))} /></label>}
+              {form.itemType === 'product' && form.trackInventory && <>
                 <label className="purchase-field">Opening stock<input type="number" min="0" step="any" value={form.stock} onChange={event => setForm(current => ({ ...current, stock: event.target.value }))} /></label>
                 <label className="purchase-field">Low stock alert at<input type="number" min="0" step="any" value={form.minStock} onChange={event => setForm(current => ({ ...current, minStock: event.target.value }))} /></label>
-                <label className="purchase-field">Cost / buy price (₹)<input type="number" min="0" step="0.01" value={form.buyPrice} onChange={event => setForm(current => ({ ...current, buyPrice: event.target.value }))} /></label>
               </>}
             </div>
             {error && <p className="purchase-form-error" role="alert">{error}</p>}
           </div>
-          <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action">{editingId ? 'Save changes' : 'Save item'}</button></footer>
+          <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save item'}</button></footer>
         </form>
       </div>}
     </div>

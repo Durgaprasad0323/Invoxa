@@ -1,23 +1,20 @@
 import React from 'react'
-import InvoiceGenerator from './InvoiceGenerator'
 import Icon from './ui/Icon'
 
 export default function LandingPage({
-  onInvoiceGenerated,
   onCreateInvoice,
-  onOpenDashboard,
-  onOpenAuth: _onOpenAuth
+  onOpenDashboard
 }) {
   const features = [
     {
-      icon: 'sparkles',
-      title: 'AI Invoice Generator',
-      description: 'Create professional GST invoices from simple text, photos, voice notes, and customer messages.'
+      icon: 'fileText',
+      title: 'Invoices and quotations',
+      description: 'Prepare tax invoices and quotations with customer and item details.'
     },
-    {
+    { 
       icon: 'wallet',
-      title: 'Smart GST Assistant',
-      description: 'Calculate CGST, SGST & IGST automatically and check invoice details for common tax errors.'
+      title: 'GST calculations',
+      description: 'Calculate applicable GST and show tax amounts clearly on your billing documents.'
     },
     {
       icon: 'layout',
@@ -25,9 +22,9 @@ export default function LandingPage({
       description: 'Choose from modern, clean templates optimized for Indian businesses and global clients.'
     },
     {
-      icon: 'code',
-      title: 'HSN / SAC Suggestions',
-      description: 'Get automated HSN and SAC code recommendations for your products and service lines.'
+      icon: 'users',
+      title: 'Customer and item records',
+      description: 'Keep customer and product or service details ready for your billing workflow.'
     },
     {
       icon: 'clock',
@@ -58,7 +55,7 @@ export default function LandingPage({
       <section className="hero-section" id="home">
         <div className="hero-content">
           <div className="announcement">
-            <Icon name="sparkles" size={15} /> Smart invoicing powered by AI
+            <Icon name="checkCircle" size={15} /> Simple billing for your business
           </div>
 
           <h1>
@@ -68,14 +65,14 @@ export default function LandingPage({
           </h1>
 
           <p className="hero-description">
-            Transform text, photos, and voice notes into professional GST-compliant
-            invoices. Manage billing, auto-calculate taxes, and export PDFs effortlessly.
+            Create invoices and quotations, manage billing details, calculate GST,
+            and export PDF documents from one workspace.
           </p>
 
           <div className="hero-buttons">
-            <a href="#ai-generator" className="primary-btn">
+            <button type="button" onClick={onCreateInvoice} className="primary-btn">
               Create Invoice <Icon name="arrowUpRight" size={16} />
-            </a>
+            </button>
             <button
               type="button"
               className="secondary-btn"
@@ -95,7 +92,7 @@ export default function LandingPage({
         {/* HERO VISUAL PREVIEW CARD */}
         <div className="hero-visual">
           <div className="floating-label label-one">
-              <Icon name="sparkles" size={15} /> AI Powered
+              <Icon name="fileText" size={15} /> Invoice preview
           </div>
 
           <div className="invoice-card" onClick={onOpenDashboard} style={{ cursor: 'pointer' }} title="Click to view in dashboard">
@@ -150,7 +147,7 @@ export default function LandingPage({
             </div>
 
             <div className="invoice-footer">
-              <span><Icon name="sparkles" size={14} /> Generated with Invoxa AI</span>
+              <span><Icon name="checkCircle" size={14} /> Created with Invoxa</span>
               <span>PDF Ready</span>
             </div>
           </div>
@@ -160,9 +157,6 @@ export default function LandingPage({
           </div>
         </div>
       </section>
-
-      {/* AI GENERATOR SECTION */}
-      <InvoiceGenerator onInvoiceGenerated={onInvoiceGenerated} onCreateInvoice={onCreateInvoice} />
 
       {/* FEATURES SECTION */}
       <section className="features-section" id="features">
@@ -178,7 +172,7 @@ export default function LandingPage({
               <div className="feature-icon"><Icon name={feature.icon} size={22} /></div>
               <h3>{feature.title}</h3>
               <p>{feature.description}</p>
-              <a href="#ai-generator">Try now <Icon name="arrowUpRight" size={14} /></a>
+              <a href="#how-it-works">Learn more <Icon name="arrowUpRight" size={14} /></a>
             </div>
           ))}
         </div>
@@ -188,26 +182,26 @@ export default function LandingPage({
       <section className="how-section" id="how-it-works">
         <div className="section-heading">
           <span className="eyebrow">SIMPLE PROCESS</span>
-          <h2>Three steps. One smart invoice.</h2>
+          <h2>Three steps to create an invoice.</h2>
         </div>
 
         <div className="steps-grid">
           <div className="step-card">
             <span className="step-number">01</span>
             <h3>Enter your details</h3>
-            <p>Type your requirements in plain English, or provide an image, voice note, or WhatsApp text.</p>
+            <p>Enter your business and customer details, then choose an invoice or quotation type.</p>
           </div>
 
           <div className="step-card">
             <span className="step-number">02</span>
-            <h3>Let AI structure & calculate</h3>
-            <p>AI extracts client details, line items, and auto-calculates GST (CGST/SGST or IGST).</p>
+            <h3>Add items and review tax</h3>
+            <p>Add products or services, quantities, prices, and GST details. Review the calculated totals.</p>
           </div>
 
           <div className="step-card">
             <span className="step-number">03</span>
             <h3>Edit, Undo & Download PDF</h3>
-            <p>Fine-tune any field with live recalculations, undo/revert, and export a clean PDF.</p>
+            <p>Review the document, make any edits, then save it or download a PDF.</p>
           </div>
         </div>
       </section>
@@ -238,9 +232,9 @@ export default function LandingPage({
           <h2>Spend less time creating invoices.</h2>
           <p>Make your business billing and GST management 10x faster with Invoxa.</p>
         </div>
-        <a href="#ai-generator" className="cta-button">
+        <button type="button" onClick={onCreateInvoice} className="cta-button">
           Create Invoice Now <Icon name="arrowUpRight" size={16} />
-        </a>
+        </button>
       </section>
 
       {/* FOOTER */}

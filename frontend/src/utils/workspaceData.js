@@ -195,7 +195,7 @@ export const initialQuotations = [
       }
     ],
     discountRate: 0,
-    notes: 'Estimate includes 3 months post-launch support and API maintenance.',
+    notes: 'Quotation includes 3 months post-launch support and API maintenance.',
     terms: 'Payment milestones: 40% upfront, 40% on UAT, 20% on deployment.',
     paymentDetails: {
       bankName: 'HDFC Bank Ltd',

@@ -10,7 +10,6 @@ export default function WorkspaceSidebar({
   invoicesCount = 0,
   quotesCount = 0,
   customersCount = 0,
-  productsCount = 0,
   mobileOpen = false,
   onCloseMobile
 }) {
@@ -62,7 +61,7 @@ export default function WorkspaceSidebar({
         {/* Sales Group (Expandable) */}
         <div className="nav-group">
           <div
-            className={`nav-item has-submenu ${['invoices', 'pos', 'credit-notes', 'einvoices', 'ewaybills', 'subscriptions'].includes(activeTab) ? 'active' : ''}`}
+            className={`nav-item has-submenu ${['invoices', 'quotations', 'pos', 'credit-notes', 'einvoices', 'ewaybills'].includes(activeTab) ? 'active' : ''}`}
             onClick={() => setSalesOpen(!salesOpen)}
           >
             <div className="nav-item-left">
@@ -80,6 +79,13 @@ export default function WorkspaceSidebar({
               >
                 <span>Invoices</span>
                 {invoicesCount > 0 && <span className="item-counter">{invoicesCount}</span>}
+              </div>
+              <div
+                className={`submenu-item ${activeTab === 'quotations' ? 'active' : ''}`}
+                onClick={() => handleNav('quotations')}
+              >
+                <span>Quotations+</span>
+                {quotesCount > 0 && <span className="item-counter quote-counter">{quotesCount}</span>}
               </div>
               <div
                 className={`submenu-item ${activeTab === 'pos' ? 'active' : ''}`}
@@ -105,12 +111,6 @@ export default function WorkspaceSidebar({
               >
                 <span>E-Way Bills</span>
               </div>
-              <div
-                className={`submenu-item ${activeTab === 'subscriptions' ? 'active' : ''}`}
-                onClick={() => handleNav('subscriptions')}
-              >
-                <span>Subscriptions</span>
-              </div>
             </div>
           )}
         </div>
@@ -126,16 +126,15 @@ export default function WorkspaceSidebar({
           </div>
         </div>
 
-        {/* Quotations+ */}
+        {/* Products & Services */}
         <div
-          className={`nav-item ${activeTab === 'quotations' ? 'active' : ''}`}
-          onClick={() => handleNav('quotations')}
+          className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
+          onClick={() => handleNav('products')}
         >
           <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="fileCheck" /></span>
-            <span className="nav-label">Quotations+</span>
+            <span className="nav-icon"><Icon name="package" /></span>
+            <span className="nav-label">Products &amp; Services</span>
           </div>
-          {quotesCount > 0 && <span className="item-counter quote-counter">{quotesCount}</span>}
         </div>
 
         {/* Expenses+ */}
@@ -147,30 +146,6 @@ export default function WorkspaceSidebar({
             <span className="nav-icon"><Icon name="chartDown" /></span>
             <span className="nav-label">Expenses+</span>
           </div>
-        </div>
-
-        {/* AI Invoicing (SwipeAI style) */}
-        <div
-          className={`nav-item ai-nav-item ${activeTab === 'ai-generator' ? 'active' : ''}`}
-          onClick={() => handleNav('ai-generator')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon ai-sparkle"><Icon name="sparkles" /></span>
-            <span className="nav-label">Invoxa AI</span>
-          </div>
-          <span className="badge-pill ai-pill">Fast</span>
-        </div>
-
-        {/* Products & Services */}
-        <div
-          className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
-          onClick={() => handleNav('products')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="package" /></span>
-            <span className="nav-label">Products & Services</span>
-          </div>
-          {productsCount > 0 && <span className="item-counter">{productsCount}</span>}
         </div>
 
         {/* Inventory */}

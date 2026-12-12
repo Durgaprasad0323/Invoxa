@@ -48,7 +48,7 @@ export default function QuotationsView({
     const clientName = q.client?.name || 'Customer'
     const sellerName = q.seller?.name || 'Krishna Enterprises'
     const quoteNo = q.quoteNumber
-    const documentTypeLabel = q.docType === 'estimate' ? 'Estimate' : 'Quotation'
+    const documentTypeLabel = 'Quotation'
 
     const message = `Dear ${clientName},\n\nThank you for your interest! Here is ${documentTypeLabel} ${quoteNo} for ${formatINR(grandTotal)} from ${sellerName}.\n\nValid Until: ${q.validUntil}\nStatus: ${q.status || 'Draft'}\n\nPlease reply to confirm or ask any questions.\n\nBest regards,\n${sellerName}`
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`
@@ -65,7 +65,7 @@ export default function QuotationsView({
             <span className="metric-icon"><Icon name="fileText" /></span>
           </div>
           <div className="metric-value">{formatINR(totals.totalValue)}</div>
-          <span className="metric-sub">{quotations.length} quotes & estimates</span>
+            <span className="metric-sub">{quotations.length} quotations</span>
         </div>
 
         <div className="metric-card pending-metric">
@@ -120,7 +120,7 @@ export default function QuotationsView({
         <div className="swipe-empty-state">
           <div className="empty-illustration"><Icon name="fileCheck" size={28} /></div>
           <h3>Send quotations & close deals faster.</h3>
-          <p>Create professional estimates, share via WhatsApp, and convert them to invoices with 1 click.</p>
+          <p>Create professional quotations, share via WhatsApp, and convert them to invoices with 1 click.</p>
           <button className="swipe-cta-btn" onClick={onNewQuotation}>
             + Create your first quote
           </button>
@@ -138,7 +138,7 @@ export default function QuotationsView({
                   <div className="mic-header">
                     <div className="mic-doc-info">
                       <strong className="mic-num quote-num">{q.quoteNumber}</strong>
-                      <span className="badge-type-pill">{q.docType === 'estimate' ? 'Estimate' : 'Quotation'}</span>
+                      <span className="badge-type-pill">Quotation</span>
                     </div>
                     <span className={`status-pill ${isConverted ? 'converted' : 'draft'}`}>
                       <Icon name={isConverted ? 'fileCheck' : 'clock'} size={13} /> {isConverted ? 'Converted' : 'Sent'}
@@ -239,7 +239,7 @@ export default function QuotationsView({
                       <td>
                         <div className="doc-num-cell">
                           <strong className="doc-num quote-num">{q.quoteNumber}</strong>
-                          <span className="badge-type-pill">{q.docType === 'estimate' ? 'Estimate' : 'Quotation'}</span>
+                          <span className="badge-type-pill">Quotation</span>
                         </div>
                       </td>
                       <td>

@@ -85,7 +85,7 @@ export default function SubscriptionsView({ currentUser = {}, proTrial, onChoose
 
       <div className="plans-access-note">
         <strong>How plan access works</strong>
-        <p>Eligible free accounts get Pro access for 7 days or 3 Pro document creations, whichever comes first. The trial starts when a user first opens a Pro feature. Invoxa AI stays free. A paid plan activates only after payment is verified; cancelled or failed payments do not change the current plan.</p>
+        <p>Eligible free accounts get Pro access for 7 days or 3 Pro document creations, whichever comes first. The trial starts when a user first opens a Pro feature. A paid plan activates only after payment is verified; cancelled or failed payments do not change the current plan.</p>
       </div>
     </div>
   )

@@ -34,7 +34,7 @@ export const createProduct = (req, res) => {
       trackInventory: Boolean(data.trackInventory),
       sku: data.sku || '',
       stockMovements: Array.isArray(data.stockMovements) ? data.stockMovements : [],
-      taxRate: parseFloat(data.taxRate || 18),
+      taxRate: parseFloat(data.taxRate ?? 18),
       hsnSac: data.hsnSac || '998314',
       unit: data.unit || 'nos',
       createdAt: new Date().toISOString()
@@ -97,6 +97,24 @@ export const deleteProduct = (req, res) => {
     const existing = db.data.products[idx]
     if (req.user.role !== 'super_admin' && existing.companyId !== req.user.companyId) {
       return res.status(403).json({ error: 'Unauthorized to delete this product.' })
+    }
+
+    if (existing.trackInventory && Number(existing.stock) > 0) {
+      return res.status(409).json({ error: 'This item still has stock. Adjust its quantity to zero before deleting it.' })
+    }
+    const hasPurchaseHistory = (db.data.purchases || []).some(purchase =>
+      purchase.companyId === existing.companyId
+      && (purchase.items || []).some(item => item.productId === id)
+    )
+    if (hasPurchaseHistory) {
+      return res.status(409).json({ error: 'This item is linked to purchase history and cannot be deleted. Keep it in the catalog so its stock records remain available.' })
+    }
+    const hasInvoiceStockHistory = (db.data.invoices || []).some(invoice =>
+      invoice.companyId === existing.companyId
+      && Number(invoice.inventoryProductQuantities?.[id]) > 0
+    ) || (existing.stockMovements || []).some(movement => ['invoice', 'invoice-void'].includes(movement.sourceType))
+    if (hasInvoiceStockHistory) {
+      return res.status(409).json({ error: 'This item has invoice stock history and cannot be deleted. Keep it in the catalog so the inventory audit trail remains available.' })
     }
 
     db.data.products.splice(idx, 1)

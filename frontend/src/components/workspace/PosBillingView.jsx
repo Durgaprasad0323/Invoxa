@@ -1,9 +1,11 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { formatINR } from '../../utils/calculations'
+import Icon from '../ui/Icon'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
+const blankItem = () => ({ name: '', category: 'General', sku: '', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, itemType: 'product', trackInventory: false, stock: 0, minStock: 0 })
 
-export default function PosBillingView({ products = [], businessProfile = {}, onCompletePosBill }) {
+export default function PosBillingView({ products = [], businessProfile = {}, onAddProduct, onUpdateProduct, onDeleteProduct, onCompletePosBill }) {
   const [cart, setCart] = useState([])
   const [customer, setCustomer] = useState({
     name: 'Walk-in Customer',
@@ -34,20 +36,113 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
   const [discountRate, setDiscountRate] = useState(0)
   const [editingItemId, setEditingItemId] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [showItemForm, setShowItemForm] = useState(false)
+  const [editingCatalogId, setEditingCatalogId] = useState(null)
+  const [itemForm, setItemForm] = useState(blankItem)
+  const [itemFormError, setItemFormError] = useState('')
+  const [catalogActionError, setCatalogActionError] = useState('')
+  const [catalogSearch, setCatalogSearch] = useState('')
+  const [catalogFilter, setCatalogFilter] = useState('All')
 
   const updateCustomer = (field, value) => setCustomer(previous => ({ ...previous, [field]: value }))
   const updateSeller = (field, value) => setSeller(previous => ({ ...previous, [field]: value }))
 
+  const visibleProducts = useMemo(() => {
+    const query = catalogSearch.trim().toLowerCase()
+    return products.filter(product => {
+      const isProduct = (product.itemType || (product.trackInventory ? 'product' : 'service')) === 'product'
+      const kindMatches = catalogFilter === 'All' || (catalogFilter === 'Products' && isProduct) || (catalogFilter === 'Services' && !isProduct)
+      const searchMatches = !query || [product.name, product.sku, product.category, product.hsnSac].some(value => String(value || '').toLowerCase().includes(query))
+      return kindMatches && searchMatches
+    })
+  }, [products, catalogFilter, catalogSearch])
+
+  const openNewItem = () => {
+    setEditingCatalogId(null)
+    setItemForm(blankItem())
+    setItemFormError('')
+    setShowItemForm(true)
+  }
+
+  const openEditItem = product => {
+    setEditingCatalogId(product.id)
+    setItemForm({
+      ...blankItem(),
+      ...product,
+      rate: Number(product.rate ?? product.price ?? 0),
+      itemType: product.itemType || (product.trackInventory ? 'product' : 'service'),
+      trackInventory: Boolean(product.trackInventory),
+      stock: Number(product.stock) || 0,
+      minStock: Number(product.minStock) || 0
+    })
+    setItemFormError('')
+    setShowItemForm(true)
+  }
+
+  const saveCatalogItem = async event => {
+    event.preventDefault()
+    const rate = Number(itemForm.rate)
+    if (!itemForm.name.trim() || !Number.isFinite(rate) || rate < 0) {
+      setItemFormError('Enter an item name and a valid selling price.')
+      return
+    }
+    const isProduct = itemForm.itemType === 'product'
+    const item = {
+      ...itemForm,
+      id: editingCatalogId || `prod_${Date.now()}`,
+      name: itemForm.name.trim(),
+      category: itemForm.category.trim() || 'General',
+      sku: itemForm.sku.trim(),
+      hsnSac: itemForm.hsnSac.trim(),
+      unit: itemForm.unit.trim() || (isProduct ? 'Pcs' : 'Hour'),
+      rate,
+      price: rate,
+      buyPrice: isProduct ? Number(itemForm.buyPrice) || 0 : 0,
+      taxRate: Number(itemForm.taxRate) || 0,
+      itemType: itemForm.itemType,
+      trackInventory: isProduct && Boolean(itemForm.trackInventory),
+      stock: isProduct && itemForm.trackInventory ? Math.max(0, Number(itemForm.stock) || 0) : 0,
+      minStock: isProduct && itemForm.trackInventory ? Math.max(0, Number(itemForm.minStock) || 0) : 0
+    }
+
+    try {
+      if (editingCatalogId) {
+        await onUpdateProduct?.(editingCatalogId, item)
+        setCart(previous => previous.map(line => line.id === item.id ? { ...line, ...item, qty: line.qty } : line))
+      } else {
+        const savedItem = await onAddProduct?.(item) || item
+        addToCart(savedItem)
+      }
+      setShowItemForm(false)
+      setEditingCatalogId(null)
+    } catch (error) {
+      setItemFormError(error.message || 'The item could not be saved.')
+    }
+  }
+
+  const deleteCatalogItem = async product => {
+    if (!window.confirm(`Delete ${product.name} from your item list?`)) return
+    setCatalogActionError('')
+    try {
+      await onDeleteProduct?.(product.id)
+      setCart(previous => previous.filter(item => item.id !== product.id))
+    } catch (error) {
+      setCatalogActionError(error.message || 'The item could not be deleted. Please try again.')
+    }
+  }
+
   const addToCart = (product) => {
     const existingIndex = cart.findIndex(item => item.id === product.id)
     if (existingIndex > -1) {
+      const itemType = product.itemType || (product.trackInventory ? 'product' : 'service')
+      if (itemType !== 'product') return
       setCart(previous => previous.map((item, index) => index === existingIndex
         ? { ...item, qty: item.qty + 1 }
         : item))
     } else {
       setCart(previous => [...previous, {
         ...product,
-        rate: Number(product.rate) || 0,
+        rate: Number(product.rate ?? product.price) || 0,
         taxRate: Number(product.taxRate) || 0,
         qty: 1
       }])
@@ -106,11 +201,14 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
       client: { ...customer },
       items: cart.map(item => ({
         id: item.id,
+        productId: item.id,
+        itemType: item.itemType || (item.trackInventory ? 'product' : 'service'),
         description: item.name,
         hsnSac: item.hsnSac || '',
         quantity: item.qty,
         rate: Number(item.rate) || 0,
-        taxRate: Number(item.taxRate) || 0
+        taxRate: Number(item.taxRate) || 0,
+        unit: item.unit || ''
       })),
       discountRate: safeDiscountRate,
       paymentDetails: {
@@ -142,17 +240,34 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
       </div>
 
       <div className="pos-terminal-layout">
-        <div className="pos-items-catalog">
-          <h4>Tap Item to Add</h4>
+        <div className="pos-items-catalog" data-plan-preview-allowed="true">
+          <div className="pos-catalog-heading">
+            <div><h4>Products &amp; Services</h4><p>Add an item here, then tap it to put it on this bill.</p></div>
+            <button type="button" className="btn-primary-action" onClick={openNewItem}>+ Add item</button>
+          </div>
+          {catalogActionError && <p className="purchase-form-error" role="alert">{catalogActionError}</p>}
+          <div className="pos-catalog-toolbar">
+            <input aria-label="Search products and services" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Search name, SKU or HSN/SAC" />
+            <div className="tab-filters" role="group" aria-label="Filter item type">
+              {['All', 'Products', 'Services'].map(value => <button type="button" key={value} className={`filter-btn ${catalogFilter === value ? 'active' : ''}`} onClick={() => setCatalogFilter(value)}>{value}</button>)}
+            </div>
+          </div>
           <div className="pos-items-grid">
-            {products.map(product => (
-              <button key={product.id} type="button" className="pos-item-card" onClick={() => addToCart(product)}>
-                <span className="pos-item-name">{product.name}</span>
-                <span className="pos-item-price">{formatINR(Number(product.rate) || 0)}</span>
-                <small className="pos-item-hsn">HSN {product.hsnSac || '—'} · {Number(product.taxRate) || 0}%</small>
-              </button>
+            {visibleProducts.map(product => (
+              <div key={product.id} className="pos-catalog-item">
+                <button type="button" className="pos-item-card" onClick={() => addToCart(product)}>
+                  <span className="pos-item-kind">{(product.itemType || (product.trackInventory ? 'product' : 'service')) === 'product' ? 'Product' : 'Service'}</span>
+                  <span className="pos-item-name">{product.name}</span>
+                  <span className="pos-item-price">{formatINR(Number(product.rate ?? product.price) || 0)}</span>
+                  <small className="pos-item-hsn">HSN/SAC {product.hsnSac || '—'} · GST {Number(product.taxRate) || 0}%</small>
+                </button>
+                <div className="pos-catalog-item-actions">
+                  <button type="button" onClick={() => openEditItem(product)} aria-label={`Edit ${product.name}`}><Icon name="edit" size={14} /> Edit</button>
+                  <button type="button" className="danger" onClick={() => deleteCatalogItem(product)} aria-label={`Delete ${product.name}`}><Icon name="trash" size={14} /> Delete</button>
+                </div>
+              </div>
             ))}
-            {products.length === 0 && <p className="empty-row">Add products in Products &amp; Services to use POS billing.</p>}
+            {visibleProducts.length === 0 && <div className="pos-catalog-empty"><p>{products.length ? 'No items match this search or filter.' : 'Your item list is empty. Add a product or service to start a POS bill.'}</p>{products.length === 0 && <button type="button" className="btn-secondary-action" onClick={openNewItem}>Add your first item</button>}</div>}
           </div>
         </div>
 
@@ -225,12 +340,12 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
 
             <div className="thermal-items-list">
               {cart.length === 0 ? (
-                <p className="empty-cart-hint">Tap items on the left to add</p>
+                <p className="empty-cart-hint">Tap an item in Products &amp; Services to add it</p>
               ) : cart.map(item => (
                 <div key={item.id} className="thermal-item-row">
                   <div className="item-meta">
                     <span className="name">{item.name}</span>
-                    <small>{item.qty} × {formatINR(Number(item.rate) || 0)} · GST {Number(item.taxRate) || 0}%</small>
+                    <small>{(item.itemType || (item.trackInventory ? 'product' : 'service')) === 'product' ? `${item.qty} × ` : ''}{formatINR(Number(item.rate) || 0)} · GST {Number(item.taxRate) || 0}%</small>
                     {item.hsnSac && <small>HSN/SAC {item.hsnSac}</small>}
                     {editingItemId === item.id && (
                       <div className="pos-item-edit-panel no-print">
@@ -246,11 +361,11 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
                       {editingItemId === item.id ? 'Done editing' : 'Edit item details'}
                     </button>
                   </div>
-                  <div className="item-qty-actions no-print">
+                  {(item.itemType || (item.trackInventory ? 'product' : 'service')) === 'product' && <div className="item-qty-actions no-print">
                     <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => updateQty(item.id, -1)}>-</button>
                     <span>{item.qty}</span>
                     <button type="button" aria-label={`Add one ${item.name}`} onClick={() => updateQty(item.id, 1)}>+</button>
-                  </div>
+                  </div>}
                   <span className="item-sub">{formatINR(item.qty * (Number(item.rate) || 0))}</span>
                 </div>
               ))}
@@ -279,6 +394,31 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
           </div>
         </div>
       </div>
+
+      {showItemForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowItemForm(false) }}>
+        <form className="purchase-modal pos-item-modal" data-plan-preview-allowed="true" onSubmit={saveCatalogItem} role="dialog" aria-modal="true" aria-labelledby="pos-item-title">
+          <header className="purchase-modal-header"><div><span className="purchases-eyebrow">POS ITEM LIST</span><h2 id="pos-item-title">{editingCatalogId ? 'Edit product or service' : 'Add product or service'}</h2><p>Save it to the shared item list and add new items straight to this bill.</p></div><button type="button" className="purchase-modal-close" aria-label="Close item form" onClick={() => setShowItemForm(false)}>×</button></header>
+          <div className="purchase-modal-content"><div className="purchase-form-grid">
+            <label className="purchase-field purchase-field-wide">Item name *<input autoFocus required value={itemForm.name} onChange={event => setItemForm(current => ({ ...current, name: event.target.value }))} placeholder="Product or service name" /></label>
+            <label className="purchase-field">Item type<select value={itemForm.itemType} onChange={event => setItemForm(current => ({ ...current, itemType: event.target.value, trackInventory: event.target.value === 'product' ? current.trackInventory : false, unit: event.target.value === 'product' ? 'Pcs' : 'Hour' }))}><option value="product">Product</option><option value="service">Service</option></select></label>
+            <label className="purchase-field">Category<input value={itemForm.category} onChange={event => setItemForm(current => ({ ...current, category: event.target.value }))} placeholder="General" /></label>
+            <label className="purchase-field">SKU / code<input value={itemForm.sku} onChange={event => setItemForm(current => ({ ...current, sku: event.target.value }))} /></label>
+            <label className="purchase-field">HSN / SAC<input value={itemForm.hsnSac} onChange={event => setItemForm(current => ({ ...current, hsnSac: event.target.value }))} /></label>
+            <label className="purchase-field">Unit<input value={itemForm.unit} onChange={event => setItemForm(current => ({ ...current, unit: event.target.value }))} placeholder={itemForm.itemType === 'product' ? 'Pcs' : 'Hour'} /></label>
+            <label className="purchase-field">Selling price (₹) *<input type="number" min="0" step="0.01" required value={itemForm.rate} onChange={event => setItemForm(current => ({ ...current, rate: event.target.value }))} /></label>
+            <label className="purchase-field">GST rate<select value={itemForm.taxRate} onChange={event => setItemForm(current => ({ ...current, taxRate: event.target.value }))}>{[0, 3, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+            {itemForm.itemType === 'product' && <>
+              <label className="purchase-field">Cost / buy price (₹)<input type="number" min="0" step="0.01" value={itemForm.buyPrice} onChange={event => setItemForm(current => ({ ...current, buyPrice: event.target.value }))} /></label>
+              <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(itemForm.trackInventory)} onChange={event => setItemForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>
+              {itemForm.trackInventory && <>
+                <label className="purchase-field">Opening stock<input type="number" min="0" step="any" value={itemForm.stock} onChange={event => setItemForm(current => ({ ...current, stock: event.target.value }))} /></label>
+                <label className="purchase-field">Low stock alert at<input type="number" min="0" step="any" value={itemForm.minStock} onChange={event => setItemForm(current => ({ ...current, minStock: event.target.value }))} /></label>
+              </>}
+            </>}
+          </div>{itemFormError && <p className="purchase-form-error" role="alert">{itemFormError}</p>}</div>
+          <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" onClick={() => setShowItemForm(false)}>Cancel</button><button type="submit" className="btn-primary-action">{editingCatalogId ? 'Save changes' : 'Save item and add to bill'}</button></footer>
+        </form>
+      </div>}
     </div>
   )
 }

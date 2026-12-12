@@ -1,7 +1,15 @@
 import React, { useMemo, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 
+// Never simulate an IRP connection or IRN in the UI. Live generation requires
+// a server-side provider integration and sandbox/production credentials.
+const localDemoAvailable = false
+const hasDemoConnection = key => {
+  if (!localDemoAvailable || typeof window === 'undefined') return false
+  try { return window.sessionStorage.getItem(key) === 'connected' } catch { return false }
+}
 const gstinIsValid = value => /^[0-9A-Z]{15}$/.test(String(value || '').trim().toUpperCase())
 const money = value => Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100
 const formatDate = value => {
@@ -24,7 +32,7 @@ const resolveParty = (primary = {}, fallback = {}) => {
 
 const findExistingEInvoice = invoice => invoice.eInvoice || invoice.einvoice || invoice.eInvoiceDetails || null
 
-const getInvoiceReadiness = (invoice, businessProfile, customers) => {
+const getInvoiceReadiness = (invoice, businessProfile, customers, { allowMissingGstins = false } = {}) => {
   const relatedCustomer = customers.find(customer => (
     String(customer.name || '').trim().toLowerCase() === String(invoice.client?.name || '').trim().toLowerCase()
   ))
@@ -35,12 +43,12 @@ const getInvoiceReadiness = (invoice, businessProfile, customers) => {
   if (!invoice.invoiceNumber) issues.push('Invoice number is required.')
   if (!invoice.invoiceDate) issues.push('Invoice date is required.')
   if (!seller.name) issues.push('Seller business name is missing.')
-  if (!gstinIsValid(seller.gstin)) issues.push('Seller GSTIN must be a valid 15-character GSTIN.')
+  if (!allowMissingGstins && !gstinIsValid(seller.gstin)) issues.push('Seller GSTIN must be a valid 15-character GSTIN.')
   if (!seller.address) issues.push('Seller address is missing.')
   if (!seller.city) issues.push('Seller city or location is missing.')
   if (!/^\d{6}$/.test(String(seller.pincode || ''))) issues.push('Seller PIN code must contain 6 digits.')
   if (!buyer.name) issues.push('Buyer name is missing.')
-  if (!gstinIsValid(buyer.gstin)) issues.push('Buyer GSTIN must be a valid 15-character GSTIN for a B2B e-invoice.')
+  if (!allowMissingGstins && !gstinIsValid(buyer.gstin)) issues.push('Buyer GSTIN must be a valid 15-character GSTIN for a B2B e-invoice.')
   if (!buyer.address) issues.push('Buyer address is missing.')
   if (!buyer.city) issues.push('Buyer city or location is missing.')
   if (!/^\d{6}$/.test(String(buyer.pincode || ''))) issues.push('Buyer PIN code must contain 6 digits.')
@@ -142,9 +150,15 @@ export default function EInvoicesView({
   const [draftPreview, setDraftPreview] = useState(null)
   const [copyMessage, setCopyMessage] = useState('')
   const [isCreatingDraft, setIsCreatingDraft] = useState(false)
+  const [demoConnected, setDemoConnected] = useState(() => hasDemoConnection('invoxa_einvoice_demo_connection'))
+  const [connectionStep, setConnectionStep] = useState('provider')
+  const [demoResults, setDemoResults] = useState({})
+  const [demoConnectionForm, setDemoConnectionForm] = useState({ provider: 'iris', gstin: '', username: '', password: '' })
   const salesInvoices = useMemo(() => invoices.filter(invoice => invoice.docType !== 'quotation' && invoice.invoiceNumber), [invoices])
   const selectedInvoice = salesInvoices.find(invoice => invoice.id === selectedInvoiceId)
-  const selectedReadiness = selectedInvoice ? getInvoiceReadiness(selectedInvoice, businessProfile, customers) : null
+  const selectedReadiness = selectedInvoice
+    ? getInvoiceReadiness(selectedInvoice, businessProfile, customers, { allowMissingGstins: localDemoAvailable && demoConnected })
+    : null
 
   const rows = useMemo(() => salesInvoices.map(invoice => {
     const readiness = getInvoiceReadiness(invoice, businessProfile, customers)
@@ -188,8 +202,27 @@ export default function EInvoicesView({
     setMessage('')
   }
 
+  const connectDemoProvider = event => {
+    event.preventDefault()
+    if (!localDemoAvailable) return
+    try { window.sessionStorage.setItem('invoxa_einvoice_demo_connection', 'connected') } catch {}
+    setDemoConnected(true)
+    setConnectionStep('provider')
+    setDemoConnectionForm({ provider: 'iris', gstin: '', username: '', password: '' })
+  }
+
+  const disconnectDemoProvider = () => {
+    try { window.sessionStorage.removeItem('invoxa_einvoice_demo_connection') } catch {}
+    setDemoConnected(false)
+    setDemoResults({})
+  }
+
   const openDraftPreview = async () => {
     if (!selectedInvoice || !selectedReadiness || selectedReadiness.issues.length) return
+    if (!gstinIsValid(selectedReadiness.seller.gstin) || !gstinIsValid(selectedReadiness.buyer.gstin)) {
+      setMessage('A JSON draft needs real seller and buyer GSTIN fields. Use the local demo simulation to test without GSTINs.')
+      return
+    }
     setIsCreatingDraft(true)
     const allowed = await onConsumeTrialCreation('E-Invoice draft')
     setIsCreatingDraft(false)
@@ -200,6 +233,39 @@ export default function EInvoicesView({
       jsonText: JSON.stringify(payload, null, 2)
     })
     setCopyMessage('')
+  }
+
+  const simulateIrpResponse = () => {
+    if (!localDemoAvailable || !demoConnected || !selectedInvoice || !selectedReadiness) return
+    setDemoResults(previous => ({
+      ...previous,
+      [selectedInvoice.id]: {
+        reference: 'DEMO-ONLY-' + Date.now(),
+        generatedAt: new Date().toISOString()
+      }
+    }))
+    setMessage('')
+  }
+
+  const downloadDemoResult = () => {
+    if (!selectedInvoice || !demoResults[selectedInvoice.id]) return
+    const result = demoResults[selectedInvoice.id]
+    const payload = {
+      mode: 'LOCAL_DEMO_ONLY',
+      invoiceNumber: selectedInvoice.invoiceNumber,
+      demoReference: result.reference,
+      generatedAt: result.generatedAt,
+      notice: 'This is not an official IRN and the QR value is not IRP-signed.'
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = escapeName(selectedInvoice.invoiceNumber) + '_einvoice_demo.json'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
 
   const downloadDraftFile = () => {
@@ -236,17 +302,57 @@ export default function EInvoicesView({
   }
 
   const getStatus = row => {
+    if (demoResults[row.invoice.id]) return { label: 'Demo only', className: 'einvoice-status-generated' }
     if (row.generated) return { label: row.readiness.existing?.status === 'Cancelled' ? 'Cancelled' : 'IRN generated', className: 'einvoice-status-generated' }
     if (row.readiness.issues.length) return { label: 'Needs details', className: 'einvoice-status-missing' }
     return { label: 'Ready to register', className: 'einvoice-status-ready' }
+  }
+
+  if (!demoConnected && !localDemoAvailable) {
+    return (
+      <div className="workspace-view-container integration-flow-page">
+        <header className="integration-flow-heading"><span>SALES · E-INVOICES</span><h2>Connect to E-Invoicing Portal</h2><p>Choose the provider to begin. The live IRP connection is not configured for this Invoxa deployment yet.</p></header>
+        <section className="integration-flow-card">
+          <div className="integration-flow-steps"><span className="active">1 <b>Connect portal</b></span><span>2 <b>Verify details</b></span><span>3 <b>Select invoice</b></span><span>4 <b>Generate</b></span></div>
+          <div className="integration-provider-option"><span className="integration-provider-mark">IR</span><div><strong>IRIS IRP</strong><small>Invoice Registration Portal</small></div><span className="integration-provider-state">Setup required</span></div>
+          <div className="integration-flow-notice"><strong>Provider integration setup is required</strong><p>For security, this page will only accept portal credentials after Invoxa’s server-side IRP integration is configured.</p></div>
+          <button type="button" className="btn-primary-action" disabled>Verify &amp; Continue</button>
+        </section>
+      </div>
+    )
+  }
+
+  if (!demoConnected) {
+    return (
+      <div className="workspace-view-container integration-flow-page">
+        <header className="integration-flow-heading"><span>SALES · E-INVOICES</span><h2>Connect to E-Invoicing Portal</h2><p>Connect once, then select an invoice in Invoxa to review and generate its e-invoice.</p></header>
+        <section className="integration-flow-card">
+          <div className="integration-flow-steps"><span className={connectionStep === 'provider' ? 'active' : 'complete'}>1 <b>Connect portal</b></span><span className={connectionStep === 'credentials' ? 'active' : ''}>2 <b>Verify details</b></span><span>3 <b>Select invoice</b></span><span>4 <b>Generate</b></span></div>
+          {connectionStep === 'provider' ? <>
+            <label className="local-demo-field"><span>Select provider</span><select value={demoConnectionForm.provider} onChange={event => setDemoConnectionForm(previous => ({ ...previous, provider: event.target.value }))}><option value="iris">IRIS IRP</option></select></label>
+            <div className="integration-provider-option"><span className="integration-provider-mark">IR</span><div><strong>IRIS IRP</strong><small>Sandbox flow · local simulation</small></div><span className="integration-provider-state">Selected</span></div>
+            <div className="integration-flow-notice"><strong>Local developer test</strong><p>This walkthrough uses sample values and stays in your browser. It does not connect to IRIS or issue a legal e-invoice.</p></div>
+            <button type="button" className="btn-primary-action" onClick={() => setConnectionStep('credentials')}>Continue</button>
+          </> : <form className="integration-credentials-form" onSubmit={connectDemoProvider}>
+            <div className="integration-provider-option"><span className="integration-provider-mark">IR</span><div><strong>IRIS IRP</strong><small>Selected provider</small></div><button type="button" className="local-demo-sample-button" onClick={() => setConnectionStep('provider')}>Change</button></div>
+            <label className="local-demo-field"><span>GSTIN for this test</span><input value={demoConnectionForm.gstin} onChange={event => setDemoConnectionForm(previous => ({ ...previous, gstin: event.target.value }))} placeholder="Use the sample placeholder" required /></label>
+            <label className="local-demo-field"><span>IRP API username</span><input value={demoConnectionForm.username} onChange={event => setDemoConnectionForm(previous => ({ ...previous, username: event.target.value }))} placeholder="Demo API username" autoComplete="off" required /></label>
+            <label className="local-demo-field"><span>IRP API password</span><input type="password" value={demoConnectionForm.password} onChange={event => setDemoConnectionForm(previous => ({ ...previous, password: event.target.value }))} placeholder="Demo API password" autoComplete="new-password" required /></label>
+            <button type="button" className="local-demo-sample-button" onClick={() => setDemoConnectionForm({ provider: 'iris', gstin: 'DEMO-SELLER-GSTIN', username: 'demo_api_user', password: 'demo-only-password' })}>Fill sample details</button>
+            <div className="integration-flow-notice"><strong>Sample credentials only</strong><p>No real GSTIN or password is needed. This demo verifies the screen flow locally and sends no request.</p></div>
+            <div className="integration-flow-actions"><button type="button" className="btn-secondary-action" onClick={() => setConnectionStep('provider')}>Back</button><button type="submit" className="btn-primary-action">Verify &amp; Continue</button></div>
+          </form>}
+        </section>
+      </div>
+    )
   }
 
   return (
     <div className="workspace-view-container einvoice-page">
       <div className="table-controls-bar">
         <div>
-          <h3>E-Invoices</h3>
-          <p className="section-subtext">Review sales invoices and prepare their e-invoice data for registration.</p>
+          <h3>Select an eligible invoice</h3>
+          <p className="section-subtext">Choose a saved tax invoice. Its details will be filled in automatically for review.</p>
         </div>
         <button className="primary-create-btn" onClick={() => { setShowPicker(true); setMessage('') }} disabled={!salesInvoices.length}>+ Create E-Invoice</button>
       </div>
@@ -254,9 +360,12 @@ export default function EInvoicesView({
       <div className="einvoice-connection-banner">
         <span className="einvoice-connection-icon"><Icon name="fileCheck" size={20} /></span>
         <div>
-          <strong>IRP connection not configured</strong>
-          <p>Invoxa can review invoice details and download a JSON draft. Registering it with an Invoice Registration Portal and receiving a real IRN requires an IRP/API connection.</p>
+          <strong>{demoConnected ? 'Local demo simulator connected' : 'IRP connection not configured'}</strong>
+          <p>{demoConnected
+            ? 'This browser is simulating the IRP steps. It sends no data to IRIS and issues no official IRN.'
+            : 'Invoxa can review invoice details and download a JSON draft. Receiving an official IRN requires an IRP/API connection.'}</p>
         </div>
+        {localDemoAvailable && <button type="button" className="local-demo-button" onClick={disconnectDemoProvider}>Disconnect demo</button>}
         <a href="https://einvoice6.gst.gov.in/content/api-integration/" target="_blank" rel="noreferrer">IRP setup guide</a>
       </div>
 
@@ -318,10 +427,18 @@ export default function EInvoicesView({
 
       {selectedInvoice && selectedReadiness && <div className="einvoice-modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget) closeReview() }}>
         <div className="einvoice-review-card">
-          <div className="einvoice-modal-header"><div><span className="einvoice-kicker">REVIEW BEFORE REGISTRATION</span><h2>{selectedInvoice.invoiceNumber}</h2><p>{selectedInvoice.client?.name || 'Customer'} · {formatDate(selectedInvoice.invoiceDate)}</p></div><button className="modal-close-btn" onClick={closeReview} aria-label="Close">×</button></div>
+          <div className="einvoice-modal-header"><div><span className="einvoice-kicker">{demoConnected ? 'REVIEW TEST INVOICE' : 'REVIEW BEFORE REGISTRATION'}</span><h2>{selectedInvoice.invoiceNumber}</h2><p>{selectedInvoice.client?.name || 'Customer'} · {formatDate(selectedInvoice.invoiceDate)}</p></div><button className="modal-close-btn" onClick={closeReview} aria-label="Close">×</button></div>
           <div className="einvoice-review-body">
             {message && <div className="einvoice-success-message" role="status">{message}</div>}
-            {selectedReadiness.existing?.irn || selectedInvoice.irn ? <div className="einvoice-registered-banner"><strong>IRN is present on this invoice</strong><code>{selectedReadiness.existing?.irn || selectedInvoice.irn}</code><span>Acknowledgement: {selectedReadiness.existing?.ackNo || selectedReadiness.existing?.ackNumber || selectedInvoice.ackNo || '—'}</span></div> : <>
+            {demoConnected && <div className="local-demo-warning"><strong>Local demo mode is active.</strong><span>Incomplete details do not block this simulation. Nothing is submitted and no real IRN or signed QR code is created.</span></div>}
+            {demoResults[selectedInvoice.id] ? <div className="integration-result-card">
+              <div className="integration-result-heading"><span>LOCAL TEST RESPONSE</span><h3>Demo e-invoice generation complete</h3><p>A live IRP response will supply the official IRN and digitally signed QR code after production integration.</p></div>
+              <div className="integration-result-content">
+                <dl className="integration-result-fields"><div><dt>Invoice</dt><dd>{selectedInvoice.invoiceNumber}</dd></div><div><dt>Demo reference</dt><dd>{demoResults[selectedInvoice.id].reference}</dd></div><div><dt>Generated</dt><dd>{formatDate(demoResults[selectedInvoice.id].generatedAt.slice(0, 10))}</dd></div><div><dt>Status</dt><dd>Demo only · no official IRN</dd></div></dl>
+                <div className="integration-demo-qr"><QRCodeSVG value={demoResults[selectedInvoice.id].reference} size={126} level="M" /><small>Demo QR · not IRP-signed</small></div>
+              </div>
+              <div className="integration-result-actions"><button type="button" onClick={downloadDemoResult}>Download demo result</button><button type="button" onClick={closeReview}>Close result</button></div>
+            </div> : selectedReadiness.existing?.irn || selectedInvoice.irn ? <div className="einvoice-registered-banner"><strong>IRN is present on this invoice</strong><code>{selectedReadiness.existing?.irn || selectedInvoice.irn}</code><span>Acknowledgement: {selectedReadiness.existing?.ackNo || selectedReadiness.existing?.ackNumber || selectedInvoice.ackNo || '—'}</span></div> : <>
               <div className={selectedReadiness.issues.length ? 'einvoice-validation einvoice-validation-error' : 'einvoice-validation einvoice-validation-ready'}>
                 <strong>{selectedReadiness.issues.length ? `Complete ${selectedReadiness.issues.length} required detail${selectedReadiness.issues.length === 1 ? '' : 's'} before preparing this invoice` : 'Required invoice details are present'}</strong>
                 {selectedReadiness.issues.length > 0 && <ul>{selectedReadiness.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
@@ -339,14 +456,15 @@ export default function EInvoicesView({
                 })}
               </tbody></table></div>
               <div className="einvoice-total-summary"><span>Subtotal<strong>{formatINR(selectedReadiness.totals.subtotal)}</strong></span><span>Discount<strong>{formatINR(selectedReadiness.totals.discountAmount)}</strong></span><span>GST<strong>{formatINR(selectedReadiness.totals.totalTax)}</strong></span><span className="einvoice-grand-total">Invoice total<strong>{formatINR(selectedReadiness.totals.grandTotal)}</strong></span></div>
-              <div className="einvoice-irp-note"><strong>IRN registration is not connected in this account.</strong><p>You can download a JSON draft for review. It will not be registered, and it will not contain an IRN or signed QR code.</p></div>
+              <div className="einvoice-irp-note"><strong>{demoConnected ? 'Simulation only — official registration is not connected.' : 'IRN registration is not connected in this account.'}</strong><p>{demoConnected ? 'Use the simulation button to exercise the flow. The response stays in this page and is never attached to the invoice.' : 'You can download a JSON draft for review. It will not be registered, and it will not contain an IRN or signed QR code.'}</p></div>
             </>}
           </div>
           <div className="einvoice-modal-footer">
             <a className="einvoice-setup-link" href="https://einvoice6.gst.gov.in/content/api-integration/" target="_blank" rel="noreferrer">IRP API setup</a>
             <div><button className="btn-secondary-action" onClick={closeReview}>Close</button>
               {selectedReadiness.issues.length > 0 && onEditInvoice && <button className="btn-secondary-action" onClick={() => { const invoice = selectedInvoice; closeReview(); onEditInvoice(invoice) }}>Edit invoice details</button>}
-              {!selectedReadiness.existing?.irn && !selectedInvoice.irn && <button className="btn-primary-action" onClick={openDraftPreview} disabled={selectedReadiness.issues.length > 0 || isCreatingDraft} title={selectedReadiness.issues.length ? 'Complete the required invoice details first.' : 'Preview an unregistered JSON draft.'}>{isCreatingDraft ? 'Preparing…' : 'View JSON Draft'}</button>}
+              {!demoResults[selectedInvoice.id] && !selectedReadiness.existing?.irn && !selectedInvoice.irn && (!demoConnected || (gstinIsValid(selectedReadiness.seller.gstin) && gstinIsValid(selectedReadiness.buyer.gstin))) && <button className="btn-primary-action" onClick={openDraftPreview} disabled={selectedReadiness.issues.length > 0 || isCreatingDraft} title={selectedReadiness.issues.length ? 'Complete the required invoice details first.' : 'Preview an unregistered JSON draft.'}>{isCreatingDraft ? 'Preparing…' : 'View JSON Draft'}</button>}
+              {!demoResults[selectedInvoice.id] && localDemoAvailable && demoConnected && !selectedReadiness.existing?.irn && !selectedInvoice.irn && <button className="btn-primary-action local-demo-generate" onClick={simulateIrpResponse}>Generate E-Invoice (Demo)</button>}
             </div>
           </div>
         </div>

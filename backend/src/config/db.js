@@ -16,6 +16,8 @@ import { InvoiceModel } from '../models/Invoice.js'
 import { CreditNoteModel } from '../models/CreditNote.js'
 import { CustomerModel } from '../models/Customer.js'
 import { ProductModel } from '../models/Product.js'
+import { PurchaseModel } from '../models/Purchase.js'
+import { ExpenseModel } from '../models/Expense.js'
 import { ApiKeyModel } from '../models/ApiKey.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -28,7 +30,7 @@ const DB_FILE = process.env.INVOXA_DATA_FILE
 // Initial Seed Data
 export const getInitialData = () => {
   if (process.env.NODE_ENV === 'production') {
-    return { users: [], companies: [], invoices: [], creditNotes: [], customers: [], products: [], apiKeys: [] }
+    return { users: [], companies: [], invoices: [], creditNotes: [], customers: [], products: [], purchases: [], expenses: [], apiKeys: [] }
   }
 
   const hashedPassword = bcrypt.hashSync('admin123', 10)
@@ -190,6 +192,8 @@ export const getInitialData = () => {
         unit: 'job'
       }
     ],
+    purchases: [],
+    expenses: [],
     apiKeys: []
   }
 }
@@ -217,6 +221,8 @@ class Database {
         this.data = JSON.parse(raw)
         this.data.apiKeys ||= []
         this.data.creditNotes ||= []
+        this.data.purchases ||= []
+        this.data.expenses ||= []
       } else {
         this.data = getInitialData()
         this.saveLocal()
@@ -237,27 +243,66 @@ class Database {
   }
 
   async persistInvoice(invoice) {
-    if (this.isMongoConnected) {
-      await InvoiceModel.updateOne({ id: invoice.id }, { $set: invoice }, { upsert: true })
-      return 'database'
-    }
+    return this.persistInvoiceBundle(invoice, [])
+  }
 
-    if (process.env.NODE_ENV === 'production' && !process.env.INVOXA_DATA_FILE) {
+  async persistInvoiceBundle(invoice, products = []) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
       throw new Error('Production invoice storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
     }
 
-    const previousInvoices = this.data.invoices
-    const existingIndex = previousInvoices.findIndex(item => item.id === invoice.id)
-    this.data.invoices = existingIndex >= 0
-      ? previousInvoices.map((item, index) => index === existingIndex ? invoice : item)
-      : [invoice, ...previousInvoices]
-
-    if (!this.saveLocal()) {
-      this.data.invoices = previousInvoices
-      throw new Error('Could not write the invoice to persistent storage.')
+    const previousInvoices = this.data.invoices || []
+    const previousProducts = this.data.products || []
+    const previousInvoice = previousInvoices.find(item => item.id === invoice.id) || null
+    const productSnapshots = products.map(product => ({
+      next: product,
+      previous: previousProducts.find(item => item.id === product.id) || null
+    }))
+    const writeMongoRecord = async (Model, record) => {
+      const { _id, __v, ...storedRecord } = record
+      await Model.updateOne({ id: storedRecord.id }, { $set: storedRecord }, { upsert: true, runValidators: true })
+    }
+    const restoreMongoRecord = async (Model, record, id) => {
+      if (!record) return Model.deleteOne({ id })
+      const { _id, __v, ...storedRecord } = record
+      return Model.updateOne({ id }, { $set: storedRecord }, { upsert: true, runValidators: true })
     }
 
-    return 'file'
+    let invoiceWritten = false
+    const writtenProducts = []
+    try {
+      if (this.isMongoConnected) {
+        await writeMongoRecord(InvoiceModel, invoice)
+        invoiceWritten = true
+        for (const snapshot of productSnapshots) {
+          await writeMongoRecord(ProductModel, snapshot.next)
+          writtenProducts.push(snapshot)
+        }
+      }
+
+      this.data.invoices = [invoice, ...previousInvoices.filter(item => item.id !== invoice.id)]
+      const nextById = new Map(productSnapshots.map(snapshot => [snapshot.next.id, snapshot.next]))
+      this.data.products = previousProducts.map(product => nextById.get(product.id) || product)
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not write the invoice and inventory changes to persistent storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.invoices = previousInvoices
+      this.data.products = previousProducts
+      if (this.isMongoConnected) {
+        for (const snapshot of writtenProducts.reverse()) {
+          try { await restoreMongoRecord(ProductModel, snapshot.previous, snapshot.next.id) } catch (rollbackError) {
+            console.error('Invoice stock rollback failed:', rollbackError.message)
+          }
+        }
+        if (invoiceWritten) {
+          try { await restoreMongoRecord(InvoiceModel, previousInvoice, invoice.id) } catch (rollbackError) {
+            console.error('Invoice persistence rollback failed:', rollbackError.message)
+          }
+        }
+      }
+      throw error
+    }
   }
 
   async persistApiKey(apiKey) {
@@ -308,6 +353,158 @@ class Database {
     return 'file'
   }
 
+  async persistPurchaseBundle(purchase, products = []) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Production purchase storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
+    }
+
+    const previousPurchases = this.data.purchases || []
+    const previousProducts = this.data.products || []
+    const previousPurchase = previousPurchases.find(item => item.id === purchase.id) || null
+    const productSnapshots = products.map(product => ({
+      next: product,
+      previous: previousProducts.find(item => item.id === product.id) || null
+    }))
+
+    const writeMongoRecord = async (Model, record) => {
+      const { _id, __v, ...storedRecord } = record
+      await Model.updateOne({ id: storedRecord.id }, { $set: storedRecord }, { upsert: true, runValidators: true })
+    }
+    const restoreMongoRecord = async (Model, record, id) => {
+      if (!record) return Model.deleteOne({ id })
+      const { _id, __v, ...storedRecord } = record
+      return Model.updateOne({ id }, { $set: storedRecord }, { upsert: true, runValidators: true })
+    }
+
+    let purchaseWritten = false
+    const writtenProducts = []
+    try {
+      if (this.isMongoConnected) {
+        await writeMongoRecord(PurchaseModel, purchase)
+        purchaseWritten = true
+        for (const snapshot of productSnapshots) {
+          await writeMongoRecord(ProductModel, snapshot.next)
+          writtenProducts.push(snapshot)
+        }
+      }
+
+      this.data.purchases = [purchase, ...previousPurchases.filter(item => item.id !== purchase.id)]
+      const nextById = new Map(productSnapshots.map(snapshot => [snapshot.next.id, snapshot.next]))
+      this.data.products = previousProducts.map(product => nextById.get(product.id) || product)
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not write purchase and stock changes to persistent storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.purchases = previousPurchases
+      this.data.products = previousProducts
+      if (this.isMongoConnected) {
+        for (const snapshot of writtenProducts.reverse()) {
+          try { await restoreMongoRecord(ProductModel, snapshot.previous, snapshot.next.id) } catch (rollbackError) {
+            console.error('Purchase stock rollback failed:', rollbackError.message)
+          }
+        }
+        if (purchaseWritten) {
+          try { await restoreMongoRecord(PurchaseModel, previousPurchase, purchase.id) } catch (rollbackError) {
+            console.error('Purchase record rollback failed:', rollbackError.message)
+          }
+        }
+      }
+      throw error
+    }
+  }
+
+  async removePurchase(purchase) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Production purchase storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
+    }
+    const previousPurchases = this.data.purchases || []
+    let removedFromMongo = false
+    try {
+      if (this.isMongoConnected) {
+        await PurchaseModel.deleteOne({ id: purchase.id })
+        removedFromMongo = true
+      }
+      this.data.purchases = previousPurchases.filter(item => item.id !== purchase.id)
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not update persistent purchase storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.purchases = previousPurchases
+      if (removedFromMongo) {
+        try {
+          const { _id, __v, ...storedPurchase } = purchase
+          await PurchaseModel.updateOne({ id: purchase.id }, { $set: storedPurchase }, { upsert: true })
+        } catch (rollbackError) {
+          console.error('Purchase delete rollback failed:', rollbackError.message)
+        }
+      }
+      throw error
+    }
+  }
+
+  async persistExpense(expense) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Production expense storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
+    }
+
+    const previousExpenses = this.data.expenses || []
+    const previousExpense = previousExpenses.find(item => item.id === expense.id) || null
+    const { _id, __v, ...storedExpense } = expense
+    try {
+      if (this.isMongoConnected) {
+        await ExpenseModel.updateOne({ id: storedExpense.id }, { $set: storedExpense }, { upsert: true, runValidators: true })
+      }
+      this.data.expenses = [storedExpense, ...previousExpenses.filter(item => item.id !== storedExpense.id)]
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not write the expense to persistent storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.expenses = previousExpenses
+      if (this.isMongoConnected) {
+        try {
+          if (previousExpense) {
+            const { _id: oldId, __v: oldVersion, ...previousData } = previousExpense
+            await ExpenseModel.updateOne({ id: previousData.id }, { $set: previousData }, { upsert: true })
+          } else {
+            await ExpenseModel.deleteOne({ id: storedExpense.id })
+          }
+        } catch (rollbackError) {
+          console.error('Expense rollback failed:', rollbackError.message)
+        }
+      }
+      throw error
+    }
+  }
+
+  async removeExpense(expense) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Production expense storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
+    }
+    const previousExpenses = this.data.expenses || []
+    let removedFromMongo = false
+    try {
+      if (this.isMongoConnected) {
+        await ExpenseModel.deleteOne({ id: expense.id })
+        removedFromMongo = true
+      }
+      this.data.expenses = previousExpenses.filter(item => item.id !== expense.id)
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not update persistent expense storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.expenses = previousExpenses
+      if (removedFromMongo) {
+        try {
+          const { _id, __v, ...storedExpense } = expense
+          await ExpenseModel.updateOne({ id: storedExpense.id }, { $set: storedExpense }, { upsert: true })
+        } catch (rollbackError) {
+          console.error('Expense delete rollback failed:', rollbackError.message)
+        }
+      }
+      throw error
+    }
+  }
+
   // Dual-persistence: updates local backup and MongoDB
   save() {
     this.saveLocal()
@@ -323,6 +520,64 @@ class Database {
       } catch (err) {
         console.warn('MongoDB delete invoice warning:', err.message)
       }
+    }
+  }
+
+  async removeInvoiceBundle(invoice, products = []) {
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Production invoice storage is not configured. Connect MongoDB or set INVOXA_DATA_FILE to a persistent disk path.')
+    }
+    const previousInvoices = this.data.invoices || []
+    const previousProducts = this.data.products || []
+    const snapshots = products.map(product => ({
+      next: product,
+      previous: previousProducts.find(item => item.id === product.id) || null
+    }))
+    let removedInvoice = false
+    const writtenProducts = []
+    const writeMongoProduct = async product => {
+      const { _id, __v, ...storedProduct } = product
+      await ProductModel.updateOne({ id: storedProduct.id }, { $set: storedProduct }, { upsert: true, runValidators: true })
+    }
+    const restoreMongoRecord = async (Model, record, id) => {
+      if (!record) return Model.deleteOne({ id })
+      const { _id, __v, ...storedRecord } = record
+      return Model.updateOne({ id }, { $set: storedRecord }, { upsert: true, runValidators: true })
+    }
+    try {
+      if (this.isMongoConnected) {
+        await InvoiceModel.deleteOne({ id: invoice.id })
+        removedInvoice = true
+        for (const snapshot of snapshots) {
+          await writeMongoProduct(snapshot.next)
+          writtenProducts.push(snapshot)
+        }
+      }
+      this.data.invoices = previousInvoices.filter(item => item.id !== invoice.id)
+      const nextById = new Map(snapshots.map(snapshot => [snapshot.next.id, snapshot.next]))
+      this.data.products = previousProducts.map(product => nextById.get(product.id) || product)
+      if (this.isMongoConnected) this.saveLocal()
+      else if (!this.saveLocal()) throw new Error('Could not write the invoice deletion and inventory changes to persistent storage.')
+      return this.isMongoConnected ? 'database' : 'file'
+    } catch (error) {
+      this.data.invoices = previousInvoices
+      this.data.products = previousProducts
+      if (this.isMongoConnected) {
+        for (const snapshot of writtenProducts.reverse()) {
+          try { await restoreMongoRecord(ProductModel, snapshot.previous, snapshot.next.id) } catch (rollbackError) {
+            console.error('Invoice deletion stock rollback failed:', rollbackError.message)
+          }
+        }
+        if (removedInvoice) {
+          try {
+            const { _id, __v, ...storedInvoice } = invoice
+            await InvoiceModel.updateOne({ id: invoice.id }, { $set: storedInvoice }, { upsert: true })
+          } catch (rollbackError) {
+            console.error('Invoice deletion rollback failed:', rollbackError.message)
+          }
+        }
+      }
+      throw error
     }
   }
 
@@ -392,6 +647,18 @@ class Database {
           await ProductModel.updateOne({ id: p.id }, { $set: p }, { upsert: true })
         }
       }
+      if (this.data.purchases?.length) {
+        for (const purchase of this.data.purchases) {
+          const { _id, __v, ...storedPurchase } = purchase
+          await PurchaseModel.updateOne({ id: storedPurchase.id }, { $set: storedPurchase }, { upsert: true })
+        }
+      }
+      if (this.data.expenses?.length) {
+        for (const expense of this.data.expenses) {
+          const { _id, __v, ...storedExpense } = expense
+          await ExpenseModel.updateOne({ id: storedExpense.id }, { $set: storedExpense }, { upsert: true })
+        }
+      }
       if (this.data.apiKeys?.length) {
         for (const apiKey of this.data.apiKeys) {
           const { _id, __v, ...storedKey } = apiKey
@@ -411,6 +678,8 @@ class Database {
       const creditNotes = await CreditNoteModel.find({}).lean()
       const customers = await CustomerModel.find({}).lean()
       const products = await ProductModel.find({}).lean()
+      const purchases = await PurchaseModel.find({}).lean()
+      const expenses = await ExpenseModel.find({}).lean()
       const apiKeys = await ApiKeyModel.find({}).select('+keyHash').lean()
 
       if (users.length > 0) {
@@ -421,6 +690,8 @@ class Database {
           creditNotes,
           customers,
           products,
+          purchases,
+          expenses,
           apiKeys
         }
         this.saveLocal()

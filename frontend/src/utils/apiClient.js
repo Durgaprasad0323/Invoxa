@@ -1,7 +1,7 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL.replace(/\/+$/, '').endsWith('/api') ? import.meta.env.VITE_API_URL.replace(/\/+$/, '') : `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`)
   : (typeof window !== 'undefined'
-      ? (window.location.port === '5173' ? '/api' : `http://${window.location.hostname}:5000/api`)
+      ? (import.meta.env.DEV ? '/api' : `http://${window.location.hostname}:5000/api`)
       : 'http://localhost:5000/api')
 
 // Helper for authorized API calls
@@ -19,7 +19,21 @@ async function request(endpoint, options = {}) {
       headers
     })
 
-    const data = await res.json()
+    const responseText = await res.text()
+    let data = {}
+    if (responseText.trim()) {
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        const message = res.ok
+          ? 'The server returned an invalid response. Please check that the local API server is running.'
+          : `The server returned an unreadable response (HTTP ${res.status}). Please check the API server.`
+        throw new Error(message)
+      }
+    } else if (res.status !== 204) {
+      throw new Error(`The server returned an empty response (HTTP ${res.status}). Please check that the API server is running.`)
+    }
+
     if (!res.ok) {
       const error = new Error(data.error || 'API Request failed')
       Object.assign(error, data)
@@ -150,6 +164,39 @@ export const api = {
   deleteProduct: (id) => request(`/products/${id}`, {
     method: 'DELETE'
   }),
+
+  // Purchases and supplier payments
+  getPurchases: () => request('/purchases'),
+  createPurchase: (purchase) => request('/purchases', {
+    method: 'POST',
+    body: JSON.stringify(purchase)
+  }),
+  updatePurchase: (id, purchase) => request(`/purchases/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(purchase)
+  }),
+  recordPurchasePayment: (id, payment) => request(`/purchases/${id}/payments`, {
+    method: 'POST',
+    body: JSON.stringify(payment)
+  }),
+  deletePurchase: (id) => request(`/purchases/${id}`, { method: 'DELETE' }),
+
+  // Expenses and expense payments
+  getExpenses: () => request('/expenses'),
+  getExpenseReceipt: (id) => request(`/expenses/${id}/receipt`),
+  createExpense: (expense) => request('/expenses', {
+    method: 'POST',
+    body: JSON.stringify(expense)
+  }),
+  updateExpense: (id, expense) => request(`/expenses/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(expense)
+  }),
+  recordExpensePayment: (id, payment) => request(`/expenses/${id}/payments`, {
+    method: 'POST',
+    body: JSON.stringify(payment)
+  }),
+  deleteExpense: (id) => request(`/expenses/${id}`, { method: 'DELETE' }),
 
   // Super Admin
   getAdminStats: () => request('/admin/stats'),

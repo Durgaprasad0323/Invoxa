@@ -7,6 +7,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 
+export const INVOICE_RENDER_VERSION = 2;
+
 
 export const STYLES = [
   { id: "studio", name: "Teal Studio", cat: "Creative", ind: "Interiors", biz: "Sharma Interiors", logo: "SI", city: "Pune, Maharashtra", gstin: "27AABCS1429R1Z5", pos: "Maharashtra (27)", fd: "Fraunces", fb: "Manrope", ink: "#13211F", acc: "#0E5E5A", acc2: "#3FA79B", soft: "#E6F2F0", art: "waves",
@@ -592,24 +594,35 @@ export function fmtOf(t) {
   }
 
   // Update customer / party details dynamically from t.client so customer edits reflect live
-  let parties = baseF.parties ? baseF.parties.map((p, idx) => {
-    if (idx === 0) {
-      return {
+  const customBuyer = {
+    h: "Billed to",
+    n: t.client || "Customer",
+    a: t.ccity || "",
+    g: t.cg || "",
+    s: t.cstate || "",
+    phone: t.clientPhone || "",
+    email: t.clientEmail || ""
+  };
+  let parties = isCustomBiz
+    ? [customBuyer]
+    : baseF.parties
+      ? baseF.parties.map((p, idx) => idx === 0 ? {
         ...p,
         n: t.client || p.n || "Customer",
         a: t.ccity || p.a || "",
-        g: t.cg !== undefined ? t.cg : (p.g || "")
-      };
-    }
-    return p;
-  }) : [{ h: "Billed to", n: t.client || "Customer", a: t.ccity || "", g: t.cg || "" }];
+        g: t.cg !== undefined ? t.cg : (p.g || ""),
+        s: t.cstate || p.s || "",
+        phone: t.clientPhone || p.phone || "",
+        email: t.clientEmail || p.email || ""
+      } : p)
+      : [customBuyer];
 
   if (parties.length === 0 && t.client) {
-    parties = [{ h: "Billed to", n: t.client, a: t.ccity || "", g: t.cg || "" }];
+    parties = [{ h: "Billed to", n: t.client, a: t.ccity || "", g: t.cg || "", s: t.cstate || "", phone: t.clientPhone || "", email: t.clientEmail || "" }];
   }
 
   const docTitle = t.docType
-    ? (['quote', 'quotation'].includes(t.docType) ? 'Quotation' : t.docType === 'estimate' ? 'Estimate' : 'Tax Invoice')
+    ? (['quote', 'quotation', 'estimate'].includes(t.docType) ? 'Quotation' : 'Tax Invoice')
     : (baseF.doc || "Tax Invoice");
 
   const defaultMeta = [
@@ -642,7 +655,7 @@ export function fmtOf(t) {
     ...baseF,
     ...customClean,
     doc: isCustomBiz
-      ? (['quote', 'quotation'].includes(t.docType) ? 'Quotation' : t.docType === 'estimate' ? 'Estimate' : 'Tax Invoice')
+      ? (['quote', 'quotation', 'estimate'].includes(t.docType) ? 'Quotation' : 'Tax Invoice')
       : docTitle,
     parties,
     meta,
@@ -654,7 +667,7 @@ export function fmtOf(t) {
   };
 }
 
-export function calc(t, status) {
+export function calc(t, status, payment = {}) {
   const F = fmtOf(t);
   const lines = F.rows.map(r => {
     const gross = r.amt != null ? r.amt : (r.qty || 1) * r.rate;
@@ -670,8 +683,15 @@ export function calc(t, status) {
   const rcm = !!F.rcm, inv = rcm ? taxable : taxable + tax, total = Math.round(inv), ro = total - inv;
   const less = (F.less || []).map(x => ({ label: x.label, amt: x.pct ? Math.round(taxable * x.pct / 100) : x.amt }));
   const adv = F.adv != null ? F.adv : (t.adv || 0), bal = total - sum(less, x => x.amt) - adv;
-  const paidPart = status === "part" ? Math.round(bal * .53 / 100) * 100 : 0;
-  return { F, lines, gross, disc, taxable, tax, rates, byRate, hsn: Object.values(hm), rcm, total, ro, less, adv, advLbl: F.advLbl || "Advance received", bal, paidPart, due: status === "paid" ? 0 : bal - paidPart };
+  const hasExplicitPayment = payment.paidAmount !== undefined && Number.isFinite(Number(payment.paidAmount));
+  const paidPart = hasExplicitPayment
+    ? Math.min(Math.max(0, Number(payment.paidAmount) || 0), Math.max(0, bal))
+    : status === "part" ? Math.round(bal * .53 / 100) * 100 : 0;
+  const hasExplicitBalance = payment.balanceDue !== undefined && Number.isFinite(Number(payment.balanceDue));
+  const due = hasExplicitBalance
+    ? Math.max(0, Number(payment.balanceDue) || 0)
+    : status === "paid" ? 0 : Math.max(0, bal - paidPart);
+  return { F, lines, gross, disc, taxable, tax, rates, byRate, hsn: Object.values(hm), rcm, total, ro, less, adv, advLbl: F.advLbl || "Advance received", bal, paidPart, due };
 }
 
 const MONEYK = ["rate", "mrp", "gold", "making"];
@@ -701,54 +721,66 @@ export function resolve(t, o = {}) {
 
 /* A4 Page Renderer */
 export function renderA4(t, o = {}) {
-  const R = resolve(t, o), { L, pal } = R, lvl = +(o.lvl ?? 1), st = o.status || "sent", c = calc(t, st), F = c.F;
+  const R = resolve(t, o), { L, pal } = R, lvl = +(o.lvl ?? 1), st = o.status || "sent", c = calc(t, st, o), F = c.F;
   const no = t.invoiceNumber || ("INV/26-27/" + String(100 + (t.id ? t.id.length * 17 : 34) + (o.l ? o.l.length * 7 : 28)).padStart(4, "0"));
   const artK = o.art ?? t.art, A = art(artK, (t.id || "inv") + (o.l || "band") + (o.v || 0), pal.acc, pal.acc2);
   const fz = [2.3, 2.0, 1.82][lvl] * (+o.size || 1);
-  const lgInner = o.logoImg ? `<img src="${o.logoImg}" alt="">` : (t.logo || (t.biz ? t.biz.slice(0, 2).toUpperCase() : "IN"));
+  const logoImg = o.logoImg || t.logoImg;
+  const lgInner = logoImg ? `<img src="${logoImg}" alt="${t.biz || "Business"} logo">` : (t.logo || (t.biz ? t.biz.slice(0, 2).toUpperCase() : "IN"));
   const isCustomBiz = t.isCustomInvoice || (t.biz && t.biz !== "Iyer & Associates" && t.biz !== "Sharma Interiors");
   const W = isCustomBiz ? "" : (F.web || "");
   const contact = [t.phone || (isCustomBiz ? "" : phoneOf(t)), t.email || (W ? "accounts@" + W : ""), W].filter(Boolean).join(" · ");
   const customIds = t.ids || (t.pan ? "PAN " + t.pan : (isCustomBiz ? "" : F.ids));
-  const head = `<div class="hd"><div class="lg${o.logoImg ? " img" : ""}">${lgInner}</div><div><div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${t.city || ""}${lvl ? "<br>GSTIN " + (t.gstin || "N/A") : ""}${lvl && customIds ? "<br>" + customIds : ""}${lvl && contact ? "<br>" + contact : ""}</div></div></div>`;
+  const head = `<div class="hd"><div class="lg${logoImg ? " img" : ""}">${lgInner}</div><div><div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${t.city || ""}${lvl ? "<br>GSTIN " + (t.gstin || "N/A") : ""}${lvl && customIds ? "<br>" + customIds : ""}${lvl && contact ? "<br>" + contact : ""}</div></div></div>`;
   const docL = F.doc || "Tax Invoice";
   const copyLbl = F.goods ? COPY_S[0] : COPY_G[0];
   const title = `<div class="tt"><div class="lb">${st === "draft" ? "Draft · " : ""}${docL}</div>${lvl ? `<div class="copy">${copyLbl}</div>` : ""}<div class="no">${no}</div><div class="sm">${t.invoiceDate || "04 Nov 2026"} · Due ${t.dueDate || "19 Nov 2026"}</div>${lvl === 2 && F.irn ? `<div class="irn">IRN 7c1e…a94f · Ack 1126 2700 4471</div>` : ""}</div>`;
   const ps = lvl ? F.parties : F.parties.slice(0, 1);
-  const party = (p, i) => `<div class="bt"><div class="lb">${i === 0 && R.lang !== "en" && LOC[R.lang] ? L("bill") : p.h}</div><b>${p.n}</b><div class="sm">${p.a || ""}${p.g ? "<br>GSTIN " + p.g : ""}${lvl === 2 && p.s ? "<br>State: " + p.s : ""}</div></div>`;
+  const party = (p, i) => `<div class="bt"><div class="lb">${i === 0 && R.lang !== "en" && LOC[R.lang] ? L("bill") : p.h}</div><b>${p.n}</b><div class="sm">${p.a || ""}${p.g ? "<br>GSTIN " + p.g : ""}${lvl === 2 && p.s ? "<br>State: " + p.s : ""}${p.phone ? "<br>Phone " + p.phone : ""}${p.email ? "<br>Email " + p.email : ""}</div></div>`;
   const partiesFrom = k => ps.slice(k).map((p, i) => party(p, i + k)).join("");
   const due = `<div class="du"><div class="lb">${st === "paid" ? "Paid in full" : L("due")}</div><div class="big">${fmt(st === "paid" ? c.total : c.due)}</div><div class="sm">${st === "paid" ? "16 Nov 2026 · UPI" : st === "overdue" ? "was due 23 Oct · 12 days late" : "by " + (t.dueDate || "19 Nov 2026")}</div></div>`;
   const userC = o.cols || {}, MAPK = { desc: "item", qty: "qty", rate: "rate", amt: "amt" }, hasDisc = c.lines.some(l => l.disc);
   const cols = F.cols.filter(cd => (cd[3] || 0) <= lvl && !(cd[0] === "disc" && !hasDisc));
   const hdr = cd => { const m = MAPK[cd[0]]; return (m && userC[m]) || (m && LOC[R.lang] && LOC[R.lang][m]) || cd[1]; };
-  const items = `<table class="tb-${o.tb || "clean"}"><thead><tr>${cols.map(cd => `<th${cd[2] ? ' class="r"' : ""}>${hdr(cd)}</th>`).join("")}</tr></thead><tbody>${c.lines.map(l => `<tr>${cols.map(cd => `<td${cd[2] ? ' class="r num"' : ""}>${cell(cd[0], l, lvl)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const items = `<table class="tb-${o.tb || "clean"}"><thead><tr>${cols.map(cd => `<th${cd[2] ? ' class="r"' : ""}>${hdr(cd)}</th>`).join("")}</tr></thead><tbody>${c.lines.map((l, index) => `<tr${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' class="invoice-preview-highlight-row"' : ""}>${cols.map(cd => `<td${cd[2] ? ' class="r num"' : ""}>${cell(cd[0], l, lvl)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const rc = c.rcm ? " (RCM)" : "";
   const taxRows = c.byRate.filter(b => b.r > 0).map(b => t.intra !== false ? `<div><span>CGST ${b.r / 2}%${rc}</span><span class="num">${fmt2(b.tax / 2)}</span></div><div><span>SGST ${b.r / 2}%${rc}</span><span class="num">${fmt2(b.tax / 2)}</span></div>` : `<div><span>IGST ${b.r}%${rc}</span><span class="num">${fmt2(b.tax)}</span></div>`).join("");
-  const totals = `<div class="tot">${c.disc ? `<div><span>${EN.sub}</span><span class="num">${fmt2(c.gross)}</span></div><div><span>Less discount</span><span class="num">${fmt2(-c.disc)}</span></div>` : ""}<div><span>Taxable value</span><span class="num">${fmt2(c.taxable)}</span></div>${taxRows}${c.rcm ? `<div class="rcm">GST of ${fmt2(c.tax)} is payable by the recipient under reverse charge</div>` : ""}${lvl && Math.abs(c.ro) >= .005 ? `<div><span>Round off</span><span class="num">${fmt2(c.ro)}</span></div>` : ""}<div class="gt"><span>${c.rcm ? "Invoice value" : L("total")}</span><span class="num">${fmt(c.total)}</span></div>${c.less.map(x => `<div><span>${x.label}</span><span class="num">${fmt2(-x.amt)}</span></div>`).join("")}${c.adv ? `<div><span>${c.advLbl}</span><span class="num">${fmt2(-c.adv)}</span></div>` : ""}${c.paidPart ? `<div><span>Paid on 10 Nov</span><span class="num">${fmt2(-c.paidPart)}</span></div>` : ""}${(c.adv || c.paidPart || c.less.length || st === "paid") ? `<div class="bal"><span>Balance due</span><span class="num">${fmt(c.due)}</span></div>` : ""}<div class="wd">${words(c.total)}</div></div>`;
+  const totals = `<div class="tot">${c.disc ? `<div><span>${EN.sub}</span><span class="num">${fmt2(c.gross)}</span></div><div><span>Less discount</span><span class="num">${fmt2(-c.disc)}</span></div>` : ""}<div><span>Taxable value</span><span class="num">${fmt2(c.taxable)}</span></div>${taxRows}${c.rcm ? `<div class="rcm">GST of ${fmt2(c.tax)} is payable by the recipient under reverse charge</div>` : ""}${lvl && Math.abs(c.ro) >= .005 ? `<div><span>Round off</span><span class="num">${fmt2(c.ro)}</span></div>` : ""}<div class="gt"><span>${c.rcm ? "Invoice value" : L("total")}</span><span class="num">${fmt(c.total)}</span></div>${c.less.map(x => `<div><span>${x.label}</span><span class="num">${fmt2(-x.amt)}</span></div>`).join("")}${c.adv ? `<div><span>${c.advLbl}</span><span class="num">${fmt2(-c.adv)}</span></div>` : ""}${c.paidPart ? `<div><span>Payment received</span><span class="num">${fmt2(-c.paidPart)}</span></div>` : ""}${(c.adv || c.paidPart || c.less.length || st === "paid") ? `<div class="bal"><span>Balance due</span><span class="num">${fmt(c.due)}</span></div>` : ""}<div class="wd">${words(c.total)}</div></div>`;
   const qd = o.qr === "brand" || o.qr === "dots" ? (lum(pal.acc) < .3 ? pal.acc : pal.ink) : "#14161C";
   const qrCustom = o.qrImg || t.qrImg || t.upiQrUrl;
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQrValue = upiPaymentUri(t, c.due, no);
   const paymentQrMarkup = qrCustom
-    ? `<div style="width:4.6em;height:4.6em;min-width:4.6em;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;border:1px solid #cbd5e1;overflow:hidden;padding:2px;box-sizing:border-box;"><img src="${qrCustom}" alt="UPI QR" style="width:100%;height:100%;object-fit:contain;display:block;" /></div>`
-    : (paymentQrValue ? `<div style="width:4.6em;height:4.6em;min-width:4.6em;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;border:1px solid #cbd5e1;overflow:hidden;padding:2px;box-sizing:border-box;">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : "");
+    ? `<div class="payment-qr-box"><img src="${qrCustom}" alt="UPI QR" /></div>`
+    : (paymentQrValue ? `<div class="payment-qr-box">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : "");
   const pay = t.showUpiDetails === false || !paymentQrMarkup ? "" : `<div class="py">${paymentQrMarkup}<div><b>${EN.pay}</b>${t.upi ? `<div class="sm">${t.upi}</div>` : ""}</div></div>`;
-  const details = `<div class="dt">${F.meta.map(m => `<div><span>${m[0]}</span>${m[1]}</div>`).join("")}<div><span>Due date</span>${t.dueDate || "19 Nov 2026"}</div>${lvl === 2 ? `<div><span>Supply type</span>${t.intra !== false ? "Intra-state" : "Inter-state"}</div>` : ""}</div>`;
+  const detailMeta = (o.l || "band") === "receipt"
+    ? F.meta.filter(([label]) => !/^(invoice\s*(no|number)|invoice\s*date|due\s*date)$/i.test(String(label || "").trim()))
+    : F.meta;
+  const includeDueDate = (o.l || "band") !== "receipt" && !detailMeta.some(([label]) => /^due\s*date$/i.test(String(label || "").trim()));
+  const details = `<div class="dt">${detailMeta.map(m => `<div><span>${m[0]}</span>${m[1]}</div>`).join("")}${includeDueDate ? `<div><span>Due date</span>${t.dueDate || "19 Nov 2026"}</div>` : ""}${lvl === 2 ? `<div><span>Supply type</span>${t.intra !== false ? "Intra-state" : "Inter-state"}</div>` : ""}</div>`;
   const hsnT = (lvl && F.hsnSum) || lvl === 2 ? `<div class="hsnw"><div class="lb">HSN / SAC summary</div><table class="hsnt"><thead><tr><th>HSN/SAC</th><th class="r">Taxable</th><th class="r">Rate</th>${t.intra !== false ? '<th class="r">CGST</th><th class="r">SGST</th>' : '<th class="r">IGST</th>'}<th class="r">Total tax</th></tr></thead><tbody>${c.hsn.map(h => `<tr><td>${h.hsn}</td><td class="r num">${fmt2(h.taxable)}</td><td class="r num">${h.gst}%</td>${t.intra !== false ? `<td class="r num">${fmt2(h.tax / 2)}</td><td class="r num">${fmt2(h.tax / 2)}</td>` : `<td class="r num">${fmt2(h.tax)}</td>`}<td class="r num">${fmt2(h.tax)}</td></tr>`).join("")}</tbody></table></div>` : "";
   const notes = (F.notes && F.notes.length ? F.notes : ["Payment due within 15 days. Interest at 18% p.a. on late payment."]).map(n => `<li>${n}</li>`).join("");
   const bankBlock = t.showBankDetails === false ? "" : `<div><b>Bank details</b>${t.bank ? t.bank[0] : "HDFC Bank"} · A/c ${t.bank ? t.bank[1] : "50200012345678"}<br>IFSC ${t.bank ? t.bank[2] : "HDFC0001234"}${t.bank?.[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`;
-  const terms = `<div class="ft">${bankBlock}<div><b>Declarations</b><ul class="nl">${notes}<li>Subject to ${(t.city ? t.city.split(",")[0] : "Jurisdiction")} jurisdiction. E.&amp;O.E.</li></ul></div></div>`;
-  const sigKind = o.sig || "script";
-  const sigEl = sigKind === "none" ? "" : sigKind === "drawn" && o.sigImg ? `<img class="sigimg" src="${o.sigImg}" alt="Signature">` : `<div class="sig">${t.sign || "Authorised Signatory"}</div>`;
+  const receiptPayment = bankBlock || pay ? `<div class="receipt-payment">${bankBlock}${pay}</div>` : "";
+  const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}<div><b>Declarations</b><ul class="nl">${notes}<li>Subject to ${(t.city ? t.city.split(",")[0] : "Jurisdiction")} jurisdiction. E.&amp;O.E.</li></ul></div></div>`;
+  const sigKind = o.sig || t.sig || "script";
+  const signatureImage = o.sigImg || t.sigImg;
+  const sigEl = sigKind === "none" ? "" : sigKind === "drawn" && signatureImage ? `<img class="sigimg" src="${signatureImage}" alt="Signature">` : `<div class="sig">${t.sign || "Authorised Signatory"}</div>`;
   const stampColor = !o.stamp || o.stamp === "off" ? null : o.stamp === "brand" ? (lum(pal.acc) < .4 ? pal.acc : pal.ink) : o.stamp;
   const ack = lvl && F.ack ? `<div class="ack"><div>${F.ack}</div><div class="ln2"></div><div class="sm">Receiver's name, signature and date</div></div>` : "<span></span>";
   const signature = `<div class="sgrow">${ack}<div class="signbox">${stampColor ? stampSvg(t, stampColor, F.stampLbl) : ""}<div class="sg"><div class="sm">For ${t.biz}</div>${sigEl}<div class="sm">${sigKind !== "none" ? (t.sign || "") + " · " : ""}${F.desig || "Authorised signatory"}</div></div></div></div>`;
   const refsHtml = lvl && F.refs ? `<div class="refs"><div class="rt"><div class="lb">${F.refs.title}</div><div class="tags">${F.refs.tags.map(x => `<span>${x}</span>`).join("")}</div></div><div class="swr">${F.refs.sw.map(s => `<div class="swc"><i style="background:${s[1]}"></i><div>${s[0]}<small>${s[2]}</small></div></div>`).join("")}</div><div class="thumbs">${F.refs.thumbs.map(([n, k]) => `<div class="thumb">${art(k, (t.id || "inv") + n, pal.acc, pal.acc2)}<span>${n}</span></div>`).join("")}</div><div class="reflink">${qr((t.id || "inv") + "board", { dark: qd })}<span>Full design board<br><b>${F.refs.link}</b></span></div></div>` : "";
   const mt = o.msg || "none", mtext = o.msgText ? o.msgText : msgDefault(mt, t);
   const reviewQrMarkup = reviewQrCustom
-    ? `<img src="${reviewQrCustom}" alt="Rate us QR" style="width:40px;height:40px;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:2px;box-sizing:border-box;" />`
-    : qr((t.id || "inv") + "rev", { dark: qd });
-  const message = mt === "none" ? "" : mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : mt === "review" ? `<div class="msg">${reviewQrMarkup}<span><b>Rate us</b><br>${mtext}</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`;
+    ? `<img src="${reviewQrCustom}" alt="Rate us QR" style="width:4.6em;height:4.6em;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:2px;box-sizing:border-box;flex:none;" />`
+    : "";
+  const reviewMessage = mt === "review" || reviewQrCustom
+    ? `<div class="msg">${reviewQrMarkup}<span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
+    : "";
+  const message = mt === "none" || mt === "review"
+    ? reviewMessage
+    : `${mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`}${reviewQrCustom ? reviewMessage : ""}`;
   const seal = o.seal !== false ? `<span class="seal">✓ Verified</span><span>Scan the QR to check this invoice is genuine.</span>` : "";
   const strip = `<div class="st">${seal}<span>${lvl ? `GSTIN ${t.gstin || ""} · Reverse charge: ${c.rcm ? "Yes" : "No"} · ` : ""}${L("thanks")}${lvl ? ` · ${W ? W + " · " : ""}${F.social ? F.social + " · " : ""}Page 1 of 1` : ""}</span></div>`;
   const order = (o.blocks || Object.keys(BLOCKS).map(k => ({ k, on: true }))).filter(b => b.on !== false);
@@ -763,7 +795,7 @@ export function renderA4(t, o = {}) {
     }
     if (k === "details") h = details;
     if (k === "items") h = items;
-    if (k === "summary") h = mode.noQr ? `<div class="row"><span></span>${totals}</div>` : `<div class="row">${pay}${totals}</div>`;
+    if (k === "summary") h = mode.receipt ? `<div class="row">${totals}</div>` : mode.noQr ? `<div class="row"><span></span>${totals}</div>` : `<div class="row">${pay}${totals}</div>`;
     if (k === "hsn") h = hsnT;
     if (k === "refs") h = refsHtml;
     if (k === "terms") h = terms;
@@ -781,7 +813,7 @@ export function renderA4(t, o = {}) {
     case "minimal": body = `${strip0}<div class="pd col"><div class="row"><div><div class="topnm">${t.biz}</div><div class="bar"></div>${lvl ? `<div class="sm" style="margin-top:.5em">GSTIN ${t.gstin}${F.ids ? "<br>" + F.ids : ""}</div>` : ""}</div>${title}</div>${due}${flow({ noDue: true })}${strip}</div>`; break;
     case "hero": body = `<div class="pd col"><div class="row">${head}${title}</div><div class="herocard ${A ? "hasart" : ""}">${A}${due}${t.showUpiDetails === false ? "" : '<div class="paybtn">Pay by UPI →</div>'}</div>${flow({ noDue: true })}${strip}</div>`; break;
     case "split": body = `<div class="splt"><div class="artp ${A ? "hasart" : ""}">${A}<div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${t.city}${lvl && F.ids ? "<br>" + F.ids : ""}</div></div><div class="pd">${title}${due}</div></div><div class="pd col">${flow({ noDue: true })}${strip}</div>`; break;
-    case "receipt": body = `<div class="rc">${strip0}${head}${title}${flow({})}${strip}</div>`; break;
+    case "receipt": body = `<div class="rc">${strip0}${head}${title}${flow({ receipt: true })}${(!lvl || !order.some(b => b.k === "terms" && b.on !== false)) && (bankBlock || pay) ? receiptPayment : ""}${strip}</div>`; break;
     case "editorial": body = `${strip0}<div class="pd col"><div class="row"><div class="ed">Invoice</div>${title}</div>${head}${flow({})}${strip}</div>`; break;
     case "cards": body = `<div class="pd col"><div class="cd row">${head}${title}</div>${flow({ cards: true }, cardWrap)}${strip}</div>`; break;
     case "frame": body = `<div class="fwrap ${A ? "hasart" : ""}">${A}<div class="fr"><div class="pd col"><div class="ctr">${head}<div class="orn">✦ ✦ ✦</div></div>${flow({})}${strip}</div></div></div>`; break;
@@ -793,54 +825,65 @@ export function renderA4(t, o = {}) {
 
 /* Phone format */
 export function renderPhone(t, o = {}) {
-  const R = resolve(t, o), { L, pal } = R, st = o.status || "sent", c = calc(t, st), F = c.F;
+  const R = resolve(t, o), { L, pal } = R, st = o.status || "sent", c = calc(t, st, o), F = c.F;
   const A = art(o.art ?? t.art, (t.id || "inv") + "ph" + (o.v || 0), pal.acc, pal.acc2);
   const rib = st === "overdue" ? `<div class="rib od">Overdue by 12 days</div>` : st === "part" ? `<div class="rib pp">${fmt(c.paidPart)} paid · ${fmt(c.due)} left</div>` : "";
-  const lines = c.lines.map(l => `<div class="ln"><span>${l.desc}<small>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}` : (l.sub || l.nw || "")}</small></span><span>${fmt(l.net)}</span></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="ln${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><span>${l.desc}<small>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}` : (l.sub || l.nw || "")}</small></span><span>${fmt(l.net)}</span></div>`).join("");
   const mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
-  const paymentQr = t.showUpiDetails === false ? "" : (o.qrImg || t.qrImg || t.upiQrUrl);
-  const paymentQrMarkup = paymentQr
+  const paymentQr = o.qrImg || t.qrImg || t.upiQrUrl;
+  const paymentQrMarkup = t.showUpiDetails === false ? "" : paymentQr
     ? `<img src="${paymentQr}" alt="UPI payment QR" style="width:88px;height:88px;object-fit:contain" />`
     : renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), pal.ink, 120);
-  const reviewMessage = mt === "review" && reviewQrCustom
-    ? `<div class="msgp" style="display:flex;align-items:center;gap:10px"><img src="${reviewQrCustom}" alt="Rate us QR" style="width:56px;height:56px;object-fit:contain;flex:none"/><span><b>Rate us</b><br>${mtext}</span></div>`
-    : (mt !== "none" ? `<div class="msgp">${mtext}</div>` : "");
-  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><span class="sm">${t.biz} · ${F.doc}</span><span class="sm">${st === "paid" ? "Paid in full" : L("due")} · ${st === "overdue" ? "was due 23 Oct" : (t.dueDate || "19 Nov 2026")}</span><span class="big">${fmt(st === "paid" ? c.total : c.due)}</span><span class="sm">${words(st === "paid" ? c.total : c.due)}</span></div></div>
+  const businessLogo = o.logoImg || t.logoImg;
+  const logoMarkup = businessLogo
+    ? `<img class="ph-logo" src="${businessLogo}" alt="${t.biz} logo" />`
+    : `<span class="ph-logo ph-logo-text">${t.logo || (t.biz || "IN").slice(0, 2).toUpperCase()}</span>`;
+  const buyer = F.parties?.[0] || {};
+  const customerDetails = `<div class="sec"><b>Billed to</b><strong>${buyer.n || t.client || "Customer"}</strong>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.s ? `<span>${buyer.s}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div>`;
+  const referenceDetails = `<div class="sec"><div class="ln"><span>Invoice no.</span><strong>${t.invoiceNumber || "INV-001"}</strong></div><div class="ln"><span>Invoice date</span><span>${t.invoiceDate || ""}</span></div>${t.gstin ? `<div class="ln"><span>Seller GSTIN</span><span>${t.gstin}</span></div>` : ""}</div>`;
+  const reviewMarkup = reviewQrCustom
+    ? `<div class="msgp phone-review-qr"><img src="${reviewQrCustom}" alt="Rate us QR"/><span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
+    : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
+  const footerMessage = mt !== "none" && mt !== "review" ? `<div class="msgp">${mtext}</div>` : "";
+  const sigKind = o.sig || t.sig || "script";
+  const signatureImage = o.sigImg || t.sigImg;
+  const phoneSignature = sigKind === "none" ? "" : `<div class="sec phone-signature"><span>For ${t.biz || "Business"}</span>${sigKind === "drawn" && signatureImage ? `<img src="${signatureImage}" alt="Authorized signature"/>` : `<strong>${t.sign || "Authorized Signatory"}</strong>`}<small>Authorized signatory</small></div>`;
+  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><div class="ph-brand">${logoMarkup}<div><strong>${t.biz}</strong><span class="sm">${F.doc}</span></div></div><span class="sm">${st === "paid" ? "Paid in full" : L("due")} · ${st === "overdue" ? "was due " + (t.dueDate || "") : (t.dueDate || "")}</span><span class="big">${fmt(st === "paid" ? c.total : c.due)}</span><span class="sm">${words(st === "paid" ? c.total : c.due)}</span></div></div>
+  ${referenceDetails}${customerDetails}
   <div class="sec">${lines}<div class="ln"><span>GST${c.rcm ? " · paid by you under RCM" : ""}</span><span>${fmt(c.tax)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>−${fmt(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>${c.advLbl}</span><span>−${fmt(c.adv)}</span></div>` : ""}</div>
-  ${t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid 16 Nov · UPI</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
-  ${paymentQrMarkup ? `<div class="sec" style="display:grid;justify-items:center;gap:6px"><span>Scan to pay via UPI</span>${paymentQrMarkup}</div>` : ""}
-  ${reviewMessage}
+  ${t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid in full</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
+  ${paymentQrMarkup ? `<div class="sec" style="display:grid;justify-items:center;gap:6px"><span>Scan to pay via UPI</span>${paymentQrMarkup}${t.upi ? `<strong>${t.upi}</strong>` : ""}</div>` : ""}
+  ${reviewMarkup}${footerMessage}${phoneSignature}
   <div class="sec" style="border:0">${o.seal !== false ? `<span class="seal">✓ Verified invoice · tap to check</span>` : ""}<div class="alt" style="justify-content:space-between"><span>Download PDF</span><span>GST details ›</span></div>${F.refs ? `<div class="alt"><span>View design board ›</span></div>` : ""}${F.web || F.social ? `<div class="alt"><span>${[F.web, F.social].filter(Boolean).join(" · ")}</span></div>` : ""}</div>
   ${festBar(o.occ ?? t.occ, t)}${st === "paid" ? `<div class="stamp">PAID</div>` : ""}</div>`;
 }
 
 /* Thermal 80mm format */
 export function renderThermal(t, o = {}) {
-  const st = o.status || "sent", c = calc(t, st), F = c.F, occ = o.occ ?? t.occ, mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
+  const st = o.status || "sent", c = calc(t, st, o), F = c.F, occ = o.occ ?? t.occ, mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const n2 = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const lines = c.lines.map(l => `<div>${l.desc}</div><div class="ln"><span>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}` : (l.nw || "")}</span><span>${n2(l.net)}</span></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div><div class="ln"><span>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}` : (l.nw || "")}</span><span>${n2(l.net)}</span></div></div>`).join("");
   const qrCustom = o.qrImg || t.qrImg || t.upiQrUrl;
   const thermalPaymentQr = t.showUpiDetails === false ? "" : qrCustom
-    ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;object-fit:contain;justify-self:center" />`
+    ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />`
     : (t.upi ? renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), "#000000", 192) : "");
-  return `<div class="th"><div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div><div class="c">GSTIN ${t.gstin || "N/A"}</div>${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div><div class="ln"><span>${t.invoiceNumber || "INV-001"}</span><span>${t.invoiceDate || "04-11-2026"}</span></div><div>To: ${F.parties[0].n}</div><div class="dl"></div>${lines}<div class="dl"></div>
+  const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
+  const thermalReviewQr = reviewQrCustom ? `<div class="c b">Rate us</div><img src="${reviewQrCustom}" alt="Rate us QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />` : "";
+  const logoImg = o.logoImg || t.logoImg;
+  const thermalLogo = logoImg ? `<img class="th-logo" src="${logoImg}" alt="${t.biz} logo" />` : "";
+  const buyer = F.parties?.[0] || {};
+  const sigKind = o.sig || t.sig || "script";
+  const sigImg = o.sigImg || t.sigImg;
+  const thermalSignature = sigKind === "none" ? "" : `<div class="th-signature"><div>For ${t.biz}</div>${sigKind === "drawn" && sigImg ? `<img src="${sigImg}" alt="Authorized signature" />` : `<strong>${t.sign || "Authorized Signatory"}</strong>`}<small>Authorized signatory</small></div>`;
+  return `<div class="th">${thermalLogo}<div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div><div class="c">GSTIN ${t.gstin || "N/A"}</div>${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div><div class="ln"><span>${t.invoiceNumber || "INV-001"}</span><span>${t.invoiceDate || "04-11-2026"}</span></div><div class="th-buyer"><b>To: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
   <div class="ln"><span>Taxable</span><span>${n2(c.taxable)}</span></div>${c.byRate.filter(b => b.r > 0).map(b => `<div class="ln"><span>${t.intra !== false ? "CGST+SGST" : "IGST"} ${b.r}%${c.rcm ? " RCM" : ""}</span><span>${n2(b.tax)}</span></div>`).join("")}<div class="ln big"><span>TOTAL</span><span>${fmt(c.total)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>-${n2(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>Advance</span><span>-${c.adv.toLocaleString("en-IN")}</span></div>` : ""}<div class="ln b"><span>${st === "paid" ? "PAID" : "DUE"}</span><span>${fmt(st === "paid" ? c.total : c.due)}</span></div><div class="dl"></div>
-  ${thermalPaymentQr ? `<div class="c">Scan to pay by UPI</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you, visit again</div></div>`;
+  ${thermalPaymentQr ? `<div class="c">Scan to pay by UPI</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you, visit again</div></div>`;
 }
 
 export const render = (t, o = {}) => {
   if (o.out === "phone") return renderPhone(t, o);
-  if (o.out === "thermal") {
-    let html = renderThermal(t, o);
-    const reviewQr = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
-    if (o.msg === "review" && reviewQr) {
-      const reviewText = o.msgText || msgDefault("review", t);
-      const reviewTextMarkup = `<div class="c">${reviewText}</div>`;
-      html = html.replace(reviewTextMarkup, `<div class="c b">Rate us</div><img src="${reviewQr}" alt="Rate us QR" style="width:96px;height:96px;object-fit:contain;justify-self:center" />${reviewTextMarkup}`);
-    }
-    return html;
-  }
+  if (o.out === "thermal") return renderThermal(t, o);
   return renderA4(t, o);
 };
 
@@ -919,7 +962,10 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     art: inv.artStyle || tpl.art || (inv.layout === 'classic' || inv.layout === 'receipt' || inv.layout === 'thermal' ? 'none' : 'waves'),
     client: client.name || tpl.client || "Customer",
     ccity: [client.address, client.city, client.state].filter(Boolean).join(", ") || tpl.ccity || "",
+    cstate: clientState,
     cg: client.gstin || tpl.cg || "",
+    clientPhone: client.phone || "",
+    clientEmail: client.email || "",
     gst: inv.items && inv.items[0] ? (inv.items[0].taxRate || 18) : (tpl.gst || 18),
     intra: typeof inv.isInterState === 'boolean' ? !inv.isInterState : intra,
     invoiceNumber: inv.invoiceNumber || inv.quoteNumber || tpl.invoiceNumber || "INV-2026-001",

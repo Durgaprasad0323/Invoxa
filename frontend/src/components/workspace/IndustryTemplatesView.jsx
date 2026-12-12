@@ -8,7 +8,9 @@ export default function IndustryTemplatesView({
   onNavigateToInvoices,
   isPro = false,
   onUpgrade,
-  businessProfile = {}
+  businessProfile = {},
+  customers = [],
+  products = []
 }) {
   return (
     <div className="workspace-view-container">
@@ -20,6 +22,8 @@ export default function IndustryTemplatesView({
         isPro={isPro}
         onUpgrade={onUpgrade}
         businessProfile={businessProfile}
+        customers={customers}
+        products={products}
       />
     </div>
   )

@@ -5,28 +5,83 @@ import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../uti
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
 import Icon from './ui/Icon'
 
+const localDateValue = () => {
+  const date = new Date()
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+  return date.toISOString().slice(0, 10)
+}
+const addDaysToDate = (dateValue, days) => {
+  const date = new Date(`${dateValue || localDateValue()}T12:00:00`)
+  if (Number.isNaN(date.getTime())) return localDateValue()
+  date.setDate(date.getDate() + days)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+const getCustomerDueDate = (customer, invoiceDate) => {
+  const terms = String(customer?.creditPeriod || 'Due on receipt')
+  const days = Number(terms.match(/^(\d+)/)?.[1] || 0)
+  return addDaysToDate(invoiceDate, days)
+}
+const getInvoicePaymentSummary = (invoice, additionalPayment = 0) => {
+  const { grandTotal } = calculateInvoiceTotals(invoice)
+  const credit = Math.min(grandTotal, Math.max(0, Number(invoice.customerCreditApplied) || 0))
+  const amountDue = Math.max(0, grandTotal - credit)
+  const payments = invoice.payments || []
+  const recorded = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+  const legacyPaid = invoice.legacyPaidAmount !== undefined
+    ? Number(invoice.legacyPaidAmount) || 0
+    : String(invoice.status || '').toLowerCase() === 'paid' && !payments.length ? amountDue : 0
+  const paid = Math.min(amountDue, Math.max(0, recorded + legacyPaid + additionalPayment))
+  const balance = Math.max(0, amountDue - paid)
+  const today = localDateValue()
+  const status = balance <= 0.009 ? 'Paid' : invoice.dueDate && invoice.dueDate < today ? 'Overdue' : paid > 0 ? 'Partially paid' : 'Unpaid'
+  return { grandTotal, credit, amountDue, paid, balance, status }
+}
+
 export default function InvoiceEditor({
   initialInvoice,
   isPro = false,
   onSave,
   onBack,
+  onViewInvoices,
   onPrint,
   originTab,
   onUpgrade,
   invoices = [],
-  creditNotes = []
+  creditNotes = [],
+  customers = [],
+  products = []
 }) {
   // Direct responsive invoice state for instant, lag-free typing
   const safeClone = (inv) => {
     if (!inv) return {}
+    const normalizeDocument = (document) => {
+      if (['quotation', 'estimate'].includes(document.docType)) document.docType = 'quote'
+      if (document.docType === 'quote') {
+        for (const key of ['invoiceNumber', 'quoteNumber']) {
+          if (/^EST(?=-\d{4}-)/i.test(document[key] || '')) document[key] = document[key].replace(/^EST/i, 'QT')
+        }
+      }
+      return document
+    }
     try {
-      return JSON.parse(JSON.stringify(inv))
+      return normalizeDocument(JSON.parse(JSON.stringify(inv)))
     } catch {
-      return { ...inv }
+      return normalizeDocument({ ...inv })
     }
   }
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
+  const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
+  const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
+
+  const handleEditorFieldFocus = event => {
+    const field = event.target.closest('[data-preview-section]')
+    if (!field) return
+    setActivePreviewHighlight({
+      section: field.dataset.previewSection,
+      itemIndex: field.dataset.previewItemIndex === undefined ? null : Number(field.dataset.previewItemIndex)
+    })
+  }
 
   // History state for Undo / Redo / Revert
   const historyRef = useRef([safeClone(initialInvoice)])
@@ -42,6 +97,7 @@ export default function InvoiceEditor({
     if (initialInvoice) {
       const cloned = safeClone(initialInvoice)
       setCurrentInvoice(cloned)
+      setPaymentEntry({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
       historyRef.current = [cloned]
       historyIndexRef.current = 0
       initialSnapshotRef.current = cloned
@@ -55,13 +111,18 @@ export default function InvoiceEditor({
   const [saveToast, setSaveToast] = useState('')
   const [saveToastTone, setSaveToastTone] = useState('success')
   const [isSavingInvoice, setIsSavingInvoice] = useState(false)
-  const documentType = currentInvoice.docType === 'quotation'
-    ? 'quote'
-    : (['quote', 'estimate'].includes(currentInvoice.docType) ? currentInvoice.docType : 'invoice')
-  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : documentType === 'estimate' ? 'Estimate' : 'Tax Invoice'
-  const documentNumberLabel = documentType === 'quote' ? 'Quotation Number' : documentType === 'estimate' ? 'Estimate Number' : 'Invoice Number'
-  const documentDateLabel = documentType === 'quote' ? 'Quotation Date' : documentType === 'estimate' ? 'Estimate Date' : 'Invoice Date'
+  const [savedInvoiceForView, setSavedInvoiceForView] = useState(null)
+  const documentType = currentInvoice.docType === 'quote' || currentInvoice.docType === 'quotation' ? 'quote' : 'invoice'
+  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
+  const documentNumberLabel = documentType === 'quote' ? 'Quotation Number' : 'Invoice Number'
+  const documentDateLabel = documentType === 'quote' ? 'Quotation Date' : 'Invoice Date'
   const dueDateLabel = documentType === 'invoice' ? 'Payment Due Date' : 'Valid Until'
+  const isProductInvoiceLine = item => {
+    if (item.itemType) return item.itemType === 'product'
+    const product = products.find(candidate => String(candidate.id) === String(item.productId))
+    return Boolean(product && (product.itemType === 'product' || product.trackInventory))
+  }
+  const hasProductInvoiceLines = (currentInvoice.items || []).some(isProductInvoiceLine)
 
   // Debounced history record to ensure typing NEVER loses focus or lags
   const recordHistory = (newInvoice) => {
@@ -100,7 +161,9 @@ export default function InvoiceEditor({
   }
 
   // Revert back to original generated state
-  const handleRevert = () => {
+  const handleRevert = (event) => {
+    event?.preventDefault()
+    event?.stopPropagation()
     const cloned = JSON.parse(JSON.stringify(initialSnapshotRef.current))
     setCurrentInvoice(cloned)
     recordHistory(cloned)
@@ -130,6 +193,7 @@ export default function InvoiceEditor({
           updated.customerCreditApplied = 0
           updated.customerCreditApplications = []
         }
+        if (section === 'client') updated.customerId = null
         if (section === 'client' && field === 'state') {
           updated.isInterState = undefined
         }
@@ -165,9 +229,10 @@ export default function InvoiceEditor({
   }
 
   const handleDocumentTypeChange = (nextType) => {
+    if (nextType !== 'invoice') setPaymentEntry(current => ({ ...current, amount: '' }))
     setCurrentInvoice((prev) => {
-      const previousType = prev.docType === 'quotation' ? 'quote' : prev.docType || 'invoice'
-      const numberPrefix = { invoice: 'INV', quote: 'QT', estimate: 'EST' }[nextType]
+      const previousType = ['quotation', 'estimate'].includes(prev.docType) ? 'quote' : prev.docType || 'invoice'
+      const numberPrefix = { invoice: 'INV', quote: 'QT' }[nextType]
       const currentNumber = prev.invoiceNumber || prev.quoteNumber || 'INV-2026-001'
       const updatedNumber = /^(INV|QT|EST)(-\d{4}-.*)$/i.test(currentNumber)
         ? currentNumber.replace(/^(INV|QT|EST)/i, numberPrefix)
@@ -220,6 +285,76 @@ export default function InvoiceEditor({
     })
   }
 
+  const handleSelectCustomer = customerId => {
+    const customer = customers.find(item => String(item.id) === String(customerId))
+    if (!customer) {
+      setCurrentInvoice(previous => {
+        const updated = { ...previous, customerId: null, renderedHtml: null }
+        recordHistory(updated)
+        return updated
+      })
+      return
+    }
+    setCurrentInvoice(previous => {
+      const updated = {
+        ...previous,
+        customerId: customer.id,
+        client: {
+          ...previous.client,
+          name: customer.name || customer.companyName || '',
+          gstin: customer.gstin || '',
+          address: customer.address || '',
+          city: customer.city || '',
+          state: customer.state || '',
+          pincode: customer.pincode || '',
+          phone: customer.phone || '',
+          email: customer.email || ''
+        },
+        isInterState: undefined,
+        dueDate: previous.docType === 'quote'
+          ? previous.dueDate
+          : getCustomerDueDate(customer, previous.invoiceDate),
+        customerCreditApplied: 0,
+        customerCreditApplications: [],
+        renderedHtml: null
+      }
+      recordHistory(updated)
+      return updated
+    })
+  }
+
+  const handleSelectCatalogItem = (index, productId) => {
+    const product = products.find(item => String(item.id) === String(productId))
+    if (!product) {
+      setCurrentInvoice(previous => {
+        const updated = { ...previous, renderedHtml: null, items: [...(previous.items || [])] }
+        updated.items[index] = { ...updated.items[index], productId: null, itemType: 'service', quantity: 1 }
+        recordHistory(updated)
+        return updated
+      })
+      return
+    }
+    setCurrentInvoice(previous => {
+      const updated = { ...previous, renderedHtml: null }
+      updated.items = [...(updated.items || [])]
+      updated.items[index] = {
+        ...updated.items[index],
+        productId: product.id,
+        itemType: product.itemType || (product.trackInventory ? 'product' : 'service'),
+        description: product.name || product.description || '',
+        hsnSac: product.hsnSac || product.hsn || '',
+        unit: product.unit || updated.items[index].unit || '',
+        rate: Number(product.rate ?? product.price ?? 0),
+        taxRate: Number(product.taxRate ?? 18),
+        quantity: (product.itemType || (product.trackInventory ? 'product' : 'service')) === 'product'
+          ? Number(updated.items[index].quantity) || 1
+          : 1
+      }
+      recordHistory(updated)
+      return updated
+    })
+  }
+
   const handleAddItem = () => {
     setCurrentInvoice((prev) => {
       const updated = { ...prev, renderedHtml: null }
@@ -228,6 +363,7 @@ export default function InvoiceEditor({
         {
           id: 'item_' + Date.now(),
           description: 'New Service or Product',
+          itemType: 'service',
           hsnSac: '998314',
           quantity: 1,
           rate: 1000,
@@ -403,18 +539,49 @@ export default function InvoiceEditor({
   }
 
   const handleSaveInvoice = async () => {
+    setSavedInvoiceForView(null)
+    const paymentAmount = Math.round((Number(paymentEntry.amount) + Number.EPSILON) * 100) / 100
+    const currentPaymentSummary = getInvoicePaymentSummary(currentInvoice)
+    if (documentType === 'invoice' && paymentAmount > currentPaymentSummary.balance + 0.01) {
+      setSaveToastTone('error')
+      setSaveToast(`Payment received cannot exceed the remaining balance of ${formatINR(currentPaymentSummary.balance)}.`)
+      return
+    }
     setIsSavingInvoice(true)
     setSaveToast('')
     try {
-      const result = await onSave(currentInvoice)
+      const payments = [...(currentInvoice.payments || [])]
+      if (documentType === 'invoice' && paymentAmount > 0) {
+        payments.push({
+          id: `invpay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          amount: paymentAmount,
+          date: paymentEntry.date || localDateValue(),
+          method: paymentEntry.method || 'Other',
+          notes: 'Payment received while creating or editing invoice',
+          createdAt: new Date().toISOString()
+        })
+      }
+      const paymentSummary = getInvoicePaymentSummary({ ...currentInvoice, payments }, 0)
+      const invoiceToSave = {
+        ...currentInvoice,
+        docType: documentType,
+        ...(documentType === 'invoice' ? { payments, status: paymentSummary.status } : {})
+      }
+      const result = await onSave(invoiceToSave)
       setSaveToastTone(result?.tone || (result?.savedToAccount === false ? 'warning' : 'success'))
       setSaveToast(result?.message || (result?.savedToAccount === false
         ? `${documentTypeLabel} saved in this browser only.`
         : `${documentTypeLabel} saved to your account.`))
+      const savedInvoice = result?.invoice || invoiceToSave
+      setSavedInvoiceForView(savedInvoice)
       if (result?.invoice) {
         setCurrentInvoice(result.invoice)
         recordHistory(result.invoice)
+      } else {
+        setCurrentInvoice(invoiceToSave)
+        recordHistory(invoiceToSave)
       }
+      setPaymentEntry({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
     } catch (error) {
       setSaveToastTone('error')
       setSaveToast(error.message || 'Invoice could not be saved. Please try again.')
@@ -463,6 +630,18 @@ export default function InvoiceEditor({
     totals.grandTotal
   )
   const balanceDue = Math.max(0, totals.grandTotal - creditApplied)
+  const paymentSummary = getInvoicePaymentSummary(currentInvoice, Number(paymentEntry.amount) || 0)
+  const previewPayments = [
+    ...(currentInvoice.payments || []),
+    ...(Number(paymentEntry.amount) > 0 ? [{ amount: Number(paymentEntry.amount) }] : [])
+  ]
+  const previewRecordedAmount = previewPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+  const invoicePreviewData = {
+    ...currentInvoice,
+    payments: previewPayments,
+    legacyPaidAmount: Math.max(0, paymentSummary.paid - previewRecordedAmount),
+    status: paymentSummary.status
+  }
 
   const applyCustomerCredit = value => {
     const amount = Math.max(0, Math.min(Number(value) || 0, availableCreditAmount, totals.grandTotal))
@@ -481,9 +660,13 @@ export default function InvoiceEditor({
           <button className="back-link-btn" onClick={() => onBack?.(currentInvoice)}>
             {originTab === 'templates'
               ? 'Back to Template & Mixers'
-              : originTab === 'quotations' || documentType !== 'invoice'
-                ? 'Back to Quotations'
-                : 'Back to Invoices'}
+              : originTab === 'einvoices'
+                ? 'Back to E-Invoices'
+                : originTab === 'ewaybills'
+                  ? 'Back to E-Way Bills'
+                  : originTab === 'quotations' || documentType !== 'invoice'
+                    ? 'Back to Quotations'
+                    : 'Back to Invoices'}
           </button>
           <div className="invoice-title-pill">
             <span>Editing:</span>
@@ -510,6 +693,7 @@ export default function InvoiceEditor({
             ↷ Redo
           </button>
           <button
+            type="button"
             className="history-btn revert"
             onClick={handleRevert}
             title="Revert back to initial AI draft"
@@ -573,7 +757,7 @@ export default function InvoiceEditor({
             <Icon name="printer" size={16} /> Download {documentTypeLabel} PDF / Print
           </button>
 
-          <button className="primary-btn save-btn" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
+          <button type="button" className="primary-btn save-btn" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
             {isSavingInvoice ? 'Saving...' : `Save ${documentTypeLabel}`}
           </button>
         </div>
@@ -589,16 +773,15 @@ export default function InvoiceEditor({
       <div className={`editor-layout mode-${viewMode}`}>
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
-          <div className="editor-panel">
+          <div className="editor-panel" onFocusCapture={handleEditorFieldFocus}>
             {/* Template & Status bar */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="document">
               <div className="form-row three-col">
                 <div className="form-field">
                   <label>Document Type</label>
                   <select value={documentType} onChange={(e) => handleDocumentTypeChange(e.target.value)}>
                     <option value="invoice">Tax Invoice</option>
                     <option value="quote">Quotation</option>
-                    <option value="estimate">Estimate</option>
                   </select>
                 </div>
                 <div className="form-field">
@@ -622,17 +805,18 @@ export default function InvoiceEditor({
               <div className="form-row three-col" style={{ marginTop: '12px' }}>
                 <div className="form-field">
                   <label>{documentType === 'invoice' ? 'Payment Status' : 'Document Status'}</label>
-                  <select
-                    value={currentInvoice.status || (documentType === 'invoice' ? 'Unpaid' : 'Draft')}
-                    onChange={(e) => handleFieldChange(null, 'status', e.target.value)}
-                  >
-                    {documentType === 'invoice' ? (
-                      <>
-                        <option value="Unpaid">Unpaid</option>
-                        <option value="Paid">Paid</option>
-                        <option value="Pending">Pending</option>
-                      </>
-                    ) : (
+                  {documentType === 'invoice' ? (
+                    <>
+                      <div className={`invoice-payment-status status-${paymentSummary.status.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">
+                        {paymentSummary.status}
+                      </div>
+                      <small className="invoice-payment-status-help">Calculated from received payments and the due date.</small>
+                    </>
+                  ) : (
+                    <select
+                      value={currentInvoice.status || 'Draft'}
+                      onChange={(e) => handleFieldChange(null, 'status', e.target.value)}
+                    >
                       <>
                         <option value="Draft">Draft</option>
                         <option value="Sent">Sent</option>
@@ -640,8 +824,8 @@ export default function InvoiceEditor({
                         <option value="Rejected">Rejected</option>
                         <option value="Converted">Converted</option>
                       </>
-                    )}
-                  </select>
+                    </select>
+                  )}
                 </div>
                 <div className="form-field">
                   <label>{dueDateLabel}</label>
@@ -663,10 +847,38 @@ export default function InvoiceEditor({
                   </select>
                 </div>
               </div>
+
+              {documentType === 'invoice' && (
+                <div className="form-row three-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Payment received now (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={paymentSummary.balance + (Number(paymentEntry.amount) || 0)}
+                      step="0.01"
+                      value={paymentEntry.amount}
+                      placeholder="Leave blank if unpaid"
+                      onChange={event => setPaymentEntry(current => ({ ...current, amount: event.target.value }))}
+                    />
+                    <small>Balance due after this payment: <strong>{formatINR(paymentSummary.balance)}</strong>. Status updates automatically.</small>
+                  </div>
+                  <div className="form-field">
+                    <label>Payment date</label>
+                    <input type="date" value={paymentEntry.date} onChange={event => setPaymentEntry(current => ({ ...current, date: event.target.value }))} />
+                  </div>
+                  <div className="form-field">
+                    <label>Payment method</label>
+                    <select value={paymentEntry.method} onChange={event => setPaymentEntry(current => ({ ...current, method: event.target.value }))}>
+                      <option>Bank Transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option><option>Card</option><option>Other</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bill From (Seller / Your Business Details) */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="seller">
               <h4 className="card-title"><Icon name="building" size={18} /> Billed By (Your Business Details)</h4>
               <div className="form-row two-col">
                 <div className="form-field">
@@ -710,7 +922,7 @@ export default function InvoiceEditor({
             </div>
 
             {/* Branding, Logo, Company Seal & Signature Card */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="seller">
               <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
@@ -922,8 +1134,23 @@ export default function InvoiceEditor({
             </div>
 
             {/* Bill To (Customer Details) */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="customer">
               <h4 className="card-title"><Icon name="users" size={18} /> Billed To (Customer Details)</h4>
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Select a saved customer</label>
+                  <select
+                    value={currentInvoice.customerId || ''}
+                    onChange={event => handleSelectCustomer(event.target.value)}
+                  >
+                    <option value="">Choose a customer or enter details manually</option>
+                    {customers.map(customer => (
+                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>
+                    ))}
+                  </select>
+                  <small>Selecting a customer fills in their saved billing details.</small>
+                </div>
+              </div>
               <div className="form-row two-col">
                 <div className="form-field">
                   <label>Client / Company Name</label>
@@ -973,6 +1200,26 @@ export default function InvoiceEditor({
 
               <div className="form-row two-col">
                 <div className="form-field">
+                  <label>Customer City</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.city || ''}
+                    onChange={(e) => handleFieldChange('client', 'city', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Customer Pincode</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={currentInvoice.client?.pincode || ''}
+                    onChange={(e) => handleFieldChange('client', 'pincode', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-field">
                   <label>Client Email</label>
                   <input
                     type="email"
@@ -1014,7 +1261,7 @@ export default function InvoiceEditor({
             </div>
 
             {/* Line Items Table with Live Auto-Calculations */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="items">
               <div className="card-header-flex">
                 <h4 className="card-title"><Icon name="receipt" size={18} /> Invoice Line Items</h4>
                 <button type="button" className="add-item-btn" onClick={handleAddItem}>
@@ -1026,9 +1273,9 @@ export default function InvoiceEditor({
                 <table className="editor-items-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '38%' }}>Description</th>
+                      <th style={{ width: '38%' }}>Product / Service</th>
                       <th style={{ width: '15%' }}>HSN/SAC</th>
-                      <th style={{ width: '12%' }}>Qty</th>
+                      {hasProductInvoiceLines && <th style={{ width: '12%' }}>Qty</th>}
                       <th style={{ width: '18%' }}>Rate (₹)</th>
                       <th style={{ width: '12%' }}>GST %</th>
                       <th style={{ width: '5%' }}></th>
@@ -1036,8 +1283,23 @@ export default function InvoiceEditor({
                   </thead>
                   <tbody>
                     {currentInvoice.items?.map((item, index) => (
-                      <tr key={item.id || index}>
+                      <tr key={item.id || index} data-preview-section="items" data-preview-item-index={index}>
                         <td>
+                          {products.length > 0 && (
+                            <select
+                              className="invoice-catalog-select"
+                              aria-label={`Select a product or service for row ${index + 1}`}
+                              value={item.productId || ''}
+                              onChange={event => handleSelectCatalogItem(index, event.target.value)}
+                            >
+                              <option value="">Choose catalog item (optional)</option>
+                              {products.map(product => (
+                                <option key={product.id} value={product.id}>
+                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` · ${product.itemType}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <input
                             type="text"
                             value={item.description || ''}
@@ -1053,14 +1315,14 @@ export default function InvoiceEditor({
                             placeholder="HSN"
                           />
                         </td>
-                        <td>
-                          <input
+                        {hasProductInvoiceLines && <td>
+                          {isProductInvoiceLine(item) ? <input
                             type="number"
                             min="1"
                             value={item.quantity}
                             onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                          />
-                        </td>
+                          /> : <span aria-label="Service quantity fixed at one">—</span>}
+                        </td>}
                         <td>
                           <input
                             type="number"
@@ -1118,10 +1380,10 @@ export default function InvoiceEditor({
             </div>
 
             {/* Discount, Terms & Payment Details */}
-            <div className="form-card">
+            <div className="form-card" data-preview-section="payment">
               <h4 className="card-title"><Icon name="settings" size={18} /> Additional Settings &amp; Bank Details</h4>
               <div className="form-row two-col">
-                <div className="form-field">
+                <div className="form-field" data-preview-section="totals">
                   <label>Overall Discount (%)</label>
                   <input
                     type="number"
@@ -1329,7 +1591,9 @@ export default function InvoiceEditor({
                 <span className="live-dot"><Icon name="checkCircle" size={13} /> Real-time sync</span>
               </div>
               <InvoicePreview
-                invoice={currentInvoice}
+                invoice={documentType === 'invoice' ? invoicePreviewData : currentInvoice}
+                highlightSection={activePreviewHighlight.section}
+                highlightItemIndex={activePreviewHighlight.itemIndex}
                 isLiveEditing={true}
                 isPro={isPro}
                 onUpgrade={onUpgrade}
@@ -1379,6 +1643,7 @@ export default function InvoiceEditor({
           <Icon name="download" size={15} /> PDF
         </button>
         <button
+          type="button"
           className="meab-btn meab-save"
           onClick={handleSaveInvoice}
           disabled={isSavingInvoice}
@@ -1387,6 +1652,51 @@ export default function InvoiceEditor({
           <Icon name="fileCheck" size={15} /> Save {documentTypeLabel}
         </button>
       </div>
+      {savedInvoiceForView && (
+        <div
+          className="saved-invoice-modal-backdrop"
+          role="presentation"
+          onClick={() => setSavedInvoiceForView(null)}
+        >
+          <section
+            className="saved-invoice-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="saved-invoice-modal-title"
+            onClick={event => event.stopPropagation()}
+          >
+            <header className="saved-invoice-modal-header">
+              <div>
+                <strong id="saved-invoice-modal-title">{documentTypeLabel} saved</strong>
+                <span>
+                  Saved in {['quote', 'quotation', 'estimate'].includes(savedInvoiceForView.docType) ? 'Quotations' : 'Invoices'} as{' '}
+                  {savedInvoiceForView.invoiceNumber || savedInvoiceForView.quoteNumber || 'Document'}.
+                </span>
+                {saveToast && <small>{saveToast}</small>}
+              </div>
+              <div className="saved-invoice-modal-actions">
+                <button type="button" className="secondary-btn" onClick={() => onPrint?.(savedInvoiceForView)}>
+                  <Icon name="download" size={15} /> Download PDF
+                </button>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => onViewInvoices?.(savedInvoiceForView)}
+                >
+                  <Icon name="arrowUpRight" size={15} />
+                  View in {['quote', 'quotation', 'estimate'].includes(savedInvoiceForView.docType) ? 'Quotations' : 'Invoices'}
+                </button>
+                <button type="button" className="secondary-btn" onClick={() => setSavedInvoiceForView(null)}>
+                  Close
+                </button>
+              </div>
+            </header>
+            <div className="saved-invoice-modal-preview">
+              <InvoicePreview invoice={savedInvoiceForView} printableId="saved-invoice-preview" isReadOnly isPro={isPro} onUpgrade={onUpgrade} />
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

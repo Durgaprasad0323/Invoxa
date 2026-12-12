@@ -6,7 +6,6 @@ import WorkspaceHeader from './WorkspaceHeader'
 import InvoicesView from './InvoicesView'
 import QuotationsView from './QuotationsView'
 import CustomersView from './CustomersView'
-import ProductsView from './ProductsView'
 import PaymentsView from './PaymentsView'
 import IndustryTemplatesView from './IndustryTemplatesView'
 import DeveloperApiWorkspaceView from './DeveloperApiWorkspaceView'
@@ -19,12 +18,14 @@ import SubscriptionsView from './SubscriptionsView'
 import PurchasesView from './PurchasesView'
 import ExpensesView from './ExpensesView'
 import InventoryView from './InventoryView'
+import ProductsView from './ProductsView'
 import InviteUsersView from './InviteUsersView'
 import ReferView from './ReferView'
-import InvoiceGenerator from '../InvoiceGenerator'
 import { getEffectivePlan, hasActiveProTrial, hasPlanAccess, TAB_PLAN_REQUIREMENTS } from '../../utils/plans'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../../utils/customerCredits'
+import { rememberInvoiceCreationSource } from '../../utils/invoiceSource'
+import { prepareLocalInvoiceInventory, restoreLocalInvoiceInventory } from '../../utils/invoiceInventory'
 
 const invoxaWhatsAppNumber = String(import.meta.env.VITE_INVOXA_WHATSAPP_NUMBER || '').replace(/\D/g, '')
 const invoxaWhatsAppMessage = encodeURIComponent('Hello Invoxa, I need help with the platform.')
@@ -40,6 +41,7 @@ const normalizeProduct = product => ({
   stock: Number(product?.stock ?? 0),
   minStock: Number(product?.minStock ?? 0),
   buyPrice: Number(product?.buyPrice ?? 0),
+  itemType: product?.itemType || (product?.trackInventory ? 'product' : 'service'),
   trackInventory: Boolean(product?.trackInventory)
 })
 
@@ -73,11 +75,11 @@ export default function AppWorkspace({
   const previewDescriptions = {
     templates: 'Choose an invoice design, customize its layout, then fill in your business and customer details.',
     payments: 'Preview the UPI and bank payment information customers can use to pay your invoices.',
-    pos: 'Build a point-of-sale bill by selecting products, quantities, and a payment method.',
+    pos: 'Add and manage products and services here for free. Saving or printing a POS bill requires Pro.',
     'credit-notes': 'Review how credit notes record customer returns, refunds, and invoice adjustments.',
     einvoices: 'Check invoice details and preview the JSON data prepared for GST e-invoice registration.',
     ewaybills: 'Review sales invoices and record E-Way Bill numbers and transport details issued through the GST portal.',
-    purchases: 'Review purchase records, supplier bills, payment status, and GST amounts.',
+    purchases: 'Review supplier bills, received stock, supplier payments, and GST amounts.',
     expenses: 'Explore how business expenses can be categorized and tracked.',
     inventory: 'Review stock quantities and the inventory controls available to your business.'
   }
@@ -94,9 +96,12 @@ export default function AppWorkspace({
   const [showFeatureUpgrade, setShowFeatureUpgrade] = useState(false)
   const proTrialStartAttempted = useRef(false)
 
-  const handleEditInvoiceInMixer = (inv) => {
-    setEditingInvoice(inv)
-    setActiveTab('templates')
+  useEffect(() => {
+    if (activeTab === 'ai-generator') setActiveTab('invoices')
+  }, [activeTab, setActiveTab])
+
+  const handleEditInvoice = (inv) => {
+    onEditInvoice?.(inv, activeTab)
   }
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -106,13 +111,12 @@ export default function AppWorkspace({
   const requiredPlanForTab = TAB_PLAN_REQUIREMENTS[activeTab]
   const featurePreviewMode = requiredPlanForTab === 'pro'
     && !hasPlanAccess(planUser, 'pro')
-    && !proTrialLoading
-    && !proTrialStarting
-    && !proTrial?.canStart
+    && (activeTab === 'pos' || (!proTrialLoading && !proTrialStarting && !proTrial?.canStart))
   const expiredEnterpriseKeyManagement = activeTab === 'api'
     && currentUser?.plan === 'enterprise'
     && !hasPlanAccess(currentUser, 'enterprise')
   const planLocked = Boolean(requiredPlanForTab)
+    && activeTab !== 'pos'
     && !hasPlanAccess(planUser, requiredPlanForTab)
     && !featurePreviewMode
     && !expiredEnterpriseKeyManagement
@@ -136,6 +140,7 @@ export default function AppWorkspace({
 
   const interceptFeaturePreviewSubmit = (event) => {
     if (!featurePreviewMode) return
+    if (event.target?.closest?.('[data-plan-preview-allowed="true"]')) return
     const submitter = event.nativeEvent?.submitter
     if (!submitter) return
     const label = [submitter.textContent, submitter.getAttribute('aria-label'), submitter.getAttribute('title')].filter(Boolean).join(' ')
@@ -255,6 +260,18 @@ export default function AppWorkspace({
       if (localStorage.getItem('invoxa_token')) {
         const response = await api.createInvoice(convertedInvoice)
         convertedInvoice = response.invoice || convertedInvoice
+        if (Array.isArray(response.products) && response.products.length) {
+          const updatesById = new Map(response.products.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
+      } else {
+        const inventory = prepareLocalInvoiceInventory(convertedInvoice, null, products)
+        if (inventory.error) throw new Error(inventory.error)
+        convertedInvoice = inventory.invoice
+        if (inventory.updates.length) {
+          const updatesById = new Map(inventory.updates.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
       }
       setInvoices((prev) => [convertedInvoice, ...prev.filter(invoice => invoice.id !== convertedInvoice.id)])
     } catch (e) {
@@ -273,24 +290,56 @@ export default function AppWorkspace({
 
   const handleDeleteInvoice = async (id) => {
     try {
-      if (localStorage.getItem('invoxa_token')) await api.deleteInvoice(id)
+      const invoice = invoices.find(item => item.id === id)
+      if (localStorage.getItem('invoxa_token')) {
+        const response = await api.deleteInvoice(id)
+        if (Array.isArray(response.products) && response.products.length) {
+          const updatesById = new Map(response.products.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
+      } else if (invoice) {
+        const inventory = restoreLocalInvoiceInventory(invoice, products)
+        if (inventory.error) throw new Error(inventory.error)
+        if (inventory.updates.length) {
+          const updatesById = new Map(inventory.updates.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
+      }
       setInvoices((prev) => prev.filter((inv) => inv.id !== id))
       showToast('Invoice deleted')
     } catch (e) { showToast(`Invoice could not be deleted: ${e.message}`) }
   }
 
-  const handleToggleInvoiceStatus = async (id, newStatus) => {
-    try {
-      if (localStorage.getItem('invoxa_token')) {
-        await api.updateInvoice(id, { status: newStatus })
-      }
-      setInvoices((prev) =>
-        prev.map((inv) => (inv.id === id ? { ...inv, status: newStatus } : inv))
-      )
-      showToast(`Invoice marked as ${newStatus}`)
-    } catch (e) {
-      showToast(`Invoice status could not be saved: ${e.message}`)
+  const handleRecordInvoicePayment = async (id, paymentDetails) => {
+    const invoice = invoices.find(item => item.id === id)
+    if (!invoice) throw new Error('Invoice could not be found. Refresh the page and try again.')
+    const { grandTotal } = calculateInvoiceTotals(invoice)
+    const credit = Math.min(grandTotal, Math.max(0, Number(invoice.customerCreditApplied) || 0))
+    const amountDue = Math.max(0, grandTotal - credit)
+    const existingPayments = invoice.payments || []
+    const legacyPaid = invoice.legacyPaidAmount !== undefined
+      ? Number(invoice.legacyPaidAmount) || 0
+      : String(invoice.status || '').toLowerCase() === 'paid' && !existingPayments.length ? amountDue : 0
+    const alreadyPaid = Math.min(amountDue, legacyPaid + existingPayments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0))
+    const amount = Math.round((Number(paymentDetails.amount) + Number.EPSILON) * 100) / 100
+    if (!Number.isFinite(amount) || amount <= 0 || amount > amountDue - alreadyPaid + 0.01) {
+      throw new Error('Payment must be greater than zero and cannot exceed the invoice balance.')
     }
+    const payments = [...existingPayments, { ...paymentDetails, amount, createdAt: new Date().toISOString() }]
+    const paid = Math.min(amountDue, legacyPaid + payments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0))
+    const balance = Math.max(0, amountDue - paid)
+    const today = new Date()
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset())
+    const todayString = today.toISOString().slice(0, 10)
+    const status = balance <= 0.009
+      ? 'Paid'
+      : invoice.dueDate && invoice.dueDate < todayString
+        ? 'Overdue'
+        : paid > 0 ? 'Partially paid' : 'Unpaid'
+    const updatedInvoice = { ...invoice, payments, status }
+    if (localStorage.getItem('invoxa_token')) await api.updateInvoice(id, { payments, status })
+    setInvoices(previous => previous.map(item => item.id === id ? updatedInvoice : item))
+    return updatedInvoice
   }
 
   const handleDeleteQuotation = (id) => {
@@ -299,75 +348,99 @@ export default function AppWorkspace({
   }
 
   const handleAddCustomer = async (cust) => {
-    setCustomers((prev) => [cust, ...prev])
-    showToast(`Customer ${cust.name} added!`)
-    try {
-      if (localStorage.getItem('invoxa_token')) await api.createCustomer(cust)
-    } catch (e) { console.warn('Backend sync customer failed (saved locally)', e.message) }
+    let savedCustomer = cust
+    if (localStorage.getItem('invoxa_token')) {
+      const response = await api.createCustomer(cust)
+      if (!response.customer) throw new Error('The server did not return the saved customer.')
+      savedCustomer = response.customer
+    }
+    setCustomers(previous => [savedCustomer, ...previous.filter(customer => customer.id !== savedCustomer.id)])
+    showToast(`Customer ${savedCustomer.name} added!`)
+    return savedCustomer
   }
 
   const handleDeleteCustomer = async (id) => {
-    setCustomers((prev) => prev.filter((c) => c.id !== id))
+    if (localStorage.getItem('invoxa_token')) await api.deleteCustomer(id)
+    setCustomers(previous => previous.filter(customer => customer.id !== id))
     showToast('Customer deleted')
-    try {
-      if (localStorage.getItem('invoxa_token')) await api.deleteCustomer(id)
-    } catch (e) { console.warn('Backend delete customer failed (removed locally)', e.message) }
   }
 
   const handleUpdateCustomer = async (id, changes) => {
-    setCustomers(previous => previous.map(customer => customer.id === id ? { ...customer, ...changes, id } : customer))
-    try {
-      if (localStorage.getItem('invoxa_token')) {
-        const response = await api.updateCustomer(id, changes)
-        if (response.customer) setCustomers(previous => previous.map(customer => customer.id === id ? response.customer : customer))
-      }
-      showToast('Customer details updated')
-    } catch (error) {
-      showToast(`Customer changes could not be saved: ${error.message}`)
+    let savedCustomer = { ...changes, id }
+    if (localStorage.getItem('invoxa_token')) {
+      const response = await api.updateCustomer(id, changes)
+      if (!response.customer) throw new Error('The server did not return the updated customer.')
+      savedCustomer = response.customer
     }
+    setCustomers(previous => previous.map(customer => customer.id === id ? savedCustomer : customer))
+    showToast('Customer details updated')
+    return savedCustomer
   }
 
   const handleAddProduct = async (prod) => {
     const product = normalizeProduct(prod)
-    setProducts((prev) => [product, ...prev])
+    let savedProduct = product
+    if (localStorage.getItem('invoxa_token')) {
+      const response = await api.createProduct({ ...product, price: product.rate })
+      if (!response.product) throw new Error('The server did not return the saved item.')
+      savedProduct = normalizeProduct(response.product)
+    }
+    setProducts(previous => [savedProduct, ...previous.filter(item => item.id !== savedProduct.id)])
     showToast(`Item ${prod.name} added to catalog!`)
-    try {
-      if (localStorage.getItem('invoxa_token')) {
-        const response = await api.createProduct({ ...product, price: product.rate })
-        if (response.product) setProducts(previous => previous.map(item => item.id === product.id ? normalizeProduct(response.product) : item))
-      }
-    } catch (e) { console.warn('Backend sync product failed (saved locally)', e.message) }
+    return savedProduct
   }
 
   const handleUpdateProduct = async (id, changes) => {
     const current = products.find(product => product.id === id)
     const updated = normalizeProduct({ ...current, ...changes })
-    setProducts(previous => previous.map(product => product.id === id ? updated : product))
-    try {
-      if (localStorage.getItem('invoxa_token')) {
-        const apiChanges = { ...changes }
-        if (apiChanges.rate !== undefined) {
-          apiChanges.price = apiChanges.rate
-          delete apiChanges.rate
-        }
-        const response = await api.updateProduct(id, apiChanges)
-        if (response.product) setProducts(previous => previous.map(product => product.id === id ? normalizeProduct(response.product) : product))
+    let savedProduct = updated
+    if (localStorage.getItem('invoxa_token')) {
+      const apiChanges = { ...changes }
+      if (apiChanges.rate !== undefined) {
+        apiChanges.price = apiChanges.rate
+        delete apiChanges.rate
       }
-    } catch (error) {
-      showToast(`Product changes could not be saved: ${error.message}`)
+      const response = await api.updateProduct(id, apiChanges)
+      if (!response.product) throw new Error('The server did not return the updated item.')
+      savedProduct = normalizeProduct(response.product)
     }
+    setProducts(previous => previous.map(product => product.id === id ? savedProduct : product))
+    showToast('Product details saved')
+    return savedProduct
   }
 
   const handleDeleteProduct = async (id) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id))
+    const product = products.find(item => item.id === id)
+    if (product?.trackInventory && Number(product.stock) > 0) {
+      throw new Error('This item still has stock. Adjust its quantity to zero before deleting it.')
+    }
+    if (product && ((product.stockMovements || []).some(movement => ['invoice', 'invoice-void'].includes(movement.sourceType))
+      || invoices.some(invoice => Number(invoice.inventoryProductQuantities?.[id]) > 0))) {
+      throw new Error('This item has invoice stock history and cannot be deleted. Keep it in the catalog so the inventory audit trail remains available.')
+    }
+    const token = localStorage.getItem('invoxa_token')
+    if (token) {
+      await api.deleteProduct(id)
+    } else {
+      const purchaseKey = `invoxa_purchases_${currentUser?.companyId || currentUser?.id || currentUser?.email || 'workspace'}`
+      try {
+        const localPurchases = JSON.parse(localStorage.getItem(purchaseKey) || '[]')
+        if (localPurchases.some(purchase => (purchase.items || []).some(item => item.productId === id))) {
+          throw new Error('This item is linked to purchase history and cannot be deleted. Keep it in the catalog so its stock records remain available.')
+        }
+      } catch (error) {
+        if (error instanceof SyntaxError) throw new Error('Purchase history could not be checked. Refresh the page and try again.')
+        throw error
+      }
+    }
+    setProducts(previous => previous.filter(product => product.id !== id))
     showToast('Item deleted')
-    try {
-      if (localStorage.getItem('invoxa_token')) await api.deleteProduct(id)
-    } catch (e) { console.warn('Backend delete product failed (removed locally)', e.message) }
   }
 
   const handleBillCustomer = (cust) => {
     onNewInvoice({
+      customerId: cust.id,
+      creditPeriod: cust.creditPeriod || 'Due on receipt',
       client: {
         name: cust.name,
         phone: cust.phone,
@@ -381,9 +454,9 @@ export default function AppWorkspace({
   }
 
   const handleSaveInvoiceFromTemplate = async (newInvoice) => {
-    const documentType = newInvoice.docType === 'quotation' ? 'quote' : (newInvoice.docType || 'invoice')
-    if (documentType === 'quote' || documentType === 'estimate') {
-      const prefix = documentType === 'estimate' ? 'EST' : 'QT'
+    const documentType = ['quotation', 'estimate'].includes(newInvoice.docType) ? 'quote' : (newInvoice.docType || 'invoice')
+    if (documentType === 'quote') {
+      const prefix = 'QT'
       let quoteNumber = newInvoice.quoteNumber || newInvoice.invoiceNumber || `${prefix}-2026-${String(quotations.length + 1).padStart(3, '0')}`
       if (quotations.some(quotation => quotation.id !== newInvoice.id && quotation.quoteNumber === quoteNumber)) {
         let serial = quotations.length + 1
@@ -401,7 +474,7 @@ export default function AppWorkspace({
       }
       setQuotations(previous => [quotation, ...previous.filter(item => item.id !== quotation.id)])
       if (newInvoice.templateId && hasActiveProTrial(planUser)) await refreshProTrial()
-      const label = documentType === 'estimate' ? 'Estimate' : 'Quotation'
+      const label = 'Quotation'
       showToast(`${label} ${quoteNumber} saved to your Quotations list.`)
       return {
         savedToAccount: false,
@@ -413,7 +486,11 @@ export default function AppWorkspace({
 
     const token = localStorage.getItem('invoxa_token')
     const isExisting = invoices.some(invoice => invoice.id === newInvoice.id)
-    const invoiceDocument = { ...newInvoice, docType: 'invoice' }
+    const invoiceDocument = {
+      ...newInvoice,
+      docType: 'invoice',
+      creationSource: newInvoice.creationSource || 'template-mixer'
+    }
     if (!isExisting && !Number(invoiceDocument.customerCreditApplied)) {
       const credits = getAvailableCustomerCredits(creditNotes, invoices, invoiceDocument.client)
       const availableCredit = sumAvailableCustomerCredits(credits)
@@ -433,11 +510,27 @@ export default function AppWorkspace({
           ? await api.updateInvoice(invoiceDocument.id, invoiceDocument)
           : await api.createInvoice(invoiceDocument)
         invoiceToStore = response.invoice || invoiceDocument
+        if (Array.isArray(response.products) && response.products.length) {
+          const updatesById = new Map(response.products.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
       } catch (error) {
         if (!isExisting && newInvoice.templateId && hasActiveProTrial(planUser)) await refreshProTrial()
         throw error
       }
+    } else {
+      const previousInvoice = invoices.find(invoice => invoice.id === invoiceDocument.id)
+      const inventory = prepareLocalInvoiceInventory(invoiceDocument, previousInvoice, products)
+      if (inventory.error) throw new Error(inventory.error)
+      invoiceToStore = inventory.invoice
+      if (inventory.updates.length) {
+        const updatesById = new Map(inventory.updates.map(product => [product.id, normalizeProduct(product)]))
+        setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+      }
     }
+
+    invoiceToStore = { ...invoiceToStore, creationSource: 'template-mixer' }
+    rememberInvoiceCreationSource(invoiceToStore, 'template-mixer')
 
     if (!isExisting && newInvoice.templateId && hasActiveProTrial(planUser)) await refreshProTrial()
 
@@ -447,10 +540,6 @@ export default function AppWorkspace({
       ? `Invoice ${invoiceToStore.invoiceNumber} saved to your account.`
       : `Invoice ${invoiceToStore.invoiceNumber} saved in this browser only. Sign in to sync it to your account.`)
     return { savedToAccount: Boolean(token), invoice: invoiceToStore }
-  }
-
-  const handleAiInvoiceGenerated = (invoice) => {
-    onNewInvoice(invoice, 'ai-generator')
   }
 
   const handleApiInvoiceCreated = (invoice) => {
@@ -463,7 +552,19 @@ export default function AppWorkspace({
       if (localStorage.getItem('invoxa_token')) {
         const response = await api.createInvoice(posBill)
         posBill = response.invoice || posBill
+        if (Array.isArray(response.products) && response.products.length) {
+          const updatesById = new Map(response.products.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
         if (hasActiveProTrial(planUser)) await refreshProTrial()
+      } else {
+        const inventory = prepareLocalInvoiceInventory(posBill, null, products)
+        if (inventory.error) throw new Error(inventory.error)
+        posBill = inventory.invoice
+        if (inventory.updates.length) {
+          const updatesById = new Map(inventory.updates.map(product => [product.id, normalizeProduct(product)]))
+          setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+        }
       }
       setInvoices((prev) => [posBill, ...prev.filter(invoice => invoice.id !== posBill.id)])
       showToast(`POS Bill ${posBill.invoiceNumber} recorded!`)
@@ -502,7 +603,6 @@ export default function AppWorkspace({
         invoicesCount={invoices.length}
         quotesCount={quotations.length}
         customersCount={customers.length}
-        productsCount={products.length}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -555,9 +655,9 @@ export default function AppWorkspace({
               invoices={invoices}
               isPro={getEffectivePlan(planUser) !== 'free'}
               onNewInvoice={() => onNewInvoice()}
-              onEditInvoice={handleEditInvoiceInMixer}
+              onEditInvoice={handleEditInvoice}
               onDeleteInvoice={handleDeleteInvoice}
-              onToggleStatus={handleToggleInvoiceStatus}
+              onRecordPayment={handleRecordInvoicePayment}
               onPrintInvoice={onPrintDocument}
               searchQuery={searchQuery}
             />
@@ -567,7 +667,20 @@ export default function AppWorkspace({
             <PosBillingView
               products={products}
               businessProfile={businessProfile}
+              onAddProduct={handleAddProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
               onCompletePosBill={handleCompletePosBill}
+            />
+          )}
+
+          {activeTab === 'products' && (
+            <ProductsView
+              products={products}
+              onAddProduct={handleAddProduct}
+              onUpdateProduct={handleUpdateProduct}
+              onDeleteProduct={handleDeleteProduct}
+              searchQuery={searchQuery}
             />
           )}
 
@@ -590,7 +703,7 @@ export default function AppWorkspace({
               businessProfile={businessProfile}
               searchQuery={searchQuery}
               onNewInvoice={() => onNewInvoice()}
-              onEditInvoice={handleEditInvoiceInMixer}
+              onEditInvoice={handleEditInvoice}
               onConsumeTrialCreation={consumeTrialCreation}
             />
           )}
@@ -610,7 +723,17 @@ export default function AppWorkspace({
           )}
 
           {activeTab === 'purchases' && (
-            <PurchasesView key={currentUser.companyId || currentUser.id || currentUser.email} currentUser={currentUser} searchQuery={searchQuery} />
+            <PurchasesView
+              key={currentUser.companyId || currentUser.id || currentUser.email}
+              currentUser={currentUser}
+              products={products}
+              onProductsUpdated={updatedProducts => {
+                if (!Array.isArray(updatedProducts) || !updatedProducts.length) return
+                const updatesById = new Map(updatedProducts.map(product => [product.id, normalizeProduct(product)]))
+                setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+              }}
+              searchQuery={searchQuery}
+            />
           )}
 
           {activeTab === 'quotations' && (
@@ -630,26 +753,17 @@ export default function AppWorkspace({
           )}
 
           {activeTab === 'inventory' && (
-            <InventoryView products={products} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} searchQuery={searchQuery} />
+            <InventoryView products={products} onUpdateProduct={handleUpdateProduct} onOpenProducts={() => setActiveTab('products')} searchQuery={searchQuery} />
           )}
 
           {activeTab === 'customers' && (
             <CustomersView
               customers={customers}
+              invoices={invoices}
               onAddCustomer={handleAddCustomer}
               onUpdateCustomer={handleUpdateCustomer}
               onDeleteCustomer={handleDeleteCustomer}
               onBillCustomer={handleBillCustomer}
-              searchQuery={searchQuery}
-            />
-          )}
-
-          {activeTab === 'products' && (
-            <ProductsView
-              products={products}
-              onAddProduct={handleAddProduct}
-              onUpdateProduct={handleUpdateProduct}
-              onDeleteProduct={handleDeleteProduct}
               searchQuery={searchQuery}
             />
           )}
@@ -660,20 +774,24 @@ export default function AppWorkspace({
 
           {activeTab === 'templates' && (
             <IndustryTemplatesView
-              isPro={getEffectivePlan(planUser) !== 'free'}
-              onUpgrade={() => setShowFeatureUpgrade(true)}
-              invoiceToEdit={editingInvoice}
-              onClearEditInvoice={() => setEditingInvoice(null)}
-              onSaveInvoice={async (savedInv) => {
-                const result = await handleSaveInvoiceFromTemplate(savedInv)
-                setEditingInvoice(result.invoice)
-                return result
-              }}
-              onNavigateToInvoices={(documentType) => {
-                setEditingInvoice(null)
-                setActiveTab(documentType === 'quote' || documentType === 'estimate' ? 'quotations' : 'invoices')
-              }}
-              businessProfile={businessProfile}
+                isPro={getEffectivePlan(planUser) !== 'free'}
+                onUpgrade={() => setShowFeatureUpgrade(true)}
+                invoiceToEdit={editingInvoice}
+                customers={customers}
+                products={products}
+                onClearEditInvoice={() => setEditingInvoice(null)}
+                onSaveInvoice={async (savedInv) => {
+                  // Saving updates the invoice/quotation lists in the handler above.
+                  // Keep the editor's source record unchanged here: replacing
+                  // invoiceToEdit immediately after save rehydrates the mixer while
+                  // it is still mounted and can reset its preview/editor state.
+                  return handleSaveInvoiceFromTemplate(savedInv)
+                }}
+                onNavigateToInvoices={(documentType) => {
+                  setEditingInvoice(null)
+                  setActiveTab(documentType === 'quote' || documentType === 'estimate' ? 'quotations' : 'invoices')
+                }}
+                businessProfile={businessProfile}
             />
           )}
 
@@ -693,15 +811,14 @@ export default function AppWorkspace({
             <SettingsView
               profile={businessProfile}
               onSaveProfile={async (updated) => {
-                setBusinessProfile(updated)
-                showToast('Settings saved successfully!')
-                try {
-                  if (localStorage.getItem('invoxa_token')) {
-                    await api.updateCompanyProfile(updated)
-                  }
-                } catch (e) {
-                  console.warn('Backend sync settings note:', e.message)
+                let savedProfile = updated
+                if (localStorage.getItem('invoxa_token')) {
+                  const response = await api.updateCompanyProfile(updated)
+                  savedProfile = response.company || updated
                 }
+                setBusinessProfile(savedProfile)
+                showToast('Settings saved successfully!')
+                return savedProfile
               }}
             />
           )}
@@ -710,21 +827,6 @@ export default function AppWorkspace({
             <ReferView currentUser={currentUser} />
           )}
 
-          {activeTab === 'ai-generator' && (
-            <div className="workspace-view-container">
-              <div className="table-controls-bar">
-                <div>
-                  <h3>Invoxa AI Prompt-to-Invoice</h3>
-                  <p className="section-subtext">Type plain English, paste a WhatsApp chat, or voice note to generate a compliant bill.</p>
-                </div>
-              </div>
-              <InvoiceGenerator
-                onInvoiceGenerated={handleAiInvoiceGenerated}
-                onOpenSection={setActiveTab}
-                onCreateInvoice={() => onNewInvoice()}
-              />
-            </div>
-          )}
           </div>
           {planLocked && (
             <div className="plan-preview-upgrade" role="dialog" aria-modal="true" aria-labelledby="plan-preview-title">

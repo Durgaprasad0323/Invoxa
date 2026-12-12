@@ -10,7 +10,6 @@ export const PLAN_CATALOG = [
       'Create invoices and quotations',
       'Manage customers and products',
       'Payments workspace with saved UPI and bank details',
-      'Invoxa AI: text, photo, voice, and platform help',
       'One Live Web integration API key for invoice creation',
       'UPI QR and bank transfer details on invoices',
       'Basic business settings'
@@ -27,7 +26,8 @@ export const PLAN_CATALOG = [
     features: [
       'Everything in Free',
       '15+ customizable invoice templates: 18 styles, 19 industry designs, and 10 layouts',
-      'Purchases and expenses workspaces with records saved in this browser',
+      'Purchases and expenses workspaces',
+      'Expense due dates, supplier details, receipt attachments, and payment history',
       'POS billing workspace (session-only)',
       'Inventory workspace linked to the product catalog',
       'Credit notes, E-Invoice JSON drafts, and E-Way Bill records',
@@ -38,11 +38,10 @@ export const PLAN_CATALOG = [
       'One business account with admin + 1 team member',
       'Custom invoice prefixes and suffixes',
       'GSTR-1, party ledgers, and 40+ reports',
-      'Purchases, expenses, and inventory saved to the user account',
       'Priority human support'
     ],
     planNotes: [
-      'Purchases and expenses are stored in this browser and do not sync across devices. Inventory updates sync through the product API when signed in. Team membership, POS persistence, GST reports, ledgers, and priority human support are not implemented yet.'
+      'Expenses and purchases, supplier payment history, and inventory receipts sync to the user account when signed in. Team membership, POS persistence, GST reports, ledgers, and priority human support are not implemented yet.'
     ]
   },
   {
@@ -82,7 +81,6 @@ export const TAB_PLAN_REQUIREMENTS = {
   purchases: 'pro',
   expenses: 'pro',
   inventory: 'pro',
-  'ai-generator': null,
   api: null
 }
 

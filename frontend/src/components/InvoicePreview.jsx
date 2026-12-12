@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { invoxaInvoiceToEngineTemplate, render, renderA4, LAYOUTS } from '../utils/engineRenderer'
+import { invoxaInvoiceToEngineTemplate, render, renderA4, LAYOUTS, INVOICE_RENDER_VERSION } from '../utils/engineRenderer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { numberToIndianWords } from '../utils/numberToWords'
 import { loadHtml2Pdf } from '../utils/pdfGenerator'
@@ -8,7 +8,7 @@ import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import Icon from './ui/Icon'
 import '../templateEngine.css'
 
-export default function InvoicePreview({ invoice, previewRef, isPrintOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange }) {
+export default function InvoicePreview({ invoice, previewRef, printableId = 'printable-invoice', isPrintOnly = false, isReadOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange, highlightSection = '', highlightItemIndex = null }) {
   const [selectedLayout, setSelectedLayout] = useState(invoice?.layout || 'classic')
   const [paperTexture, setPaperTexture] = useState('white')
   const [stampActive, setStampActive] = useState('brand')
@@ -27,6 +27,9 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
   }, [invoice?.layout])
 
   if (!invoice) return null
+  const paymentStatusClass = ['paid', 'partially paid', 'overdue'].includes(String(invoice.status || '').toLowerCase())
+    ? `status-${String(invoice.status).toLowerCase().replace(/\s+/g, '-')}`
+    : 'status-unpaid'
 
   // Direct PDF Download with html2pdf
   const handleDownloadPdf = async () => {
@@ -38,6 +41,8 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
       return
     }
 
+    const previewHighlight = element.getAttribute('data-preview-highlight')
+    element.removeAttribute('data-preview-highlight')
     try {
       const html2pdf = await loadHtml2Pdf()
       await html2pdf().set({
@@ -55,6 +60,7 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
       console.warn('Invoice PDF download failed; opening the print dialog instead.', error)
       window.print()
     } finally {
+      if (previewHighlight) element.setAttribute('data-preview-highlight', previewHighlight)
       setIsPdfDownloading(false)
     }
   }
@@ -69,7 +75,7 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
   // Render modern HTML based on layout
   const renderEngineHtml = () => {
     // If invoice was saved with pre-baked HTML, only use it when NOT in the live editor
-    if (invoice?.renderedHtml && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
+    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
       return invoice.renderedHtml
     }
 
@@ -85,7 +91,16 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
       reviewQrImg: invoice.reviewQrUrl || null,
       msg: invoice.reviewQrUrl ? 'review' : 'none',
       msgText: 'Loved our work? Scan to rate us on Google',
-      status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : invoice.status?.toLowerCase() === 'draft' ? 'draft' : 'sent',
+      status: invoice.status?.toLowerCase() === 'paid'
+        ? 'paid'
+        : invoice.status?.toLowerCase() === 'partially paid'
+          ? 'part'
+          : invoice.status?.toLowerCase() === 'overdue'
+            ? 'overdue'
+            : invoice.status?.toLowerCase() === 'draft' ? 'draft' : 'sent',
+      paidAmount: amountPaid,
+      balanceDue: invoiceBalanceDue,
+      highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null,
       seal: invoice.verifiedSeal !== undefined ? invoice.verifiedSeal : true
     }
     return render(engineTemplate, opts)
@@ -93,11 +108,15 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
 
   const totals = calculateInvoiceTotals(invoice)
   const customerCreditApplied = Math.min(Math.max(0, Number(invoice.customerCreditApplied) || 0), totals.grandTotal)
-  const invoiceBalanceDue = Math.max(0, totals.grandTotal - customerCreditApplied)
-  const documentType = invoice.docType === 'quotation'
-    ? 'quote'
-    : (['quote', 'estimate'].includes(invoice.docType) ? invoice.docType : 'invoice')
-  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : documentType === 'estimate' ? 'Estimate' : 'Tax Invoice'
+  const amountPayable = Math.max(0, totals.grandTotal - customerCreditApplied)
+  const recordedPayments = (invoice.payments || []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+  const legacyPaidAmount = invoice.legacyPaidAmount !== undefined
+    ? Number(invoice.legacyPaidAmount) || 0
+    : String(invoice.status || '').toLowerCase() === 'paid' && !(invoice.payments || []).length ? amountPayable : 0
+  const amountPaid = Math.min(amountPayable, Math.max(0, recordedPayments + legacyPaidAmount))
+  const invoiceBalanceDue = Math.max(0, amountPayable - amountPaid)
+  const documentType = ['quotation', 'quote', 'estimate'].includes(invoice.docType) ? 'quote' : 'invoice'
+  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
   const paymentDetails = invoice.paymentDetails || {}
   const upiId = paymentDetails.upiId || invoice.seller?.upiId || ''
   const upiQrUrl = paymentDetails.upiQrUrl || invoice.upiQrUrl || ''
@@ -127,7 +146,7 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
   return (
     <div className="invoice-preview-wrapper" ref={previewRef}>
       {/* Design Engine Toolbar (hidden when in print-only mode) */}
-      {!isPrintOnly && (
+      {!isPrintOnly && !isReadOnly && (
       <>
       <div className="preview-engine-toolbar no-print" style={{
         background: '#f8fafc',
@@ -258,7 +277,13 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
 
       {/* Render Selected View */}
       {selectedLayout === 'photo-clone' && invoice?.originalPhotoUrl ? (
-        <div id="printable-invoice" className={!isPro ? 'invoice-has-watermark' : ''} style={{ position: 'relative', width: '100%', maxWidth: 840, margin: '0 auto', background: '#fff', borderRadius: 8, padding: 16, border: '1px solid #cbd5e1' }}>
+        <div
+          id={printableId}
+          className={!isPro ? 'invoice-has-watermark' : ''}
+          data-preview-highlight={highlightSection || undefined}
+          data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
+          style={{ position: 'relative', width: '100%', maxWidth: 840, margin: '0 auto', background: '#fff', borderRadius: 8, padding: 16, border: '1px solid #cbd5e1' }}
+        >
           <div style={{ marginBottom: 20, textAlign: 'center', borderBottom: '2px solid #e2e8f0', paddingBottom: 16 }}>
             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 8 }}>
                Original Uploaded Bill Photo:
@@ -277,25 +302,29 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
           <div className="invoice-preview-document-with-upgrade">
             <div
               className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
-              contentEditable={isDirectEditable}
+              data-preview-highlight={highlightSection || undefined}
+              data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
+              contentEditable={isDirectEditable && !isReadOnly}
               suppressContentEditableWarning={true}
-              style={{ width: '100%', outline: isDirectEditable ? '1.5px dashed #86efac' : 'none', borderRadius: 6 }}
-              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : 'sent', seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null })) }}
+              style={{ width: '100%', outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6 }}
+              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null })) }}
             />
             {freePlanWatermark}
           </div>
         </div>
       ) : selectedLayout !== 'classic-invoxa' ? (
         <div
-          id="printable-invoice"
+          id={printableId}
           className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
-          contentEditable={isDirectEditable && !isPrintOnly}
+          data-preview-highlight={highlightSection || undefined}
+          data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
+          contentEditable={isDirectEditable && !isPrintOnly && !isReadOnly}
           suppressContentEditableWarning={true}
           style={{
             width: '100%',
             maxWidth: selectedLayout === 'thermal' ? 300 : selectedLayout === 'phone' ? 340 : 800,
             margin: '0 auto',
-            outline: (isDirectEditable && !isPrintOnly) ? '1.5px dashed #86efac' : 'none',
+            outline: (isDirectEditable && !isPrintOnly && !isReadOnly) ? '1.5px dashed #86efac' : 'none',
             borderRadius: 6,
             position: 'relative'
           }}
@@ -307,15 +336,21 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
         /* Classic Invoxa View */
         <div
           className={`invoice-document ${themeClass}${!isPro ? ' invoice-watermarked' : ''}`}
-          id="printable-invoice"
-          contentEditable={isDirectEditable}
+          id={printableId}
+          data-preview-highlight={highlightSection || undefined}
+          data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
+          contentEditable={isDirectEditable && !isReadOnly}
           suppressContentEditableWarning={true}
-          style={{ outline: isDirectEditable ? '1.5px dashed #86efac' : 'none', borderRadius: 6, position: 'relative' }}
+          style={{ outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6, position: 'relative' }}
         >
           <div className="doc-header">
             <div className="doc-seller">
               <div className="doc-brand">
-                <span className="doc-logo-badge">I</span>
+                {invoice.logoImgUrl ? (
+                  <img className="doc-logo-image" src={invoice.logoImgUrl} alt={`${invoice.seller?.name || 'Business'} logo`} />
+                ) : (
+                  <span className="doc-logo-badge">I</span>
+                )}
                 <h2>{invoice.seller?.name || 'Your Business'}</h2>
               </div>
               <p className="doc-seller-address">{invoice.seller?.address}, {invoice.seller?.city}, {invoice.seller?.state} - {invoice.seller?.pincode}</p>
@@ -331,17 +366,17 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
 
             <div className="doc-meta">
               <div className="doc-type-title">{documentTypeLabel.toUpperCase()}</div>
-              <div className={`doc-status-badge ${invoice.status?.toLowerCase() === 'paid' ? 'status-paid' : 'status-unpaid'}`}>
+              <div className={`doc-status-badge ${paymentStatusClass}`}>
                 {invoice.status?.toUpperCase() || 'UNPAID'}
               </div>
               <table className="doc-meta-table">
                 <tbody>
                   <tr>
-                    <td><strong>{documentType === 'invoice' ? 'Invoice No' : documentType === 'quote' ? 'Quotation No' : 'Estimate No'}:</strong></td>
+                    <td><strong>{documentType === 'invoice' ? 'Invoice No' : 'Quotation No'}:</strong></td>
                     <td>{invoice.invoiceNumber || invoice.quoteNumber}</td>
                   </tr>
                   <tr>
-                    <td><strong>{documentType === 'invoice' ? 'Invoice Date' : documentType === 'quote' ? 'Quotation Date' : 'Estimate Date'}:</strong></td>
+                    <td><strong>{documentType === 'invoice' ? 'Invoice Date' : 'Quotation Date'}:</strong></td>
                     <td>{invoice.invoiceDate || invoice.quoteDate}</td>
                   </tr>
                   <tr>
@@ -401,7 +436,7 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
                 const lineTotal = qty * rate
 
                 return (
-                  <tr key={item.id || index}>
+                  <tr key={item.id || index} className={highlightSection === 'items' && highlightItemIndex === index ? 'invoice-preview-highlight-row' : undefined}>
                     <td style={{ textAlign: 'center' }}>{index + 1}</td>
                     <td>
                       <strong>{item.description}</strong>
@@ -421,7 +456,7 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
             <div className="doc-words-and-notes">
               <div className="doc-amount-words">
                 <span className="doc-box-title">{customerCreditApplied > 0 ? 'BALANCE DUE IN WORDS:' : 'AMOUNT IN WORDS:'}</span>
-                <p>{numberToIndianWords(customerCreditApplied > 0 ? invoiceBalanceDue : totals.grandTotal)}</p>
+              <p>{numberToIndianWords(amountPaid > 0 || customerCreditApplied > 0 ? invoiceBalanceDue : totals.grandTotal)}</p>
               </div>
 
               {invoice.notes && (
@@ -478,8 +513,9 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
               <div className="breakdown-divider"></div>
 
               {customerCreditApplied > 0 && <div className="breakdown-row discount"><span>Customer credit applied:</span><span>- {formatINR(customerCreditApplied)}</span></div>}
+              {amountPaid > 0 && <div className="breakdown-row discount"><span>Payment received:</span><span>- {formatINR(amountPaid)}</span></div>}
               <div className="breakdown-row grand-total">
-                <span>{customerCreditApplied > 0 ? 'Balance Due:' : 'Total Payable:'}</span>
+                <span>{amountPaid > 0 || customerCreditApplied > 0 ? 'Balance Due:' : 'Total Payable:'}</span>
                 <span>{formatINR(invoiceBalanceDue)}</span>
               </div>
             </div>
@@ -515,7 +551,14 @@ export default function InvoicePreview({ invoice, previewRef, isPrintOnly = fals
             <div className="doc-signatory">
               <p>For <strong>{invoice.seller?.name || 'Invoxa Enterprise'}</strong></p>
               <div className="signature-space">
-                <span className="sign-seal">AUTHORIZED SIGNATORY</span>
+                <div className="signature-mark">
+                  {(invoice.sigType || 'script') === 'drawn' && invoice.sigImgData ? (
+                    <img src={invoice.sigImgData} alt="Authorized signature" />
+                  ) : (invoice.sigType || 'script') !== 'none' ? (
+                    <span>{invoice.seller?.authorizedSignatory || invoice.seller?.name || 'Authorized Signatory'}</span>
+                  ) : null}
+                </div>
+                {(invoice.sigType || 'script') !== 'none' && <small className="sign-seal">AUTHORIZED SIGNATORY</small>}
               </div>
             </div>
           </div>

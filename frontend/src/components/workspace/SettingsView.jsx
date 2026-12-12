@@ -4,6 +4,8 @@ import Icon from '../ui/Icon'
 export default function SettingsView({ profile, onSaveProfile }) {
   const [form, setForm] = useState({ ...profile })
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [uploadError, setUploadError] = useState('')
   const qrInputRef = useRef(null)
 
@@ -35,11 +37,20 @@ export default function SettingsView({ profile, onSaveProfile }) {
     setUploadError('')
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    onSaveProfile(form)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2500)
+    setSaved(false)
+    setSaveError('')
+    setSaving(true)
+    try {
+      await onSaveProfile(form)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2500)
+    } catch (error) {
+      setSaveError(error.message || 'Settings could not be saved. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -228,8 +239,9 @@ export default function SettingsView({ profile, onSaveProfile }) {
         {/* Action Button */}
         <div className="settings-action-bar">
           {saved && <span className="save-success-msg"><Icon name="checkCircle" size={14} /> Settings saved successfully!</span>}
-          <button type="submit" className="save-settings-btn">
-            Save All Changes
+          {saveError && <span className="purchase-form-error" role="alert">{saveError}</span>}
+          <button type="submit" className="save-settings-btn" disabled={saving}>
+            {saving ? 'Saving…' : 'Save All Changes'}
           </button>
         </div>
       </form>

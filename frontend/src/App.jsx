@@ -11,11 +11,12 @@ import Icon from './components/ui/Icon'
 import { api } from './utils/apiClient'
 import { initialSampleInvoices } from './utils/sampleInvoices'
 import { initialCustomers, initialProducts, initialQuotations, initialBusinessProfile } from './utils/workspaceData'
-import { parseInvoicePrompt } from './utils/aiParser'
 import { getEffectivePlan } from './utils/plans'
 import { loadHtml2Pdf } from './utils/pdfGenerator'
 import { calculateInvoiceTotals, formatINR } from './utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits } from './utils/customerCredits'
+import { getInvoiceCreationSource, rememberInvoiceCreationSource } from './utils/invoiceSource'
+import { prepareLocalInvoiceInventory } from './utils/invoiceInventory'
 import './App.css'
 
 const normalizeProduct = product => ({
@@ -209,13 +210,6 @@ export default function App() {
   }
 
   // --- INVOICE HANDLERS ---
-  const handleInvoiceGenerated = (invoice) => {
-    setInvoices(prev => [invoice, ...prev.filter(i => i.id !== invoice.id)])
-    setActiveInvoice(invoice)
-    setCurrentView('editor')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   const handleStartNewInvoice = (prefillArg = {}, origin = null) => {
     // Sanitize prefillArg: React synthetic events passed from onClick={onNewInvoice} have circular structures
     const prefill = (prefillArg && typeof prefillArg === 'object' && !prefillArg.nativeEvent && !prefillArg._reactName && !prefillArg.target) ? prefillArg : {}
@@ -225,15 +219,23 @@ export default function App() {
       setEditorOrigin(null)
     }
     const nextNum = prefill.invoiceNumber || `INV-2026-${String(invoices.length + 1).padStart(3, '0')}`
-    const todayStr = new Date().toISOString().split('T')[0]
-    const dueObj = new Date(Date.now() + 15 * 86400000)
-    const dueStr = dueObj.toISOString().split('T')[0]
+    const today = new Date()
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset())
+    const todayStr = today.toISOString().split('T')[0]
+    const customerDays = Number(String(prefill.creditPeriod || '').match(/^(\d+)/)?.[1] || 0)
+    const dueObj = new Date(`${todayStr}T12:00:00`)
+    dueObj.setDate(dueObj.getDate() + (prefill.creditPeriod ? customerDays : 15))
+    const localDue = new Date(dueObj)
+    localDue.setMinutes(localDue.getMinutes() - localDue.getTimezoneOffset())
+    const dueStr = localDue.toISOString().split('T')[0]
 
     const freshInvoice = {
       id: prefill.id || `inv_${Date.now()}`,
+      creationSource: prefill.creationSource || 'invoice-editor',
       invoiceNumber: nextNum,
       invoiceDate: prefill.invoiceDate || todayStr,
       dueDate: prefill.dueDate || dueStr,
+      customerId: prefill.customerId || null,
       docType: prefill.docType || 'invoice',
       status: prefill.status || 'Unpaid',
       theme: prefill.theme || 'emerald',
@@ -264,6 +266,7 @@ export default function App() {
         {
           id: `item_${Date.now()}`,
           description: 'Consulting & Professional Services',
+          itemType: 'service',
           hsnSac: '998314',
           quantity: 1,
           rate: 5000,
@@ -302,7 +305,44 @@ export default function App() {
   const handleStartNewQuotation = (prefillArg = {}) => {
     const prefill = (prefillArg && typeof prefillArg === 'object' && !prefillArg.nativeEvent && !prefillArg._reactName && !prefillArg.target) ? prefillArg : {}
     const nextNum = `QT-2026-${String(quotations.length + 1).padStart(3, '0')}`
-    const baseInvoice = parseInvoicePrompt('Create a quotation for New Customer for Consulting Services worth ₹30,000 with 18% GST')
+    const quoteDate = new Date().toISOString().split('T')[0]
+    const validUntil = new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]
+    const baseInvoice = {
+      id: `qt_${Date.now()}`,
+      invoiceNumber: nextNum,
+      quoteNumber: nextNum,
+      invoiceDate: quoteDate,
+      quoteDate,
+      dueDate: validUntil,
+      validUntil,
+      status: 'Draft',
+      theme: 'indigo',
+      docType: 'quote',
+      seller: {
+        name: businessProfile.companyName || businessProfile.name || '',
+        gstin: businessProfile.gstin || '',
+        pan: businessProfile.pan || '',
+        address: businessProfile.address || '',
+        city: businessProfile.city || '',
+        state: businessProfile.state || '',
+        pincode: businessProfile.pincode || '',
+        phone: businessProfile.phone || '',
+        email: businessProfile.email || ''
+      },
+      client: { name: 'New Customer', gstin: '', address: '', city: '', state: '', pincode: '', phone: '', email: '' },
+      items: [{ id: `item_${Date.now()}`, description: 'Consulting Services', itemType: 'service', hsnSac: '998314', quantity: 1, rate: 30000, taxRate: 18, unit: 'nos' }],
+      discountRate: 0,
+      notes: '',
+      terms: '',
+      paymentDetails: {
+        bankName: businessProfile.bankName || '',
+        accountNumber: businessProfile.accountNumber || '',
+        ifsc: businessProfile.ifsc || '',
+        branch: businessProfile.branch || '',
+        upiId: businessProfile.upiId || '',
+        upiQrUrl: businessProfile.upiQrUrl || ''
+      }
+    }
     const freshQuote = {
       ...baseInvoice,
       id: `qt_${Date.now()}`,
@@ -323,10 +363,10 @@ export default function App() {
   }
 
   const handleSaveInvoice = async (savedInvoice) => {
-    const documentType = savedInvoice.docType === 'quotation' ? 'quote' : (savedInvoice.docType || 'invoice')
-    if (documentType === 'quote' || documentType === 'estimate') {
+    const documentType = ['quotation', 'estimate'].includes(savedInvoice.docType) ? 'quote' : (savedInvoice.docType || 'invoice')
+    if (documentType === 'quote') {
       const existingQuotation = quotations.find(quotation => quotation.id === savedInvoice.id)
-      const numberPrefix = documentType === 'estimate' ? 'EST' : 'QT'
+      const numberPrefix = 'QT'
       let quoteNumber = savedInvoice.quoteNumber || savedInvoice.invoiceNumber || `${numberPrefix}-2026-${String(quotations.length + 1).padStart(3, '0')}`
       if (quotations.some(quotation => quotation.id !== savedInvoice.id && quotation.quoteNumber === quoteNumber)) {
         let serial = quotations.length + 1
@@ -344,7 +384,7 @@ export default function App() {
       }
       setQuotations(previous => [quotation, ...previous.filter(item => item.id !== quotation.id)])
       setActiveInvoice(quotation)
-      const label = documentType === 'estimate' ? 'Estimate' : 'Quotation'
+      const label = 'Quotation'
       return {
         savedToAccount: false,
         tone: 'success',
@@ -353,7 +393,11 @@ export default function App() {
       }
     }
 
-    const invoiceDocument = { ...savedInvoice, docType: 'invoice' }
+    const invoiceDocument = {
+      ...savedInvoice,
+      docType: 'invoice',
+      creationSource: savedInvoice.creationSource || 'invoice-editor'
+    }
     const availableCredits = getAvailableCustomerCredits(creditNotes, invoices, invoiceDocument.client, invoiceDocument.id)
     const requestedCredit = Math.max(0, Number(invoiceDocument.customerCreditApplied) || 0)
     const availableTotal = availableCredits.reduce((sum, credit) => sum + credit.available, 0)
@@ -374,7 +418,23 @@ export default function App() {
         ? await api.updateInvoice(invoiceDocument.id, invoiceDocument)
         : await api.createInvoice(invoiceDocument)
       invoiceToStore = response.invoice || invoiceDocument
+      if (Array.isArray(response.products) && response.products.length) {
+        const updatesById = new Map(response.products.map(product => [product.id, normalizeProduct(product)]))
+        setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+      }
+    } else {
+      const previousInvoice = invoices.find(invoice => invoice.id === invoiceDocument.id)
+      const inventory = prepareLocalInvoiceInventory(invoiceDocument, previousInvoice, products)
+      if (inventory.error) throw new Error(inventory.error)
+      invoiceToStore = inventory.invoice
+      if (inventory.updates.length) {
+        const updatesById = new Map(inventory.updates.map(product => [product.id, normalizeProduct(product)]))
+        setProducts(previous => previous.map(product => updatesById.get(product.id) || product))
+      }
     }
+
+    invoiceToStore = { ...invoiceToStore, creationSource: invoiceDocument.creationSource }
+    rememberInvoiceCreationSource(invoiceToStore, invoiceToStore.creationSource)
 
     setInvoices(previous => [invoiceToStore, ...previous.filter(invoice => invoice.id !== invoiceToStore.id)])
     setQuotations(previous => previous.filter(quotation => quotation.id !== invoiceToStore.id))
@@ -382,11 +442,69 @@ export default function App() {
     return { savedToAccount: Boolean(token), invoice: invoiceToStore }
   }
 
-  const handleEditInvoiceInMixer = (inv) => {
-    setEditingInvoiceInTemplate(inv)
-    setWorkspaceTab('templates')
+  const handleEditInvoice = (inv, returnTab = 'invoices') => {
+    const isTemplateInvoice = getInvoiceCreationSource(inv) === 'template-mixer'
+
+    if (isTemplateInvoice) {
+      setEditingInvoiceInTemplate(inv)
+      setWorkspaceTab('templates')
+      setEditorOrigin('templates')
+      setCurrentView('workspace')
+    } else {
+      const seller = inv?.seller && typeof inv.seller === 'object' ? inv.seller : {}
+      const client = inv?.client && typeof inv.client === 'object' ? inv.client : {}
+      const items = Array.isArray(inv?.items) ? inv.items : []
+      setEditingInvoiceInTemplate(null)
+      setActiveInvoice({
+        ...inv,
+        creationSource: 'invoice-editor',
+        seller: {
+          name: businessProfile.companyName || businessProfile.name || '',
+          gstin: businessProfile.gstin || '',
+          pan: businessProfile.pan || '',
+          address: businessProfile.address || '',
+          city: businessProfile.city || '',
+          state: businessProfile.state || '',
+          pincode: businessProfile.pincode || '',
+          phone: businessProfile.phone || '',
+          email: businessProfile.email || '',
+          ...seller
+        },
+        client: {
+          name: 'Cash / Walk-in Customer',
+          gstin: '',
+          address: '',
+          city: '',
+          state: '',
+          pincode: '',
+          phone: '',
+          email: '',
+          ...client
+        },
+        paymentDetails: {
+          bankName: businessProfile.bankName || '',
+          accountNumber: businessProfile.accountNumber || '',
+          ifsc: businessProfile.ifsc || '',
+          branch: businessProfile.branch || '',
+          upiId: businessProfile.upiId || '',
+          upiQrUrl: businessProfile.upiQrUrl || '',
+          ...(inv?.paymentDetails && typeof inv.paymentDetails === 'object' ? inv.paymentDetails : {})
+        },
+        items: items.length ? items : [{
+          id: `item_${Date.now()}`,
+          description: 'Service or product',
+          hsnSac: '998314',
+          quantity: 1,
+          rate: 0,
+          taxRate: 18,
+          unit: 'nos'
+        }],
+        payments: Array.isArray(inv?.payments) ? inv.payments : []
+      })
+      setEditorOrigin(returnTab || 'invoices')
+      setCurrentView('editor')
+    }
     setAppState('workspace')
-    setCurrentView('workspace')
   }
 
   const handlePrint = async (invoiceToPrint) => {
@@ -398,14 +516,16 @@ export default function App() {
     setPrintTargetInvoice(invoiceToPrint)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     if (document.fonts?.ready) await document.fonts.ready.catch(() => {})
-    const printable = document.getElementById('printable-invoice')
+    const printable =
+      document.querySelector('.saved-invoice-modal #saved-invoice-preview') ||
+      document.querySelector('.print-target-overlay #printable-invoice')
     if (!printable) {
       setPrintTargetInvoice(null)
       return
     }
 
-    const docType = invoiceToPrint.docType === 'quotation' ? 'quote' : invoiceToPrint.docType
-    const prefix = docType === 'estimate' ? 'Estimate' : docType === 'quote' ? 'Quotation' : 'Invoice'
+    const docType = ['quotation', 'estimate'].includes(invoiceToPrint.docType) ? 'quote' : invoiceToPrint.docType
+    const prefix = docType === 'quote' ? 'Quotation' : 'Invoice'
     const fileNumber = invoiceToPrint.quoteNumber || invoiceToPrint.invoiceNumber || 'draft'
     try {
       const html2pdf = await loadHtml2Pdf()
@@ -499,7 +619,7 @@ export default function App() {
           setBusinessProfile={setBusinessProfile}
           onNewInvoice={handleStartNewInvoice}
           onNewQuotation={handleStartNewQuotation}
-          onEditInvoice={handleEditInvoiceInMixer}
+          onEditInvoice={handleEditInvoice}
           onEditQuotation={(q) => {
             setActiveInvoice({
               ...q,
@@ -543,28 +663,44 @@ export default function App() {
     return (
       <>
         <InvoiceEditor
-          key={activeInvoice?.id || 'editor'}
-          initialInvoice={activeInvoice}
-          invoices={invoices}
-          creditNotes={creditNotes}
-          isPro={getEffectivePlan(planAccessUser) !== 'free'}
-          originTab={editorOrigin}
-          onSave={handleSaveInvoice}
-          onBack={(document) => {
-            if (appState === 'workspace') {
-              if (editorOrigin === 'templates') {
-                setWorkspaceTab('templates')
-              } else if (editorOrigin === 'quotations' || ['quote', 'quotation', 'estimate'].includes(document?.docType)) {
-                setWorkspaceTab('quotations')
+          key={activeInvoice?.id || 'invoice-editor'}
+            initialInvoice={activeInvoice}
+            invoices={invoices}
+            creditNotes={creditNotes}
+            customers={customers}
+            products={products}
+            isPro={getEffectivePlan(planAccessUser) !== 'free'}
+            originTab={editorOrigin}
+            onSave={handleSaveInvoice}
+            onViewInvoices={(document) => {
+              const isQuotation = ['quote', 'quotation', 'estimate'].includes(document?.docType)
+              setWorkspaceTab(isQuotation ? 'quotations' : 'invoices')
+              if (appState === 'workspace') {
+                setCurrentView('workspace')
+                setEditorOrigin(null)
+              } else {
+                setCurrentView('home')
+                setAuthMode('signin')
+                setIsAuthOpen(true)
               }
-              setCurrentView('workspace')
-              setEditorOrigin(null)
-            } else {
-              setCurrentView('home')
-            }
-          }}
-          onPrint={(document) => handlePrint(document || activeInvoice)}
-          onUpgrade={handleOpenSubscription}
+            }}
+            onBack={(document) => {
+              if (appState === 'workspace') {
+                if (editorOrigin === 'templates') {
+                  setWorkspaceTab('templates')
+                } else if (editorOrigin === 'quotations' || ['quote', 'quotation', 'estimate'].includes(document?.docType)) {
+                  setWorkspaceTab('quotations')
+                } else if (editorOrigin) {
+                  setWorkspaceTab(editorOrigin)
+                }
+                setCurrentView('workspace')
+                setEditorOrigin(null)
+              } else {
+                setCurrentView('home')
+              }
+            }}
+            onPrint={(document) => handlePrint(document || activeInvoice)}
+            onUpgrade={handleOpenSubscription}
         />
         <SubscriptionModal
           isOpen={isSubscribeOpen}
@@ -596,10 +732,8 @@ export default function App() {
       />
 
       <LandingPage
-        onInvoiceGenerated={handleInvoiceGenerated}
         onCreateInvoice={() => handleStartNewInvoice()}
         onOpenDashboard={() => handleOpenAuth('signin')}
-        onOpenAuth={handleOpenAuth}
       />
 
       {printTargetInvoice && (

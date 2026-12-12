@@ -52,6 +52,105 @@ const validateCustomerCreditApplications = (data, user, replacingInvoiceId = '')
   return null
 }
 
+const getInvoiceProductQuantities = invoice => {
+  if (!invoice?.inventorySynced || !invoice.inventoryProductQuantities || typeof invoice.inventoryProductQuantities !== 'object') return new Map()
+  return new Map(Object.entries(invoice.inventoryProductQuantities).map(([id, quantity]) => [id, Number(quantity) || 0]))
+}
+
+const isNonSaleDocument = invoice => ['quote', 'quotation', 'estimate'].includes(String(invoice?.docType || '').toLowerCase())
+  || ['draft', 'void', 'voided', 'cancelled'].includes(String(invoice?.status || '').toLowerCase())
+
+export const prepareInvoiceInventory = (invoice, previousInvoice, user) => {
+  const previousQuantities = getInvoiceProductQuantities(previousInvoice)
+  const nextQuantities = new Map()
+  if (!isNonSaleDocument(invoice)) {
+    for (const item of invoice.items || []) {
+      const productId = String(item.productId || '')
+      if (!productId) continue
+      const product = (db.data.products || []).find(entry => entry.id === productId && entry.companyId === user.companyId)
+      const itemType = item.itemType || product?.itemType || (product?.trackInventory ? 'product' : 'service')
+      if (itemType !== 'product') continue
+      if (!product) return { error: `The linked product for “${item.description || 'invoice item'}” could not be found. Refresh the catalog and try again.` }
+      const quantity = Number(item.quantity ?? item.qty)
+      if (!Number.isFinite(quantity) || quantity <= 0) return { error: `Enter a product quantity greater than zero for ${item.description || product.name}.` }
+      if (!product.trackInventory) {
+        if (previousQuantities.has(productId)) nextQuantities.set(productId, previousQuantities.get(productId))
+        continue
+      }
+      nextQuantities.set(productId, (nextQuantities.get(productId) || 0) + quantity)
+    }
+  }
+
+  const productUpdates = []
+  for (const productId of new Set([...previousQuantities.keys(), ...nextQuantities.keys()])) {
+    const delta = (nextQuantities.get(productId) || 0) - (previousQuantities.get(productId) || 0)
+    if (!delta) continue
+    const product = (db.data.products || []).find(entry => entry.id === productId && entry.companyId === user.companyId)
+    if (!product) return { error: 'A product linked to this invoice could not be found in this business account.' }
+    const previousStock = Number(product.stock) || 0
+    const nextStock = previousStock - delta
+    if (nextStock < -0.000001) return { error: `Not enough ${product.name} in stock. Available: ${previousStock} ${product.unit || 'units'}.` }
+    const timestamp = new Date().toISOString()
+    productUpdates.push({
+      ...product,
+      stock: Math.max(0, nextStock),
+      stockMovements: [...(product.stockMovements || []), {
+        id: `stock_${randomUUID()}`,
+        quantity: Math.abs(delta),
+        direction: delta > 0 ? 'remove' : 'add',
+        reason: delta > 0 ? `Invoice issued · ${invoice.invoiceNumber || invoice.id}` : `Invoice quantity reduced · ${invoice.invoiceNumber || invoice.id}`,
+        date: timestamp,
+        previousStock,
+        newStock: Math.max(0, nextStock),
+        sourceType: 'invoice',
+        sourceId: invoice.id,
+        sourceReference: invoice.invoiceNumber || invoice.id
+      }],
+      updatedAt: timestamp
+    })
+  }
+
+  return {
+    invoice: {
+      ...invoice,
+      inventorySynced: true,
+      inventoryProductQuantities: Object.fromEntries(nextQuantities)
+    },
+    productUpdates
+  }
+}
+
+const prepareInvoiceInventoryRestore = invoice => {
+  const quantities = getInvoiceProductQuantities(invoice)
+  const productUpdates = []
+  for (const [productId, quantity] of quantities) {
+    if (!quantity) continue
+    const product = (db.data.products || []).find(entry => entry.id === productId && entry.companyId === invoice.companyId)
+    if (!product) return { error: 'A product linked to this invoice could not be found. Inventory was not changed.' }
+    const previousStock = Number(product.stock) || 0
+    const nextStock = previousStock + quantity
+    const timestamp = new Date().toISOString()
+    productUpdates.push({
+      ...product,
+      stock: nextStock,
+      stockMovements: [...(product.stockMovements || []), {
+        id: `stock_${randomUUID()}`,
+        quantity,
+        direction: 'add',
+        reason: `Invoice deleted · ${invoice.invoiceNumber || invoice.id}`,
+        date: timestamp,
+        previousStock,
+        newStock: nextStock,
+        sourceType: 'invoice-void',
+        sourceId: invoice.id,
+        sourceReference: invoice.invoiceNumber || invoice.id
+      }],
+      updatedAt: timestamp
+    })
+  }
+  return { productUpdates }
+}
+
 export const getInvoices = (req, res) => {
   try {
     const isSuper = req.user.role === 'super_admin'
@@ -96,6 +195,7 @@ export const createInvoice = async (req, res) => {
     const newInvoice = {
       ...data,
       id: `inv_${randomUUID()}`,
+      creationSource: data.creationSource || (data.templateId || data.templateStyle ? 'template-mixer' : 'invoice-editor'),
       companyId: req.user.companyId,
       userId: req.user.id,
       invoiceNumber: data.invoiceNumber || nextNum,
@@ -109,10 +209,12 @@ export const createInvoice = async (req, res) => {
       createdAt: new Date().toISOString()
     }
 
-    await db.persistInvoice(newInvoice)
-    db.data.invoices = [newInvoice, ...db.data.invoices.filter(invoice => invoice.id !== newInvoice.id)]
+    const inventory = prepareInvoiceInventory(newInvoice, null, req.user)
+    if (inventory.error) return res.status(400).json({ error: inventory.error })
+    const invoiceToSave = inventory.invoice
+    await db.persistInvoiceBundle(invoiceToSave, inventory.productUpdates)
 
-    return res.status(201).json({ message: 'Invoice created successfully!', invoice: newInvoice })
+    return res.status(201).json({ message: 'Invoice created successfully!', invoice: invoiceToSave, products: inventory.productUpdates })
   } catch (err) {
     console.error('Create invoice error:', err)
     return res.status(503).json({ error: 'Invoice could not be saved. Please try again when the database is available.' })
@@ -135,6 +237,33 @@ export const updateInvoice = async (req, res) => {
     const creditError = validateCustomerCreditApplications(req.body, req.user, id)
     if (creditError) return res.status(400).json({ error: creditError })
 
+    if (Object.prototype.hasOwnProperty.call(req.body, 'payments')) {
+      if (!Array.isArray(req.body.payments)) {
+        return res.status(400).json({ error: 'Invoice payment history must be a list.' })
+      }
+      const paymentIds = new Set()
+      for (const payment of req.body.payments) {
+        const amount = Number(payment?.amount)
+        const paymentId = String(payment?.id || '')
+        if (!paymentId || paymentIds.has(paymentId) || !Number.isFinite(amount) || amount <= 0) {
+          return res.status(400).json({ error: 'Each payment needs a unique ID and an amount greater than zero.' })
+        }
+        paymentIds.add(paymentId)
+      }
+      const paymentData = { ...existing, ...req.body }
+      const subtotal = (paymentData.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.rate) || 0), 0)
+      const tax = (paymentData.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.rate) || 0) * (Number(item.taxRate) || 0) / 100, 0)
+      const invoiceTotal = Math.round(Math.max(0, subtotal - subtotal * (Number(paymentData.discountRate) || 0) / 100) + tax)
+      const amountDue = Math.max(0, invoiceTotal - Math.min(invoiceTotal, Number(paymentData.customerCreditApplied) || 0))
+      const legacyPaid = paymentData.legacyPaidAmount !== undefined
+        ? Number(paymentData.legacyPaidAmount) || 0
+        : String(existing.status || '').toLowerCase() === 'paid' && !(existing.payments || []).length ? amountDue : 0
+      const totalPaid = legacyPaid + req.body.payments.reduce((sum, payment) => sum + Number(payment.amount), 0)
+      if (totalPaid > amountDue + 0.01) {
+        return res.status(400).json({ error: 'Recorded payments cannot exceed the remaining invoice amount.' })
+      }
+    }
+
     const updated = {
       ...existing,
       ...req.body,
@@ -143,17 +272,19 @@ export const updateInvoice = async (req, res) => {
       updatedAt: new Date().toISOString()
     }
 
-    await db.persistInvoice(updated)
-    db.data.invoices[idx] = updated
+    const inventory = prepareInvoiceInventory(updated, existing, req.user)
+    if (inventory.error) return res.status(400).json({ error: inventory.error })
+    const invoiceToSave = inventory.invoice
+    await db.persistInvoiceBundle(invoiceToSave, inventory.productUpdates)
 
-    return res.json({ message: 'Invoice updated successfully!', invoice: updated })
+    return res.json({ message: 'Invoice updated successfully!', invoice: invoiceToSave, products: inventory.productUpdates })
   } catch (err) {
     console.error('Update invoice persistence error:', err)
     return res.status(503).json({ error: 'Invoice changes could not be saved. Please try again when the database is available.' })
   }
 }
 
-export const deleteInvoice = (req, res) => {
+export const deleteInvoice = async (req, res) => {
   try {
     const { id } = req.params
     const idx = db.data.invoices.findIndex(inv => inv.id === id)
@@ -166,12 +297,12 @@ export const deleteInvoice = (req, res) => {
       return res.status(403).json({ error: 'Unauthorized to delete this invoice.' })
     }
 
-    db.data.invoices.splice(idx, 1)
-    db.save()
-    db.removeInvoice(id)
+    const inventory = prepareInvoiceInventoryRestore(existing)
+    if (inventory.error) return res.status(409).json({ error: inventory.error })
+    await db.removeInvoiceBundle(existing, inventory.productUpdates)
 
-    return res.json({ message: 'Invoice deleted successfully!' })
+    return res.json({ message: 'Invoice deleted successfully!', products: inventory.productUpdates })
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to delete invoice.' })
+    return res.status(503).json({ error: 'Invoice could not be deleted. Please try again when the database is available.' })
   }
 }

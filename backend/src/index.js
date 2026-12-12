@@ -6,6 +6,8 @@ import morgan from 'morgan'
 import authRoutes from './routes/authRoutes.js'
 import invoiceRoutes from './routes/invoiceRoutes.js'
 import creditNoteRoutes from './routes/creditNoteRoutes.js'
+import purchaseRoutes from './routes/purchaseRoutes.js'
+import expenseRoutes from './routes/expenseRoutes.js'
 import customerRoutes from './routes/customerRoutes.js'
 import productRoutes from './routes/productRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
@@ -79,6 +81,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/invoices', invoiceRoutes)
 app.use('/api/credit-notes', creditNoteRoutes)
+app.use('/api/purchases', purchaseRoutes)
+app.use('/api/expenses', expenseRoutes)
 app.use('/api/customers', customerRoutes)
 app.use('/api/products', productRoutes)
 app.use('/api/admin', adminRoutes)

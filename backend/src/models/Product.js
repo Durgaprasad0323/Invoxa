@@ -9,6 +9,7 @@ const productSchema = new mongoose.Schema({
   hsnSac: { type: String, default: '998314' },
   price: { type: Number, default: 0 },
   buyPrice: { type: Number, default: 0 },
+  itemType: { type: String, enum: ['product', 'service'] },
   stock: { type: Number, default: 0 },
   minStock: { type: Number, default: 0 },
   trackInventory: { type: Boolean, default: false },
@@ -19,7 +20,11 @@ const productSchema = new mongoose.Schema({
     reason: { type: String, default: '' },
     date: { type: Date, default: Date.now },
     previousStock: { type: Number, default: 0 },
-    newStock: { type: Number, default: 0 }
+    newStock: { type: Number, default: 0 },
+    sourceType: { type: String, default: '' },
+    sourceId: { type: String, default: '' },
+    sourceReference: { type: String, default: '' },
+    sourceItemId: { type: String, default: '' }
   }],
   taxRate: { type: Number, default: 18 },
   unit: { type: String, default: 'nos' },

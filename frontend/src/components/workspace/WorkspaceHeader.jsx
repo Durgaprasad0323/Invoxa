@@ -14,8 +14,7 @@ export default function WorkspaceHeader({
   const getBreadcrumbTitle = () => {
     switch (activeTab) {
       case 'invoices': return 'Sales  Invoices'
-      case 'quotations': return 'Sales  Quotations & Estimates'
-      case 'ai-generator': return 'Invoxa AI  Prompt Invoicing'
+      case 'quotations': return 'Sales  Quotations'
       case 'templates': return 'Invoice Template & Mixers'
       case 'customers': return 'Directory  Customers'
       case 'products': return 'Inventory  Products & Services'
@@ -44,9 +43,9 @@ export default function WorkspaceHeader({
           {activeTab === 'invoices' ? 'Invoices' :
            activeTab === 'templates' ? 'Templates' :
            activeTab === 'pos' ? 'POS Billing' :
+           activeTab === 'products' ? 'Products & Services' :
            activeTab === 'payments' ? 'Payments' :
-           activeTab === 'ewaybills' ? 'E-Way Bills' :
-           activeTab === 'ai-generator' ? 'AI Invoice' : 'Invoxa'}
+           activeTab === 'ewaybills' ? 'E-Way Bills' : 'Invoxa'}
         </span>
       </div>
 
@@ -56,7 +55,7 @@ export default function WorkspaceHeader({
         <input
           type="text"
           className="swipe-search-input"
-          placeholder="Ask Invoxa AI or search invoices, clients, HSN... (Ctrl+K)"
+          placeholder="Search invoices, customers, HSN... (Ctrl+K)"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />

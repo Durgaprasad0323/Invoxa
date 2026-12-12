@@ -11,8 +11,8 @@
       "password": "$2a$10$zxf6Qtbyx45r8XcFfaUgY.xBJH/QFHUIIyfmITLokopL5s7k20RiK",
       "plan": "free",
       "role": "super_admin",
-      "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.793Z"
+      "status": "disabled",
+      "updatedAt": "2026-11-26T10:47:44.034Z"
     },
     {
       "_id": "6afac78770896e1917c932be",
@@ -25,8 +25,8 @@
       "password": "$2a$10$BbiK5kzGWhm2BzSwagv.w.e2YvlGlOBYHg6l3SBJLPP7rBKR16C6C",
       "plan": "pro",
       "role": "company_admin",
-      "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.822Z"
+      "status": "disabled",
+      "updatedAt": "2026-11-26T10:47:44.064Z"
     },
     {
       "_id": "6afac78770896e1917c932bf",
@@ -41,8 +41,8 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.832Z",
-      "proTrialCreationsUsed": 2,
+      "updatedAt": "2026-11-26T10:52:59.052Z",
+      "proTrialCreationsUsed": 3,
       "proTrialEndsAt": "2026-11-26T20:08:23.716Z",
       "proTrialStartedAt": "2026-11-19T20:08:23.716Z",
       "proTrialUsage": [
@@ -57,6 +57,12 @@
           "feature": "Credit note",
           "usedAt": "2026-11-20T07:45:55.536Z",
           "_id": "6afffbe83855bab337d36f7a"
+        },
+        {
+          "usageId": "pur_1795690319279_r04gu3d",
+          "feature": "Purchase record",
+          "usedAt": "2026-11-26T10:52:59.052Z",
+          "_id": "6b080f8b780ea9a174bd94ae"
         }
       ]
     },
@@ -73,7 +79,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.845Z"
+      "updatedAt": "2026-11-26T10:47:44.091Z"
     },
     {
       "_id": "6afacc9970896e1917c9331a",
@@ -88,7 +94,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.854Z"
+      "updatedAt": "2026-11-26T10:47:44.099Z"
     },
     {
       "_id": "6afacd1970896e1917c93320",
@@ -103,7 +109,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.863Z"
+      "updatedAt": "2026-11-26T10:47:44.107Z"
     },
     {
       "_id": "6afacd8c70896e1917c93322",
@@ -118,7 +124,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.873Z",
+      "updatedAt": "2026-11-26T10:47:44.116Z",
       "proTrialCreationsUsed": 2,
       "proTrialEndsAt": "2026-11-27T10:01:19.650Z",
       "proTrialStartedAt": "2026-11-20T10:01:19.650Z",
@@ -150,7 +156,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.882Z"
+      "updatedAt": "2026-11-26T10:47:44.124Z"
     },
     {
       "_id": "6afad3e570896e1917c93362",
@@ -166,7 +172,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.891Z"
+      "updatedAt": "2026-11-26T10:47:44.133Z"
     },
     {
       "_id": "6afad3ec70896e1917c93364",
@@ -183,7 +189,7 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.901Z"
+      "updatedAt": "2026-11-26T10:47:44.142Z"
     },
     {
       "_id": "6afae91e70896e1917c93436",
@@ -199,20 +205,28 @@
       "plan": "free",
       "role": "company_admin",
       "status": "active",
-      "updatedAt": "2026-11-25T05:02:46.909Z"
+      "updatedAt": "2026-11-26T10:47:44.153Z"
     },
     {
+      "_id": "6b067bea3faf482d904b7e0a",
       "id": "usr_1795587050364",
-      "name": "krishna jaiswal",
-      "email": "dur.jai.rt24@dypatil.edu",
-      "phone": "",
-      "password": "$2a$10$Q/6eGxhmlGWB9nOBJ6OCAexA5Cgp3pZy1Fb0rVS8lg4BPJfhJOIA2",
-      "role": "company_admin",
+      "__v": 0,
+      "billingCycle": "yearly",
       "companyId": "comp_1795587050364",
       "companyName": "1234567",
+      "createdAt": "2026-11-25T06:10:50.485Z",
+      "email": "dur.jai.rt24@dypatil.edu",
+      "name": "krishna jaiswal",
+      "password": "$2a$10$Q/6eGxhmlGWB9nOBJ6OCAexA5Cgp3pZy1Fb0rVS8lg4BPJfhJOIA2",
+      "phone": "",
       "plan": "free",
-      "emailVerified": true,
-      "createdAt": "2026-11-25T06:10:50.364Z"
+      "proTrialCreationsUsed": 0,
+      "proTrialUsage": [],
+      "role": "company_admin",
+      "status": "active",
+      "subscriptionOrders": [],
+      "subscriptionPayments": [],
+      "updatedAt": "2026-11-26T10:47:44.164Z"
     }
   ],
   "companies": [
@@ -233,7 +247,7 @@
       "phone": "+91 98200 12345",
       "pincode": "400069",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.919Z",
+      "updatedAt": "2026-11-26T10:47:44.173Z",
       "upiId": "krishna@okhdfc"
     },
     {
@@ -253,7 +267,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.932Z",
+      "updatedAt": "2026-11-26T10:47:44.185Z",
       "upiId": ""
     },
     {
@@ -273,7 +287,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.942Z",
+      "updatedAt": "2026-11-26T10:47:44.195Z",
       "upiId": ""
     },
     {
@@ -293,7 +307,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.951Z",
+      "updatedAt": "2026-11-26T10:47:44.205Z",
       "upiId": ""
     },
     {
@@ -313,7 +327,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.960Z",
+      "updatedAt": "2026-11-26T10:47:44.214Z",
       "upiId": ""
     },
     {
@@ -333,7 +347,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.969Z",
+      "updatedAt": "2026-11-26T10:47:44.224Z",
       "upiId": ""
     },
     {
@@ -353,7 +367,7 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.977Z",
+      "updatedAt": "2026-11-26T10:47:44.232Z",
       "upiId": ""
     },
     {
@@ -373,7 +387,7 @@
       "phone": "9876543210",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.985Z",
+      "updatedAt": "2026-11-26T10:47:44.240Z",
       "upiId": ""
     },
     {
@@ -393,7 +407,7 @@
       "phone": "",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:46.993Z",
+      "updatedAt": "2026-11-26T10:47:44.250Z",
       "upiId": ""
     },
     {
@@ -413,23 +427,28 @@
       "phone": "9867475598",
       "pincode": "",
       "state": "Maharashtra",
-      "updatedAt": "2026-11-25T05:02:47.001Z",
+      "updatedAt": "2026-11-26T10:47:44.259Z",
       "upiId": ""
     },
     {
+      "_id": "6b067bea3faf482d904b7e0b",
       "id": "comp_1795587050364",
-      "ownerId": "usr_1795587050364",
-      "name": "1234567",
-      "phone": "",
-      "email": "dur.jai.rt24@dypatil.edu",
-      "address": "",
-      "city": "",
-      "state": "Maharashtra",
-      "pincode": "",
-      "bankName": "",
+      "__v": 0,
       "accountNumber": "",
-      "ifsc": "",
+      "address": "",
+      "bankName": "",
       "branch": "",
+      "city": "",
+      "createdAt": "2026-11-25T06:10:50.595Z",
+      "email": "dur.jai.rt24@dypatil.edu",
+      "gstin": "",
+      "ifsc": "",
+      "name": "1234567",
+      "ownerId": "usr_1795587050364",
+      "phone": "",
+      "pincode": "",
+      "state": "Maharashtra",
+      "updatedAt": "2026-11-26T10:47:44.267Z",
       "upiId": "",
       "upiQrUrl": ""
     }
@@ -468,7 +487,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.011Z",
+      "updatedAt": "2026-11-26T10:47:44.282Z",
       "userId": "usr_krishna"
     },
     {
@@ -504,7 +523,7 @@
       "status": "Paid",
       "terms": "Subject to Mumbai jurisdiction.",
       "theme": "navy",
-      "updatedAt": "2026-11-25T05:02:47.026Z",
+      "updatedAt": "2026-11-26T10:47:44.294Z",
       "userId": "usr_krishna"
     },
     {
@@ -546,7 +565,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.035Z",
+      "updatedAt": "2026-11-26T10:47:44.304Z",
       "userId": "usr_krishna"
     },
     {
@@ -604,7 +623,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.047Z",
+      "updatedAt": "2026-11-26T10:47:44.315Z",
       "userId": "usr_super_admin"
     },
     {
@@ -646,7 +665,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.058Z",
+      "updatedAt": "2026-11-26T10:47:44.325Z",
       "userId": "usr_1794822227140"
     },
     {
@@ -699,7 +718,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.068Z",
+      "updatedAt": "2026-11-26T10:47:44.338Z",
       "userId": "usr_1794821516437",
       "eWayBill": {
         "number": "123456789098",
@@ -767,7 +786,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.078Z",
+      "updatedAt": "2026-11-26T10:47:44.349Z",
       "upiQrUrl": null,
       "userId": "usr_1794816630273"
     },
@@ -824,7 +843,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.088Z",
+      "updatedAt": "2026-11-26T10:47:44.357Z",
       "upiQrUrl": null,
       "userId": "usr_1794816630273"
     },
@@ -897,7 +916,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.098Z",
+      "updatedAt": "2026-11-26T10:47:44.365Z",
       "upiQrUrl": null,
       "userId": "usr_1794816630273"
     },
@@ -956,7 +975,7 @@
       "status": "Paid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.106Z",
+      "updatedAt": "2026-11-26T10:47:44.375Z",
       "upiQrUrl": null,
       "userId": "usr_1794816630273"
     },
@@ -1031,7 +1050,7 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.115Z",
+      "updatedAt": "2026-11-26T10:47:44.383Z",
       "upiQrUrl": null,
       "userId": "usr_1794816630273"
     },
@@ -1106,9 +1125,70 @@
       "status": "Unpaid",
       "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
       "theme": "emerald",
-      "updatedAt": "2026-11-25T05:02:47.124Z",
+      "updatedAt": "2026-11-26T10:47:44.391Z",
       "upiQrUrl": null,
       "userId": "usr_1794821516437"
+    },
+    {
+      "_id": "6b07c4c73faf482d904bca5c",
+      "id": "inv_12f605a1-d3a3-4d8f-beee-aad67e4dc32d",
+      "__v": 0,
+      "client": {
+        "name": "Cash / Walk-in Customer",
+        "gstin": "",
+        "address": "Commercial Plaza, MG Road",
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "pincode": "400001",
+        "phone": "",
+        "email": ""
+      },
+      "companyId": "comp_1794816630273",
+      "createdAt": "2026-11-26T05:33:59.007Z",
+      "customerCreditApplications": [
+        {
+          "creditNoteId": "cn_1795160755563_ugn5f",
+          "amount": 9
+        }
+      ],
+      "customerCreditApplied": 9,
+      "discountRate": 0,
+      "dueDate": "2026-12-11",
+      "invoiceDate": "2026-11-26",
+      "invoiceNumber": "INV-2026-006",
+      "items": [
+        {
+          "id": "item_217guvpb9",
+          "description": "a quotation for New Customer for Consulting Services worth ₹30,000 with",
+          "hsnSac": "998314",
+          "quantity": 1,
+          "rate": 8,
+          "taxRate": 18
+        }
+      ],
+      "layout": "classic",
+      "notes": "Thank you for your business. Goods once sold will not be taken back.",
+      "paymentDetails": {
+        "bankName": "HDFC Bank Ltd",
+        "accountNumber": "50200012345678",
+        "ifsc": "HDFC0000240",
+        "upiId": "krishna@okhdfc"
+      },
+      "seller": {
+        "name": "Krishna Enterprises",
+        "gstin": "27AABCI1234F1Z5",
+        "phone": "+91 98200 12345",
+        "email": "billing@krishnaenterprises.com",
+        "address": "Shop No. 4, Commercial Complex",
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "pincode": "400001"
+      },
+      "status": "Paid",
+      "terms": "Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.",
+      "theme": "emerald",
+      "updatedAt": "2026-11-26T10:47:44.399Z",
+      "userId": "usr_1794816630273"
     }
   ],
   "creditNotes": [
@@ -1165,7 +1245,7 @@
       "taxAmount": 360,
       "terms": "",
       "total": 2360,
-      "updatedAt": "2026-11-25T05:02:47.134Z",
+      "updatedAt": "2026-11-26T10:47:44.409Z",
       "userId": "usr_1794816630273"
     },
     {
@@ -1225,7 +1305,7 @@
       "taxAmount": 1080,
       "terms": "",
       "total": 7080,
-      "updatedAt": "2026-11-25T05:02:47.146Z",
+      "updatedAt": "2026-11-26T10:47:44.427Z",
       "userId": "usr_1794821516437"
     }
   ],
@@ -1246,7 +1326,7 @@
       "phone": "+91 98765 43210",
       "state": "Maharashtra",
       "totalPurchases": 0,
-      "updatedAt": "2026-11-25T05:02:47.157Z"
+      "updatedAt": "2026-11-26T10:47:44.438Z"
     },
     {
       "_id": "6afac78770896e1917c932c7",
@@ -1264,7 +1344,7 @@
       "phone": "+91 98111 22334",
       "state": "Karnataka",
       "totalPurchases": 0,
-      "updatedAt": "2026-11-25T05:02:47.168Z"
+      "updatedAt": "2026-11-26T10:47:44.446Z"
     },
     {
       "_id": "6afffbe8a9f02b2b695551a6",
@@ -1282,7 +1362,7 @@
       "pincode": "1234",
       "state": "maharashtra",
       "totalPurchases": 0,
-      "updatedAt": "2026-11-25T05:02:47.176Z"
+      "updatedAt": "2026-11-26T10:47:44.454Z"
     }
   ],
   "products": [
@@ -1298,7 +1378,7 @@
       "price": 25000,
       "taxRate": 18,
       "unit": "job",
-      "updatedAt": "2026-11-25T05:02:47.182Z"
+      "updatedAt": "2026-11-26T10:47:44.461Z"
     },
     {
       "_id": "6afac78770896e1917c932c9",
@@ -1312,9 +1392,81 @@
       "price": 15000,
       "taxRate": 18,
       "unit": "job",
-      "updatedAt": "2026-11-25T05:02:47.194Z"
+      "updatedAt": "2026-11-26T10:47:44.469Z"
+    },
+    {
+      "_id": "6b07c21a3faf482d904bc9c4",
+      "id": "prod_c093b55a-5cc7-42d7-a730-6ea4bb625d9e",
+      "__v": 0,
+      "buyPrice": 100,
+      "category": "General",
+      "companyId": "comp_1794816630273",
+      "createdAt": "2026-11-26T05:22:34.051Z",
+      "hsnSac": "123",
+      "minStock": 0,
+      "name": "indo",
+      "price": 7000,
+      "sku": "1234",
+      "stock": 8,
+      "stockMovements": [
+        {
+          "id": "stock_4d79f3d9-8b51-4a3a-80f7-bf2bf57eadda",
+          "quantity": 8,
+          "direction": "add",
+          "reason": "Purchase received · PUR-2026-001",
+          "date": "2026-11-26T10:52:59.085Z",
+          "previousStock": 0,
+          "newStock": 8,
+          "sourceType": "purchase",
+          "sourceId": "pur_1795690319279_r04gu3d",
+          "sourceReference": "PUR-2026-001",
+          "sourceItemId": "line_1795690319279_sjt0c",
+          "_id": "6b080f8b780ea9a174bd94af"
+        }
+      ],
+      "taxRate": 18,
+      "trackInventory": true,
+      "unit": "Pcs",
+      "updatedAt": "2026-11-26T10:52:59.107Z"
     }
   ],
+  "purchases": [
+    {
+      "_id": "6b080f8b3faf482d904bd20b",
+      "id": "pur_1795690319279_r04gu3d",
+      "__v": 0,
+      "companyId": "comp_1794816630273",
+      "createdAt": "2026-11-26T10:52:59.085Z",
+      "date": "2026-11-26",
+      "dueDate": "2026-12-11",
+      "gstPaid": 180,
+      "items": [
+        {
+          "id": "line_1795690319279_sjt0c",
+          "productId": "prod_c093b55a-5cc7-42d7-a730-6ea4bb625d9e",
+          "description": "indo",
+          "hsnSac": "123",
+          "unit": "Pcs",
+          "quantity": 10,
+          "receivedQuantity": 8,
+          "rate": 100,
+          "taxRate": 18
+        }
+      ],
+      "legacyPaidAmount": 0,
+      "notes": "",
+      "payments": [],
+      "purchaseNo": "PUR-2026-001",
+      "subtotal": 1000,
+      "total": 1180,
+      "updatedAt": "2026-11-26T10:52:59.085Z",
+      "userId": "usr_1794816630273",
+      "vendor": "Krishna R. Jaiswal",
+      "vendorBillNo": "12345",
+      "vendorGstin": "12345"
+    }
+  ],
+  "expenses": [],
   "apiKeys": [
     {
       "_id": "6affe1e2a9f02b2b695550c5",
@@ -1334,7 +1486,7 @@
       "lastUsedAt": null,
       "name": "Website integration",
       "revokedAt": null,
-      "updatedAt": "2026-11-25T05:02:47.201Z",
+      "updatedAt": "2026-11-26T10:47:44.484Z",
       "userId": "usr_1794816630273"
     }
   ]

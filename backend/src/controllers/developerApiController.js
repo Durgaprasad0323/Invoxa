@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'crypto'
 import { db } from '../config/db.js'
 import { ApiKeyModel } from '../models/ApiKey.js'
 import { getEffectivePlan } from '../middleware/authMiddleware.js'
+import { prepareInvoiceInventory } from './invoiceController.js'
 
 const MAX_ACTIVE_API_KEYS = 10
 const hashApiKey = (apiKey) => createHash('sha256').update(apiKey).digest('hex')
@@ -237,8 +238,19 @@ export const createApiInvoice = async (req, res) => {
 
     const hsnSac = optionalText(item.hsnSac, `items[${index}].hsnSac`, 30)
     if (hsnSac.error) return res.status(400).json({ error: hsnSac.error })
+    const productId = optionalText(item.productId, `items[${index}].productId`, 120)
+    if (productId.error) return res.status(400).json({ error: productId.error })
+    const catalogProduct = productId.value
+      ? (db.data.products || []).find(product => product.id === productId.value && product.companyId === req.user.companyId)
+      : null
+    if (productId.value && !catalogProduct) return res.status(400).json({ error: `items[${index}].productId is not a catalog item in this account.` })
     items.push({
       id: `item_${randomUUID()}`,
+      ...(catalogProduct ? {
+        productId: catalogProduct.id,
+        itemType: catalogProduct.itemType || (catalogProduct.trackInventory ? 'product' : 'service'),
+        unit: catalogProduct.unit || ''
+      } : {}),
       description: description.value,
       ...(hsnSac.value ? { hsnSac: hsnSac.value } : {}),
       quantity,
@@ -281,7 +293,7 @@ export const createApiInvoice = async (req, res) => {
     pincode: company.pincode || ''
   } : { name: req.user.companyName || req.user.name, email: req.user.email }
 
-  const invoice = {
+  let invoice = {
     id: `inv_${randomUUID()}`,
     companyId: req.user.companyId,
     userId: req.user.id,
@@ -317,9 +329,11 @@ export const createApiInvoice = async (req, res) => {
   }
 
   try {
-    await db.persistInvoice(invoice)
-    db.data.invoices = [invoice, ...db.data.invoices.filter(existing => existing.id !== invoice.id)]
-    return res.status(201).json({ message: 'Invoice created successfully.', invoice })
+    const inventory = prepareInvoiceInventory(invoice, null, req.user)
+    if (inventory.error) return res.status(400).json({ error: inventory.error })
+    invoice = inventory.invoice
+    await db.persistInvoiceBundle(invoice, inventory.productUpdates)
+    return res.status(201).json({ message: 'Invoice created successfully.', invoice, products: inventory.productUpdates })
   } catch (error) {
     console.error('Developer API invoice persistence error:', error)
     return res.status(503).json({ error: 'Invoice could not be saved. Please try again when persistent storage is available.' })
