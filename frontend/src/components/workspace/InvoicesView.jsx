@@ -6,6 +6,7 @@ import { loadHtml2Pdf } from '../../utils/pdfGenerator'
 import { sanitizeInvoiceHtml } from '../../utils/sanitizeInvoiceHtml'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
+import InvoicePreview from '../InvoicePreview'
 import '../../templateEngine.css'
 
 const todayValue = () => {
@@ -53,6 +54,7 @@ export default function InvoicesView({
   const [statusFilter, setStatusFilter] = useState('all')
   const [downloadingPdfId, setDownloadingPdfId] = useState(null)
   const [selectedInvoice, setSelectedInvoice] = useState(null)
+  const [previewInvoice, setPreviewInvoice] = useState(null)
   const [paymentForm, setPaymentForm] = useState({ id: makePaymentId(), amount: '', date: todayValue(), method: 'Bank Transfer', reference: '', notes: '' })
   const [paymentError, setPaymentError] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
@@ -285,7 +287,7 @@ export default function InvoicesView({
               const status = getInvoiceStatus(inv, balanceDue, paid)
 
               return (
-                <div key={`m_${inv.id}`} className="mobile-inv-card">
+                <div key={`m_${inv.id}`} className="mobile-inv-card" onClick={() => setPreviewInvoice(inv)}>
                   <div className="mic-header">
                     <div className="mic-doc-info">
                       <strong className="mic-num">{inv.invoiceNumber}</strong>
@@ -319,7 +321,7 @@ export default function InvoicesView({
                     </span>
                   </div>
 
-                  <div className="mic-actions">
+                  <div className="mic-actions" onClick={(e) => e.stopPropagation()}>
                     {balanceDue > 0 ? (
                       <button type="button" className="mic-btn mic-payment" onClick={() => openPaymentHistory(inv)}>
                         Pay
@@ -380,7 +382,12 @@ export default function InvoicesView({
                   const status = getInvoiceStatus(inv, balanceDue, paid)
 
                   return (
-                    <tr key={inv.id} className="swipe-row">
+                    <tr
+                      key={inv.id}
+                      className="swipe-row swipe-row-clickable"
+                      onClick={() => setPreviewInvoice(inv)}
+                      title="Click to preview invoice"
+                    >
                       <td>
                         <div className="doc-num-cell">
                           <strong className="doc-num">{inv.invoiceNumber}</strong>
@@ -410,7 +417,7 @@ export default function InvoicesView({
                           {status}
                         </span>
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div className="action-buttons-group">
                           {balanceDue > 0 && (
                             <button type="button" className="action-icon-btn invoice-payment-btn" onClick={() => openPaymentHistory(inv)} title="Record payment">
@@ -430,6 +437,7 @@ export default function InvoicesView({
                           <ActionMenu
                             label={`More actions for ${inv.invoiceNumber}`}
                             items={[
+                              { label: 'Preview Invoice', icon: 'fileText', onClick: () => setPreviewInvoice(inv) },
                               { label: 'Edit Invoice', icon: 'edit', onClick: () => onEditInvoice(inv) },
                               { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppShare(inv) },
                               (inv.payments || []).length > 0 ? { label: 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(inv) } : null,
@@ -453,6 +461,90 @@ export default function InvoicesView({
           </div>
         </>
       )}
+      {previewInvoice && (() => {
+        const { grandTotal } = calculateInvoiceTotals(previewInvoice)
+        const { balance } = getInvoiceAmounts(previewInvoice, grandTotal)
+        return (
+          <div
+            className="saved-invoice-modal-backdrop"
+            role="presentation"
+            onClick={() => setPreviewInvoice(null)}
+          >
+            <section
+              className="saved-invoice-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="quick-invoice-preview-title"
+              onClick={event => event.stopPropagation()}
+            >
+              <header className="saved-invoice-modal-header">
+                <div>
+                  <strong id="quick-invoice-preview-title">{previewInvoice.invoiceNumber}</strong>
+                  <span>{previewInvoice.client?.name || 'Customer'} · {formatINR(grandTotal)}</span>
+                </div>
+                <div className="saved-invoice-modal-actions">
+                  {balance > 0 && (
+                    <button
+                      type="button"
+                      className="btn-secondary-action"
+                      title="Record payment"
+                      onClick={() => {
+                        const target = previewInvoice
+                        setPreviewInvoice(null)
+                        openPaymentHistory(target)
+                      }}
+                    >
+                      <Icon name="wallet" size={15} /> Pay
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="row-action-btn"
+                    title="Share on WhatsApp"
+                    aria-label="Share on WhatsApp"
+                    onClick={() => handleWhatsAppShare(previewInvoice)}
+                  >
+                    <Icon name="whatsapp" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="row-action-btn"
+                    title="Download PDF"
+                    aria-label="Download PDF"
+                    disabled={downloadingPdfId === previewInvoice.id}
+                    onClick={() => handleDownloadPdf(previewInvoice)}
+                  >
+                    <Icon name="download" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary-action"
+                    onClick={() => {
+                      const target = previewInvoice
+                      setPreviewInvoice(null)
+                      onEditInvoice(target)
+                    }}
+                  >
+                    <Icon name="edit" size={14} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="row-action-btn"
+                    title="Close preview"
+                    aria-label="Close preview"
+                    onClick={() => setPreviewInvoice(null)}
+                  >
+                    <Icon name="x" size={16} />
+                  </button>
+                </div>
+              </header>
+              <div className="saved-invoice-modal-preview">
+                <InvoicePreview invoice={previewInvoice} printableId="quick-invoice-preview" isReadOnly isPro={isPro} />
+              </div>
+            </section>
+          </div>
+        )
+      })()}
       {selectedInvoice && (() => {
         const { grandTotal } = calculateInvoiceTotals(selectedInvoice)
         const amounts = getInvoiceAmounts(selectedInvoice, grandTotal)

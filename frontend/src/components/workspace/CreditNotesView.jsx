@@ -373,7 +373,7 @@ export default function CreditNotesView({
             {filtered.length === 0 ? (
               <tr><td colSpan={8} className="empty-row">{searchQuery ? 'No credit notes match your search.' : 'No credit notes yet. Create one to record a return or customer credit.'}</td></tr>
             ) : filtered.map(note => (
-              <tr key={note.id} className="swipe-row">
+              <tr key={note.id} className="swipe-row swipe-row-clickable" onClick={() => setPreviewNote(note)} title="Click to preview credit note">
                 <td><button className="credit-note-number" onClick={() => setPreviewNote(note)}>{note.creditNoteNumber}</button></td>
                 <td>{dateLabel(note.date)}</td>
                 <td><strong>{note.customer?.name || '—'}</strong></td>
@@ -383,7 +383,7 @@ export default function CreditNotesView({
                 <td><span className="credit-note-status-issued">{note.settlementMethod === 'account-credit'
                   ? `${formatINR(getAvailableCustomerCredits([note], invoices, note.customer).reduce((sum, credit) => sum + credit.available, 0))} available`
                   : 'Refund separately'}</span></td>
-                <td><div className="row-actions">
+                <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
                   <button className="row-action-btn" title="View" onClick={() => setPreviewNote(note)}><Icon name="fileText" size={15} /></button>
                   <ActionMenu
                     label={`Actions for ${note.creditNoteNumber}`}

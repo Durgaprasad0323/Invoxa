@@ -255,21 +255,21 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       </div>
 
       {isDirectEditable && (
-        <div className="no-print" style={{
-          background: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          color: '#166534',
+        <div className="no-print invoice-direct-edit-hint" style={{
+          background: '#EEF2FF',
+          border: '1px solid #C7D2FE',
+          color: '#3730A3',
           borderRadius: 8,
           padding: '6px 12px',
-          fontSize: '0.8rem',
+          fontSize: '0.78rem',
           fontWeight: 500,
-          marginBottom: 12,
+          marginBottom: 10,
           display: 'flex',
           alignItems: 'center',
           gap: 6
         }}>
-          <Icon name="edit" size={16} />
-          <span><strong>Manual Template Editor:</strong> Click and type anywhere directly on the invoice document below to customize text, names, numbers, or terms!</span>
+          <Icon name="edit" size={14} />
+          <span>Click any text on the invoice below to edit directly.</span>
         </div>
       )}
       </>

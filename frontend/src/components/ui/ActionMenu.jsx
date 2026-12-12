@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from './Icon'
 
 /**
@@ -78,12 +79,13 @@ export default function ActionMenu({ items = [], label = 'More actions', disable
         <Icon name="moreVertical" size={16} />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
           ref={menuRef}
           className="action-menu-popover"
           role="menu"
           style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
+          onClick={event => event.stopPropagation()}
         >
           {visibleItems.map((item, idx) => {
             if (item.href) {
@@ -122,7 +124,8 @@ export default function ActionMenu({ items = [], label = 'More actions', disable
               </button>
             )
           })}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

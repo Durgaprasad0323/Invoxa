@@ -119,8 +119,8 @@ export default function TemplateMixer({
   const [logoPalettes, setLogoPalettes] = useState([])
   const [baseStarterName, setBaseStarterName] = useState(`${initialIndObj.name.split('/')[0].trim()} starter`)
   
-  // Customizer Modal State - initialized to the active starter style
-  const [modalOpen, setModalOpen] = useState(Boolean(invoiceToEdit))
+  // Customizer Modal State - keep closed until user explicitly clicks Fill Details
+  const [modalOpen, setModalOpen] = useState(false)
   const [modalStep, setModalStep] = useState(1) // 1: form, 2: preview
   const [cuDocType, setCuDocType] = useState('invoice')
   const [cuBiz, setCuBiz] = useState(initialStyleObj.biz || '')

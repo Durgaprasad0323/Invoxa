@@ -7211,9 +7211,9 @@ code {
 
 .editor-layout.mode-split .preview-panel {
   position: sticky;
-  top: 68px;
+  top: 66px;
   align-self: start;
-  max-height: calc(100vh - 82px);
+  max-height: calc(100vh - 76px);
   overflow-y: auto;
   padding-right: 2px;
   scrollbar-width: thin;
@@ -7222,6 +7222,55 @@ code {
 .editor-layout.mode-split .preview-sticky-wrap {
   position: static !important;
   top: auto !important;
+}
+
+.editor-layout.mode-split .preview-panel .invoice-direct-edit-hint {
+  display: none !important;
+}
+
+.editor-layout.mode-split .preview-panel .invoice-preview-toolbar {
+  padding: 6px 10px !important;
+  margin-bottom: 6px !important;
+  gap: 6px !important;
+}
+
+.editor-layout.mode-split .preview-panel .invoice-preview-wrapper {
+  padding: 6px !important;
+}
+
+.editor-layout.mode-split .preview-panel .invoice-document,
+.editor-layout.mode-split .preview-panel .inv {
+  zoom: 0.56;
+}
+
+@media (min-width: 1480px) {
+  .editor-layout.mode-split .preview-panel .invoice-document,
+  .editor-layout.mode-split .preview-panel .inv {
+    zoom: 0.65;
+  }
+}
+
+@media (max-width: 1200px) {
+  .editor-layout.mode-split .preview-panel .invoice-document,
+  .editor-layout.mode-split .preview-panel .inv {
+    zoom: 0.48;
+  }
+}
+
+.swipe-row-clickable {
+  cursor: pointer;
+}
+
+.swipe-header {
+  z-index: 30;
+}
+
+.swipe-content-body.plan-preview-active {
+  min-height: calc(100vh - 60px);
+}
+
+.plan-preview-upgrade {
+  z-index: 20 !important;
 }
 
 .editor-mode-switch {
@@ -7242,6 +7291,10 @@ code {
     position: static;
     max-height: none;
     overflow-y: visible;
+  }
+  .editor-layout.mode-split .preview-panel .invoice-document,
+  .editor-layout.mode-split .preview-panel .inv {
+    zoom: 1;
   }
 }
 
@@ -7276,11 +7329,11 @@ code {
 @keyframes krinViewReveal {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.992);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 

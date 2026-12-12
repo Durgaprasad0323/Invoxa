@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
+import InvoicePreview from '../InvoicePreview'
 
 export default function QuotationsView({
   quotations,
@@ -13,6 +14,7 @@ export default function QuotationsView({
   searchQuery = ''
 }) {
   const [filter, setFilter] = useState('all')
+  const [previewQuote, setPreviewQuote] = useState(null)
 
   const totals = quotations.reduce(
     (acc, q) => {
@@ -136,7 +138,7 @@ export default function QuotationsView({
               const isConverted = q.status === 'Converted'
 
               return (
-                <div key={`mq_${q.id}`} className="mobile-inv-card">
+                <div key={`mq_${q.id}`} className="mobile-inv-card" onClick={() => setPreviewQuote(q)}>
                   <div className="mic-header">
                     <div className="mic-doc-info">
                       <strong className="mic-num quote-num">{q.quoteNumber}</strong>
@@ -163,7 +165,7 @@ export default function QuotationsView({
                     <span className="valid-until-cell">Valid {q.validUntil}</span>
                   </div>
 
-                  <div className="mic-actions">
+                  <div className="mic-actions" onClick={(e) => e.stopPropagation()}>
                     {!isConverted ? (
                       <button
                         className="mic-btn mic-convert"
@@ -226,7 +228,7 @@ export default function QuotationsView({
                   const isConverted = q.status === 'Converted'
 
                   return (
-                    <tr key={q.id} className="swipe-row">
+                    <tr key={q.id} className="swipe-row swipe-row-clickable" onClick={() => setPreviewQuote(q)} title="Click to preview quotation">
                       <td>
                         <div className="doc-num-cell">
                           <strong className="doc-num quote-num">{q.quoteNumber}</strong>
@@ -254,7 +256,7 @@ export default function QuotationsView({
                           {isConverted ? 'Converted' : 'Open'}
                         </span>
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div className="action-buttons-group">
                           {!isConverted ? (
                             <button
@@ -300,6 +302,33 @@ export default function QuotationsView({
             </table>
           </div>
         </>
+      )}
+
+      {previewQuote && (
+        <div className="saved-invoice-modal-backdrop" role="presentation" onClick={() => setPreviewQuote(null)}>
+          <section className="saved-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="quick-quote-preview-title" onClick={e => e.stopPropagation()}>
+            <header className="saved-invoice-modal-header">
+              <div>
+                <strong id="quick-quote-preview-title">{previewQuote.quoteNumber}</strong>
+                <span>{previewQuote.client?.name || 'Customer'} · {formatINR(calculateInvoiceTotals(previewQuote).grandTotal)}</span>
+              </div>
+              <div className="saved-invoice-modal-actions">
+                {previewQuote.status !== 'Converted' && (
+                  <button type="button" className="btn-secondary-action" onClick={() => { const t = previewQuote; setPreviewQuote(null); onConvertQuoteToInvoice(t) }}>
+                    Convert to Invoice
+                  </button>
+                )}
+                <button type="button" className="row-action-btn" title="Share WhatsApp" onClick={() => handleWhatsAppQuote(previewQuote)}><Icon name="whatsapp" size={16} /></button>
+                <button type="button" className="row-action-btn" title="Download PDF" onClick={() => onPrintQuotation(previewQuote)}><Icon name="download" size={16} /></button>
+                <button type="button" className="btn-primary-action" onClick={() => { const t = previewQuote; setPreviewQuote(null); onEditQuotation(t) }}><Icon name="edit" size={14} /> Edit</button>
+                <button type="button" className="row-action-btn" title="Close" onClick={() => setPreviewQuote(null)}><Icon name="x" size={16} /></button>
+              </div>
+            </header>
+            <div className="saved-invoice-modal-preview">
+              <InvoicePreview invoice={previewQuote} printableId="quick-quote-preview" isReadOnly />
+            </div>
+          </section>
+        </div>
       )}
     </div>
   )
