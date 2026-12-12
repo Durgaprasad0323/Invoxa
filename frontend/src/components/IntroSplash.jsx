@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
-const INTRO_DURATION_MS = 3000
+const INTRO_DURATION_MS = 2550
 const FADE_DURATION_MS = 450
 
 export default function IntroSplash() {
@@ -9,39 +9,22 @@ export default function IntroSplash() {
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   })
   const [exiting, setExiting] = useState(false)
-  const videoRef = useRef(null)
-  const exitTimerRef = useRef(null)
-
-  const triggerExit = () => {
-    setExiting(prev => {
-      if (prev) return prev
-      exitTimerRef.current = window.setTimeout(() => {
-        setVisible(false)
-      }, FADE_DURATION_MS)
-      return true
-    })
-  }
 
   useEffect(() => {
     if (!visible) return undefined
 
-    const videoEl = videoRef.current
-    if (videoEl) {
-      videoEl.currentTime = 0
-      const playPromise = videoEl.play()
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {})
-      }
-    }
-
-    const durationTimer = window.setTimeout(() => {
-      triggerExit()
+    let unmountTimer = null
+    const exitTimer = window.setTimeout(() => {
+      setExiting(true)
+      unmountTimer = window.setTimeout(() => {
+        setVisible(false)
+      }, FADE_DURATION_MS)
     }, INTRO_DURATION_MS)
 
     return () => {
-      window.clearTimeout(durationTimer)
-      if (exitTimerRef.current) {
-        window.clearTimeout(exitTimerRef.current)
+      window.clearTimeout(exitTimer)
+      if (unmountTimer) {
+        window.clearTimeout(unmountTimer)
       }
     }
   }, [visible])
@@ -51,23 +34,53 @@ export default function IntroSplash() {
   return (
     <div
       className={`krin-intro-splash ${exiting ? 'is-exiting' : ''}`}
-      role="dialog"
-      aria-label="Krinvoice intro animation"
+      role="presentation"
+      aria-hidden="true"
     >
-      <video
-        ref={videoRef}
-        className="krin-intro-video"
-        src="/krinvoice-intro.mp4"
-        autoPlay
-        muted
-        playsInline
-        preload="auto"
-        onEnded={triggerExit}
-        onError={triggerExit}
-      />
+      <div className="krin-intro-aura" />
+      <div className="krin-intro-grid" />
 
-      <div className="krin-intro-progress" aria-hidden="true">
-        <div className="krin-intro-progress-bar" />
+      <div className="krin-intro-stage">
+        <div className="krin-intro-emblem-wrap">
+          <svg
+            className="krin-intro-emblem"
+            viewBox="0 0 100 100"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="krinTipGrad" x1="72" y1="18" x2="88" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#6366F1" />
+                <stop offset="100%" stopColor="#06B6D4" />
+              </linearGradient>
+            </defs>
+            <polygon
+              className="krin-stroke krin-stroke-1"
+              points="16,10 38,32 38,44 16,66"
+              fill="#F8FAFC"
+            />
+            <polygon
+              className="krin-stroke krin-stroke-2"
+              points="16,74 72,18 88,34 32,90 16,90"
+              fill="#F8FAFC"
+            />
+            <polygon
+              className="krin-stroke krin-stroke-3"
+              points="72,18 88,18 88,34"
+              fill="url(#krinTipGrad)"
+            />
+            <polygon
+              className="krin-stroke krin-stroke-4"
+              points="48,60 62,46 92,90 68,90"
+              fill="#F8FAFC"
+            />
+          </svg>
+          <div className="krin-intro-sheen" />
+        </div>
+
+        <div className="krin-intro-wordmark">
+          <span>Krinvoice</span>
+        </div>
       </div>
     </div>
   )
