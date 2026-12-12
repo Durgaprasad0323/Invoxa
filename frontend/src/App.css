@@ -1,4 +1,4 @@
-﻿
+
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@9..40,400..800;1,9..40,400..800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
@@ -7257,6 +7257,44 @@ code {
   }
 }
 
+.credit-note-overlay,
+.einvoice-modal-overlay,
+.ewaybill-modal-overlay,
+.purchase-modal-backdrop {
+  z-index: 25000 !important;
+}
+
+.saved-invoice-modal-backdrop {
+  z-index: 26000 !important;
+}
+
+.saved-invoice-modal {
+  width: min(100%, 740px) !important;
+}
+
+.saved-invoice-modal-preview .invoice-preview-wrapper {
+  padding: 4px !important;
+}
+
+.saved-invoice-modal-preview .invoice-document,
+.saved-invoice-modal-preview .inv {
+  zoom: 0.68;
+}
+
+@media (min-width: 1440px) {
+  .saved-invoice-modal-preview .invoice-document,
+  .saved-invoice-modal-preview .inv {
+    zoom: 0.74;
+  }
+}
+
+@media (max-width: 640px) {
+  .saved-invoice-modal-preview .invoice-document,
+  .saved-invoice-modal-preview .inv {
+    zoom: 1;
+  }
+}
+
 .swipe-row-clickable {
   cursor: pointer;
 }
@@ -7329,11 +7367,9 @@ code {
 @keyframes krinViewReveal {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 

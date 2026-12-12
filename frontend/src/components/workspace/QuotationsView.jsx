@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
@@ -304,7 +305,7 @@ export default function QuotationsView({
         </>
       )}
 
-      {previewQuote && (
+      {previewQuote && createPortal(
         <div className="saved-invoice-modal-backdrop" role="presentation" onClick={() => setPreviewQuote(null)}>
           <section className="saved-invoice-modal" role="dialog" aria-modal="true" aria-labelledby="quick-quote-preview-title" onClick={e => e.stopPropagation()}>
             <header className="saved-invoice-modal-header">
@@ -315,12 +316,12 @@ export default function QuotationsView({
               <div className="saved-invoice-modal-actions">
                 {previewQuote.status !== 'Converted' && (
                   <button type="button" className="btn-secondary-action" onClick={() => { const t = previewQuote; setPreviewQuote(null); onConvertQuoteToInvoice(t) }}>
-                    Convert to Invoice
+                    Convert
                   </button>
                 )}
                 <button type="button" className="row-action-btn" title="Share WhatsApp" onClick={() => handleWhatsAppQuote(previewQuote)}><Icon name="whatsapp" size={16} /></button>
                 <button type="button" className="row-action-btn" title="Download PDF" onClick={() => onPrintQuotation(previewQuote)}><Icon name="download" size={16} /></button>
-                <button type="button" className="btn-primary-action" onClick={() => { const t = previewQuote; setPreviewQuote(null); onEditQuotation(t) }}><Icon name="edit" size={14} /> Edit</button>
+                <button type="button" className="row-action-btn" title="Edit Quote" onClick={() => { const t = previewQuote; setPreviewQuote(null); onEditQuotation(t) }}><Icon name="edit" size={16} /></button>
                 <button type="button" className="row-action-btn" title="Close" onClick={() => setPreviewQuote(null)}><Icon name="x" size={16} /></button>
               </div>
             </header>
@@ -328,7 +329,8 @@ export default function QuotationsView({
               <InvoicePreview invoice={previewQuote} printableId="quick-quote-preview" isReadOnly />
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

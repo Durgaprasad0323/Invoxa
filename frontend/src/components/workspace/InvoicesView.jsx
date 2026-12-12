@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import { invoxaInvoiceToEngineTemplate, render, INVOICE_RENDER_VERSION } from '../../utils/engineRenderer'
 import { addFreeInvoiceWatermark } from '../../utils/invoiceWatermark'
@@ -464,7 +465,7 @@ export default function InvoicesView({
       {previewInvoice && (() => {
         const { grandTotal } = calculateInvoiceTotals(previewInvoice)
         const { balance } = getInvoiceAmounts(previewInvoice, grandTotal)
-        return (
+        return createPortal(
           <div
             className="saved-invoice-modal-backdrop"
             role="presentation"
@@ -518,14 +519,16 @@ export default function InvoicesView({
                   </button>
                   <button
                     type="button"
-                    className="btn-primary-action"
+                    className="row-action-btn"
+                    title="Edit invoice"
+                    aria-label="Edit invoice"
                     onClick={() => {
                       const target = previewInvoice
                       setPreviewInvoice(null)
                       onEditInvoice(target)
                     }}
                   >
-                    <Icon name="edit" size={14} /> Edit
+                    <Icon name="edit" size={16} />
                   </button>
                   <button
                     type="button"
@@ -542,7 +545,8 @@ export default function InvoicesView({
                 <InvoicePreview invoice={previewInvoice} printableId="quick-invoice-preview" isReadOnly isPro={isPro} />
               </div>
             </section>
-          </div>
+          </div>,
+          document.body
         )
       })()}
       {selectedInvoice && (() => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../../utils/apiClient'
 import { formatINR } from '../../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../../utils/customerCredits'
@@ -521,15 +522,15 @@ export default function CreditNotesView({
         </div>
       )}
 
-      {previewNote && <div className="credit-note-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setPreviewNote(null) }}><div className="credit-note-preview-card">
+      {previewNote && createPortal(<div className="credit-note-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setPreviewNote(null) }}><div className="credit-note-preview-card">
         <div className="credit-note-preview-header"><div><span className="credit-note-kicker">CREDIT NOTE</span><h2>{previewNote.creditNoteNumber}</h2><p>{dateLabel(previewNote.date)} · {previewNote.status || 'Issued'}</p></div><button className="modal-close-btn" onClick={() => setPreviewNote(null)} aria-label="Close">×</button></div>
-        <div className="credit-note-preview-content"><div className="credit-note-preview-meta"><div><span>Customer</span><strong>{previewNote.customer?.name || '—'}</strong><small>{previewNote.customer?.phone || previewNote.customer?.email || ''}</small></div><div><span>Against invoice</span><strong>{previewNote.invoiceNumber || 'No invoice reference'}</strong></div><div><span>Reason</span><strong>{previewNote.reason || 'Other'}</strong><small>{previewNote.reasonDetails || ''}</small></div><div><span>Settlement</span><strong>{previewNote.settlementMethod === 'account-credit' ? 'Keep as customer credit' : 'Refund separately'}</strong><small>{previewNote.settlementMethod === 'account-credit' ? `${formatINR(getAvailableCustomerCredits([previewNote], invoices, previewNote.customer).reduce((sum, credit) => sum + credit.available, 0))} remains available` : 'Refund is handled outside Invoxa.'}</small></div></div>
+        <div className="credit-note-preview-content"><div className="credit-note-preview-meta"><div><span>Customer</span><strong>{previewNote.customer?.name || '—'}</strong><small>{previewNote.customer?.phone || previewNote.customer?.email || ''}</small></div><div><span>Against invoice</span><strong>{previewNote.invoiceNumber || 'No invoice reference'}</strong></div><div><span>Reason</span><strong>{previewNote.reason || 'Other'}</strong><small>{previewNote.reasonDetails || ''}</small></div><div><span>Settlement</span><strong>{previewNote.settlementMethod === 'account-credit' ? 'Keep as customer credit' : 'Refund separately'}</strong><small>{previewNote.settlementMethod === 'account-credit' ? `${formatINR(getAvailableCustomerCredits([previewNote], invoices, previewNote.customer).reduce((sum, credit) => sum + credit.available, 0))} remains available` : 'Refund is handled outside Krinvoice.'}</small></div></div>
           {previewNote.items?.length > 0 && <div className="credit-note-preview-items">{previewNote.items.map(item => <div key={item.id}><span>{item.itemName || item.description}<small>{item.quantity} × {formatINR(item.rate)} · GST {Number(item.taxRate) || 0}%</small></span><strong>{formatINR((Number(item.quantity) || 0) * (Number(item.rate) || 0) * (1 + (Number(item.taxRate) || 0) / 100))}</strong></div>)}</div>}
           {Number(previewNote.adjustmentAmount) > 0 && <div className="credit-note-preview-items"><div><span>Credit adjustment<small>GST {Number(previewNote.adjustmentTaxRate) || 0}%</small></span><strong>{formatINR(Number(previewNote.adjustmentAmount) * (1 + (Number(previewNote.adjustmentTaxRate) || 0) / 100))}</strong></div></div>}
           <div className="credit-note-preview-total"><span>Subtotal</span><strong>{formatINR(previewNote.subtotal)}</strong><span>GST</span><strong>{formatINR(previewNote.taxAmount)}</strong><span>Total credit</span><strong>{formatINR(previewNote.total)}</strong></div>
           {previewNote.notes && <p className="credit-note-preview-note"><strong>Notes:</strong> {previewNote.notes}</p>}{previewNote.terms && <p className="credit-note-preview-note"><strong>Terms:</strong> {previewNote.terms}</p>}
-        </div><div className="credit-note-preview-footer"><button className="btn-secondary-action" onClick={() => shareNote(previewNote)}>Share on WhatsApp</button><button className="btn-primary-action" onClick={() => printNote(previewNote)}>Print / Save PDF</button></div>
-      </div></div>}
+        </div><div className="credit-note-preview-footer"><button className="row-action-btn" title="Share WhatsApp" aria-label="Share WhatsApp" onClick={() => shareNote(previewNote)}><Icon name="whatsapp" size={16} /></button><button className="btn-primary-action" onClick={() => printNote(previewNote)}><Icon name="printer" size={15} /> Print / PDF</button></div>
+      </div></div>, document.body)}
     </div>
   )
 }

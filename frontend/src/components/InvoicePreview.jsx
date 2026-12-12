@@ -8,7 +8,7 @@ import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import Icon from './ui/Icon'
 import '../templateEngine.css'
 
-export default function InvoicePreview({ invoice, previewRef, printableId = 'printable-invoice', isPrintOnly = false, isReadOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange, highlightSection = '', highlightItemIndex = null }) {
+export default function InvoicePreview({ invoice, previewRef, printableId = 'printable-invoice', isPrintOnly = false, isReadOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange, onThemeChange, highlightSection = '', highlightItemIndex = null }) {
   const [selectedLayout, setSelectedLayout] = useState(invoice?.layout || 'classic')
   const [paperTexture, setPaperTexture] = useState('white')
   const [stampActive, setStampActive] = useState('brand')
@@ -189,6 +189,21 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
             </optgroup>
           </select>
 
+          {onThemeChange && (
+            <select
+              className="form-input"
+              aria-label="Theme color"
+              title="Theme Color"
+              style={{ width: 'auto', padding: '5px 8px', fontSize: '0.8rem' }}
+              value={invoice?.theme || 'emerald'}
+              onChange={(e) => onThemeChange(e.target.value)}
+            >
+              <option value="emerald">Emerald</option>
+              <option value="navy">Navy</option>
+              <option value="charcoal">Mono</option>
+            </select>
+          )}
+
           {selectedLayout !== 'classic-invoxa' && (
             <>
               <select
@@ -220,36 +235,27 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
 
           <button
             type="button"
+            className="row-action-btn"
             onClick={() => setIsDirectEditable(!isDirectEditable)}
-            style={{
-              background: isDirectEditable ? '#ecfdf5' : '#f1f5f9',
-              color: isDirectEditable ? '#059669' : '#64748b',
-              border: `1px solid ${isDirectEditable ? '#a7f3d0' : '#cbd5e1'}`,
-              borderRadius: 6,
-              padding: '5px 10px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4
-            }}
-            title="Toggle direct text editing on the preview invoice"
+            style={isDirectEditable ? { background: '#EEF2FF', color: '#4F46E5', borderColor: '#C7D2FE' } : undefined}
+            title={isDirectEditable ? 'Direct Edit: ON (click to lock)' : 'View Only (click to enable direct edit)'}
+            aria-label={isDirectEditable ? 'Direct Edit ON' : 'View Only'}
           >
             <Icon name={isDirectEditable ? 'edit' : 'fileText'} size={15} />
-            {isDirectEditable ? 'Direct Edit: ON' : 'View Only'}
           </button>
         </div>
 
         <div className="invoice-preview-toolbar-actions">
         <button
+          type="button"
           className="btn-primary-action"
-          style={{ padding: '6px 14px', fontSize: '0.85rem' }}
+          style={{ width: 34, height: 32, minHeight: 32, padding: 0 }}
           onClick={handleDownloadPdf}
           disabled={isPdfDownloading}
+          title={isPdfDownloading ? 'Saving PDF…' : 'Download PDF'}
+          aria-label="Download PDF"
         >
           <Icon name={isPdfDownloading ? 'clock' : 'download'} size={15} />
-          {isPdfDownloading ? 'Saving PDF…' : 'Download PDF'}
         </button>
         </div>
       </div>

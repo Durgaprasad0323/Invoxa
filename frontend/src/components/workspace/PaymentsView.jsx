@@ -941,8 +941,8 @@ export default function PaymentsView({
                 <option key={mode} value={mode}>{mode}</option>
               ))}
             </select>
-            <button type="button" className="btn-secondary-action" onClick={handleExportLedgerCsv} disabled={!filteredTransactions.length}>
-              <Icon name="download" size={14} /> Export CSV
+            <button type="button" className="row-action-btn" title="Export CSV" aria-label="Export CSV" onClick={handleExportLedgerCsv} disabled={!filteredTransactions.length}>
+              <Icon name="download" size={15} />
             </button>
           </div>
         )}

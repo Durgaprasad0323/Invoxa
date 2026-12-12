@@ -822,7 +822,7 @@ export default function InvoiceEditor({
                 </div>
               </div>
 
-              <div className="form-row three-col" style={{ marginTop: '12px' }}>
+              <div className="form-row two-col" style={{ marginTop: '12px' }}>
                 <div className="form-field">
                   <label>{documentType === 'invoice' ? 'Payment Status' : 'Document Status'}</label>
                   {documentType === 'invoice' ? (
@@ -851,17 +851,6 @@ export default function InvoiceEditor({
                     value={documentType === 'invoice' ? currentInvoice.dueDate || '' : currentInvoice.validUntil || currentInvoice.dueDate || ''}
                     onChange={(e) => handleDueDateChange(e.target.value)}
                   />
-                </div>
-                <div className="form-field">
-                  <label>Theme Color</label>
-                  <select
-                    value={currentInvoice.theme || 'emerald'}
-                    onChange={(e) => handleThemeChange(e.target.value)}
-                  >
-                    <option value="emerald">Emerald</option>
-                    <option value="navy">Navy</option>
-                    <option value="charcoal">Mono</option>
-                  </select>
                 </div>
               </div>
 
@@ -1615,6 +1604,7 @@ export default function InvoiceEditor({
                 isPro={isPro}
                 onUpgrade={onUpgrade}
                 onLayoutChange={handlePreviewLayoutChange}
+                onThemeChange={handleThemeChange}
               />
             </div>
           </div>
