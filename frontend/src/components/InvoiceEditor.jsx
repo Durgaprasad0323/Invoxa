@@ -956,7 +956,7 @@ export default function InvoiceEditor({
                         style={{ width: 48, height: 48, objectFit: 'contain', background: '#fff', borderRadius: 8, border: '1px solid #cbd5e1', padding: 4 }}
                       />
                       <div>
-                        <span style={{ fontSize: '0.78rem', color: '#15865a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Logo uploaded</span>
+                        <span style={{ fontSize: '0.78rem', color: '#4F46E5', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Logo uploaded</span>
                         <button
                           type="button"
                           onClick={handleRemoveLogo}
@@ -1019,7 +1019,7 @@ export default function InvoiceEditor({
                           fontSize: '11.5px',
                           fontWeight: (currentInvoice.stampStyle || 'brand') === id ? 700 : 500,
                           background: (currentInvoice.stampStyle || 'brand') === id
-                            ? (id === '#B91C1C' ? '#b91c1c' : id === '#5B21B6' ? '#5b21b6' : id === '#1E3A8A' ? '#1e3a8a' : '#15865a')
+                            ? (id === '#B91C1C' ? '#b91c1c' : id === '#5B21B6' ? '#5b21b6' : id === '#1E3A8A' ? '#1e3a8a' : '#4F46E5')
                             : '#ffffff',
                           color: (currentInvoice.stampStyle || 'brand') === id ? '#ffffff' : '#334155',
                           border: (currentInvoice.stampStyle || 'brand') === id ? '1px solid currentColor' : '1px solid #cbd5e1',
@@ -1058,9 +1058,9 @@ export default function InvoiceEditor({
                           padding: '4px 8px',
                           fontSize: '11.5px',
                           fontWeight: (currentInvoice.sigType || 'script') === id ? 700 : 500,
-                          background: (currentInvoice.sigType || 'script') === id ? '#15865a' : '#ffffff',
+                          background: (currentInvoice.sigType || 'script') === id ? '#4F46E5' : '#ffffff',
                           color: (currentInvoice.sigType || 'script') === id ? '#ffffff' : '#334155',
-                          border: (currentInvoice.sigType || 'script') === id ? '1px solid #15865a' : '1px solid #cbd5e1',
+                          border: (currentInvoice.sigType || 'script') === id ? '1px solid #4F46E5' : '1px solid #cbd5e1',
                           borderRadius: 6,
                           cursor: 'pointer'
                         }}
@@ -1443,9 +1443,9 @@ export default function InvoiceEditor({
                       padding: '5px 12px',
                       fontSize: '12px',
                       fontWeight: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
-                      background: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#15865a' : '#ffffff',
+                      background: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
                       color: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
-                      border: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #15865a' : '1px solid #cbd5e1',
+                      border: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
                       borderRadius: '6px',
                       cursor: 'pointer'
                     }}
@@ -1461,9 +1461,9 @@ export default function InvoiceEditor({
                       padding: '5px 12px',
                       fontSize: '12px',
                       fontWeight: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
-                      background: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#15865a' : '#ffffff',
+                      background: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
                       color: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
-                      border: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #15865a' : '1px solid #cbd5e1',
+                      border: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
                       borderRadius: '6px',
                       cursor: 'pointer'
                     }}
@@ -1487,7 +1487,7 @@ export default function InvoiceEditor({
                       style={{ width: '48px', height: '48px', objectFit: 'contain', borderRadius: '4px', border: '1px solid #e2e8f0' }}
                     />
                     <div style={{ flex: 1 }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#15865a', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Custom QR uploaded</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#4F46E5', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Custom QR uploaded</span>
                       <small style={{ fontSize: '0.72rem', color: '#64748b' }}>This custom QR code will be printed on the invoice for payments</small>
                     </div>
                     <button

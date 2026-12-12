@@ -267,8 +267,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialMode
                 padding: '10px',
                 background: 'transparent',
                 border: 'none',
-                borderBottom: mode === 'signin' ? '2.5px solid #15865a' : '2.5px solid transparent',
-                color: mode === 'signin' ? '#15865a' : '#64748b',
+                borderBottom: mode === 'signin' ? '2.5px solid #4F46E5' : '2.5px solid transparent',
+                color: mode === 'signin' ? '#4F46E5' : '#64748b',
                 fontWeight: mode === 'signin' ? 700 : 500,
                 cursor: 'pointer'
               }}
@@ -283,8 +283,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialMode
                 padding: '10px',
                 background: 'transparent',
                 border: 'none',
-                borderBottom: mode === 'signup' ? '2.5px solid #15865a' : '2.5px solid transparent',
-                color: mode === 'signup' ? '#15865a' : '#64748b',
+                borderBottom: mode === 'signup' ? '2.5px solid #4F46E5' : '2.5px solid transparent',
+                color: mode === 'signup' ? '#4F46E5' : '#64748b',
                 fontWeight: mode === 'signup' ? 700 : 500,
                 cursor: 'pointer'
               }}
@@ -385,7 +385,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialMode
               <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b' }}>
                 We sent a 6-digit verification code to:
               </p>
-              <div style={{ fontWeight: 700, color: '#15865a', fontSize: '0.95rem', marginTop: 2 }}>
+              <div style={{ fontWeight: 700, color: '#4F46E5', fontSize: '0.95rem', marginTop: 2 }}>
                 {email}
               </div>
             </div>
@@ -674,13 +674,13 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialMode
 
         <div style={{ textAlign: 'center', marginTop: 16, fontSize: '0.85rem', color: '#64748b' }}>
           {mode === 'signin' && (
-            <span>New to Invoxa? <strong style={{ color: '#15865a', cursor: 'pointer' }} onClick={() => { setMode('signup'); setSignupStep('form'); setErrorMsg(''); }}>Create an account</strong></span>
+            <span>New to Krinvoice? <strong style={{ color: '#4F46E5', cursor: 'pointer' }} onClick={() => { setMode('signup'); setSignupStep('form'); setErrorMsg(''); }}>Create an account</strong></span>
           )}
           {mode === 'signup' && (
-            <span>Already have an account? <strong style={{ color: '#15865a', cursor: 'pointer' }} onClick={() => { setMode('signin'); setErrorMsg(''); }}>Sign in</strong></span>
+            <span>Already have an account? <strong style={{ color: '#4F46E5', cursor: 'pointer' }} onClick={() => { setMode('signin'); setErrorMsg(''); }}>Sign in</strong></span>
           )}
           {mode === 'forgot' && (
-            <span>Remembered your password? <strong style={{ color: '#15865a', cursor: 'pointer' }} onClick={() => { setMode('signin'); setErrorMsg(''); }}>Sign in</strong></span>
+            <span>Remembered your password? <strong style={{ color: '#4F46E5', cursor: 'pointer' }} onClick={() => { setMode('signin'); setErrorMsg(''); }}>Sign in</strong></span>
           )}
         </div>
       </div>

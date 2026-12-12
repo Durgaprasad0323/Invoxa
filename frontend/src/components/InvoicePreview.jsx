@@ -295,7 +295,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
             />
           </div>
           <div style={{ textAlign: 'center', marginBottom: 12 }}>
-            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#15865a', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#4F46E5', textTransform: 'uppercase' }}>
               <Icon name="checkCircle" size={16} /> Digitized Tax Invoice (Exact Matching Items &amp; Calculations)
             </span>
           </div>

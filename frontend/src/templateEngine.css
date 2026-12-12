@@ -5,14 +5,14 @@
    ========================================================= */
 
 .template-mixer-view {
-  --bg: #F5F6F9;
+  --bg: #F5F6FA;
   --paper: #FFFFFF;
-  --ink: #151A2D;
+  --ink: #090B1A;
   --muted: #5A6178;
   --rule: #DDE1EA;
   --wire: #EEF0F5;
-  --accent: #2B39C9;
-  --accent-soft: #E7E9FB;
+  --accent: #4F46E5;
+  --accent-soft: #EEF2FF;
   --good: #127A4E;
   --good-soft: #E2F4EB;
   --warn: #9A5B00;
@@ -2370,7 +2370,7 @@
 }
 
 .mmt-btn.active {
-  background: var(--accent, #15865a);
+  background: var(--accent, #4F46E5);
   color: #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }

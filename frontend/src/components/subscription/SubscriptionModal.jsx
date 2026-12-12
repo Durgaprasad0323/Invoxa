@@ -67,7 +67,7 @@ export default function SubscriptionModal({
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
-        name: 'Invoxa',
+        name: 'Krinvoice',
         description: `${plan.name} ${billingCycle} plan`,
         order_id: order.orderId,
         prefill: {
@@ -75,7 +75,7 @@ export default function SubscriptionModal({
           email: currentUser.email || '',
           contact: currentUser.phone || ''
         },
-        theme: { color: '#15865a' },
+        theme: { color: '#4F46E5' },
         modal: { ondismiss: () => setLoading(false) },
         handler: async payment => {
           try {
@@ -111,7 +111,7 @@ export default function SubscriptionModal({
     <div className="modal-backdrop plan-checkout-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !loading) onClose?.() }}>
       <div className="modal-container plan-checkout-modal" role="dialog" aria-modal="true" aria-labelledby="plan-checkout-title">
         <div className="plan-checkout-header">
-          <div><span>INVOXA PLAN</span><h2 id="plan-checkout-title">{successMsg ? 'Payment confirmed' : `Subscribe to ${plan.name}`}</h2></div>
+          <div><span>KRINVOICE PLAN</span><h2 id="plan-checkout-title">{successMsg ? 'Payment confirmed' : `Subscribe to ${plan.name}`}</h2></div>
           <button type="button" aria-label="Close" disabled={loading} onClick={onClose}>×</button>
         </div>
 
@@ -132,7 +132,7 @@ export default function SubscriptionModal({
             <button type="button" className="plan-checkout-pay-button" disabled={loading} onClick={handleSubscribe}>
               {loading ? 'Opening secure checkout…' : `Continue to payment · ₹${price.toLocaleString('en-IN')}`}
             </button>
-            <p className="plan-checkout-caption">Your plan changes only after Invoxa verifies the payment with Razorpay. Cancelled or failed payments leave your current access unchanged.</p>
+            <p className="plan-checkout-caption">Your plan changes only after Krinvoice verifies the payment with Razorpay. Cancelled or failed payments leave your current access unchanged.</p>
           </>
         )}
       </div>

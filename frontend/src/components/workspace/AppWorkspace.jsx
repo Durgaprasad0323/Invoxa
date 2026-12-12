@@ -28,7 +28,7 @@ import { rememberInvoiceCreationSource } from '../../utils/invoiceSource'
 import { prepareLocalInvoiceInventory, restoreLocalInvoiceInventory } from '../../utils/invoiceInventory'
 
 const invoxaWhatsAppNumber = String(import.meta.env.VITE_INVOXA_WHATSAPP_NUMBER || '').replace(/\D/g, '')
-const invoxaWhatsAppMessage = encodeURIComponent('Hello Invoxa, I need help with the platform.')
+const invoxaWhatsAppMessage = encodeURIComponent('Hello Krinvoice, I need help with the platform.')
 const invoxaWhatsAppUrl = invoxaWhatsAppNumber
   ? `https://wa.me/${invoxaWhatsAppNumber}?text=${invoxaWhatsAppMessage}`
   : `https://wa.me/?text=${invoxaWhatsAppMessage}`
@@ -890,7 +890,7 @@ export default function AppWorkspace({
         rel="noopener noreferrer"
         className="swipe-floating-wa"
         title="Chat on WhatsApp"
-        aria-label="Chat with Invoxa on WhatsApp"
+        aria-label="Chat with Krinvoice on WhatsApp"
       >
         <span className="wa-icon"><Icon name="whatsapp" size={25} strokeWidth={1.7} /></span>
       </a>

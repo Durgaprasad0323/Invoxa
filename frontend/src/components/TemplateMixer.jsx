@@ -777,7 +777,7 @@ export default function TemplateMixer({
       setLogoImgUrl(url)
       setCustomPreviewHtml(null)
       // Generates 6 intelligent palettes from uploaded logo
-      const p1 = '#15865a'
+      const p1 = '#4F46E5'
       const p2 = '#f2a93b'
       const pals = [
         ['Matching', p1, p2],
@@ -1212,7 +1212,7 @@ export default function TemplateMixer({
             ? 'linear-gradient(135deg, #b45309, #d97706)'
             : saveSuccessToast.tone === 'info'
               ? 'linear-gradient(135deg, #334155, #475569)'
-              : 'linear-gradient(135deg, #15865a, #059669)',
+              : 'linear-gradient(135deg, #090B1A, #4F46E5)',
           color: '#ffffff',
           padding: '12px 18px',
           borderRadius: 10,
@@ -1243,7 +1243,7 @@ export default function TemplateMixer({
                 onClick={() => onNavigateToInvoices(saveSuccessToast.docType)}
                 style={{
                   background: '#ffffff',
-                  color: '#15865a',
+                  color: '#4F46E5',
                   border: 'none',
                   padding: '6px 14px',
                   borderRadius: 6,
@@ -1985,7 +1985,7 @@ export default function TemplateMixer({
               onClick={handleSaveInvoice}
               disabled={isSaving}
               style={{
-                background: '#15865a',
+                background: '#4F46E5',
                 color: '#ffffff',
                 fontWeight: 700,
                 padding: '6px 16px',
@@ -2069,7 +2069,7 @@ export default function TemplateMixer({
                   onClick={handleSaveInvoice}
                   disabled={isSaving}
                   style={{
-                    background: '#15865a',
+                    background: '#4F46E5',
                     color: '#ffffff',
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -2168,7 +2168,7 @@ export default function TemplateMixer({
                             style={{ width: 48, height: 48, objectFit: 'contain', background: '#fff', borderRadius: 8, border: '1px solid #cbd5e1', padding: 4 }}
                           />
                           <div>
-                            <span style={{ fontSize: '0.78rem', color: '#15865a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Logo uploaded</span>
+                            <span style={{ fontSize: '0.78rem', color: '#4F46E5', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Logo uploaded</span>
                             <button
                               type="button"
                               className="chip"
@@ -2241,7 +2241,7 @@ export default function TemplateMixer({
                               fontSize: '11.5px',
                               fontWeight: stampStyle === id ? 700 : 500,
                               background: stampStyle === id
-                                ? (id === '#B91C1C' ? '#b91c1c' : id === '#5B21B6' ? '#5b21b6' : id === '#1E3A8A' ? '#1e3a8a' : '#15865a')
+                                ? (id === '#B91C1C' ? '#b91c1c' : id === '#5B21B6' ? '#5b21b6' : id === '#1E3A8A' ? '#1e3a8a' : '#4F46E5')
                                 : '#ffffff',
                               color: stampStyle === id ? '#ffffff' : '#334155',
                               border: stampStyle === id ? '1px solid currentColor' : '1px solid #cbd5e1'
@@ -2286,9 +2286,9 @@ export default function TemplateMixer({
                               padding: '4px 8px',
                               fontSize: '11.5px',
                               fontWeight: sigType === id ? 700 : 500,
-                              background: sigType === id ? '#15865a' : '#ffffff',
+                              background: sigType === id ? '#4F46E5' : '#ffffff',
                               color: sigType === id ? '#ffffff' : '#334155',
-                              border: sigType === id ? '1px solid #15865a' : '1px solid #cbd5e1'
+                              border: sigType === id ? '1px solid #4F46E5' : '1px solid #cbd5e1'
                             }}
                           >
                             {n}
@@ -2711,7 +2711,7 @@ export default function TemplateMixer({
                     onClick={handleSaveInvoice}
                     disabled={isSaving}
                     style={{
-                      background: '#15865a',
+                      background: '#4F46E5',
                       color: '#ffffff',
                       fontWeight: 700,
                       display: 'inline-flex',
@@ -2751,7 +2751,7 @@ export default function TemplateMixer({
                     onClick={handleSaveInvoice}
                     disabled={isSaving}
                     style={{
-                      background: '#15865a',
+                      background: '#4F46E5',
                       color: '#ffffff',
                       fontWeight: 700,
                       display: 'inline-flex',
