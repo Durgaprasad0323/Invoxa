@@ -5368,8 +5368,12 @@ code {
   }
 
   /* Also hide view-toggle and history from the top bar on mobile - use bottom bar instead */
-  .editor-toolbar .view-toggle-group {
+  .editor-toolbar .view-toggle-group:not(.editor-mode-switch) {
     display: none !important;
+  }
+
+  .editor-toolbar .editor-mode-switch {
+    display: inline-flex !important;
   }
 
   /* Keep history actions, including Revert and Reset, visible below the invoice title. */
@@ -7194,8 +7198,12 @@ code {
     flex: 0 0 auto !important;
   }
 
-  .editor-toolbar .view-toggle-group {
+  .editor-toolbar .view-toggle-group:not(.editor-mode-switch) {
     display: none !important;
+  }
+
+  .editor-toolbar .editor-mode-switch {
+    display: inline-flex !important;
   }
 
   .editor-toolbar .toolbar-right {
@@ -7332,7 +7340,7 @@ code {
   }
   .editor-layout.mode-split .preview-panel .invoice-document,
   .editor-layout.mode-split .preview-panel .inv {
-    zoom: 1;
+    zoom: 0.56;
   }
 }
 
@@ -7863,6 +7871,98 @@ code {
     width: 100%;
     flex-wrap: wrap;
     gap: 8px;
+  }
+}
+
+/* ---- MOBILE VIEWPORT LOCK & OVERFLOW FIX ---- */
+@media (max-width: 768px) {
+  html,
+  body,
+  #root,
+  .swipe-app-shell,
+  .swipe-main-area,
+  .editor-wrapper {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+
+  .editor-wrapper {
+    padding: 8px 10px 84px !important;
+    box-sizing: border-box;
+  }
+
+  .editor-toolbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .editor-toolbar .toolbar-left {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .editor-layout,
+  .editor-layout.mode-split,
+  .editor-layout.mode-edit,
+  .editor-layout.mode-preview {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 14px !important;
+  }
+
+  .editor-panel,
+  .form-card,
+  .preview-panel,
+  .preview-sticky-wrap,
+  .invoice-preview-wrapper {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .invoice-preview-wrapper {
+    overflow-x: auto !important;
+  }
+
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .seal-options {
+    flex-wrap: wrap !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom when tapping form fields */
+  .editor-wrapper input,
+  .editor-wrapper select,
+  .editor-wrapper textarea,
+  .swipe-search-input {
+    font-size: 16px !important;
+  }
+
+  .mobile-editor-action-bar {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+    max-width: 100vw !important;
+    box-sizing: border-box;
+  }
+
+  .meab-btn {
+    padding: 7px 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .editor-layout.mode-split .preview-panel .invoice-document,
+  .editor-layout.mode-split .preview-panel .inv,
+  .editor-layout.mode-preview .preview-panel .invoice-document,
+  .editor-layout.mode-preview .preview-panel .inv {
+    zoom: 0.44 !important;
   }
 }
 

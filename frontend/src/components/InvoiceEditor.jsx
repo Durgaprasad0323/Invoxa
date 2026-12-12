@@ -1614,21 +1614,16 @@ export default function InvoiceEditor({
 
       {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
       {editorMode === 'form' && <div className="mobile-editor-action-bar">
-        <button
-          className="meab-btn meab-back"
-          onClick={() => onBack?.(currentInvoice)}
-          title="Go back"
-        >
-          <Icon name="arrowLeft" size={15} /> Back
-        </button>
         <div className="meab-view-switch">
           <button
+            type="button"
             className={`meab-view-btn ${viewMode === 'edit' ? 'active' : ''}`}
             onClick={() => setViewMode('edit')}
           >
             <Icon name="edit" size={14} /> Edit
           </button>
           <button
+            type="button"
             className={`meab-view-btn ${viewMode === 'preview' ? 'active' : ''}`}
             onClick={() => setViewMode('preview')}
           >
@@ -1636,6 +1631,7 @@ export default function InvoiceEditor({
           </button>
         </div>
         <button
+          type="button"
           className="meab-btn meab-wa"
           onClick={handleWhatsAppShare}
           title="Share on WhatsApp"
@@ -1644,6 +1640,7 @@ export default function InvoiceEditor({
           <Icon name="message" size={15} /> WA
         </button>
         <button
+          type="button"
           className="meab-btn meab-pdf"
           onClick={() => onPrint?.(currentInvoice)}
           title="Download PDF"
@@ -1657,7 +1654,7 @@ export default function InvoiceEditor({
           disabled={isSavingInvoice}
           title={`Save ${documentTypeLabel}`}
         >
-          <Icon name="fileCheck" size={15} /> Save {documentTypeLabel}
+          <Icon name="fileCheck" size={15} /> Save
         </button>
       </div>}
       {savedInvoiceForView && (
