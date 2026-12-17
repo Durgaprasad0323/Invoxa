@@ -116,6 +116,31 @@ export default function InvoiceEditor({
   const [saveToastTone, setSaveToastTone] = useState('success')
   const [isSavingInvoice, setIsSavingInvoice] = useState(false)
   const [savedInvoiceForView, setSavedInvoiceForView] = useState(null)
+
+  const OPTIONAL_INVOICE_SECTIONS = [
+    { key: 'branding', label: 'Branding & Signature' },
+    { key: 'customerDetails', label: 'Customer Address & GSTIN' },
+    { key: 'bankUpi', label: 'Bank & UPI Details' },
+    { key: 'notesTerms', label: 'Notes & Terms' }
+  ]
+  const hiddenSections = currentInvoice.hiddenSections || {}
+  const removedSectionsList = OPTIONAL_INVOICE_SECTIONS.filter(sec => hiddenSections[sec.key])
+  const toggleHiddenSection = (sectionKey, shouldHide) => {
+    setCurrentInvoice(prev => ({
+      ...prev,
+      hiddenSections: {
+        ...(prev.hiddenSections || {}),
+        [sectionKey]: shouldHide
+      }
+    }))
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    const scrollContainer = document.querySelector('.swipe-content-body')
+    if (scrollContainer) scrollContainer.scrollTop = 0
+  }, [editorMode])
   const documentType = currentInvoice.docType === 'quote' || currentInvoice.docType === 'quotation' ? 'quote' : 'invoice'
   const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
   const documentNumberLabel = documentType === 'quote' ? 'Quotation Number' : 'Invoice Number'
@@ -804,6 +829,24 @@ export default function InvoiceEditor({
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
           <div className="editor-panel" onFocusCapture={handleEditorFieldFocus}>
+            {removedSectionsList.length > 0 && (
+              <div className="removed-sections-bar" role="region" aria-label="Removed invoice sections">
+                <span className="removed-sections-label">Removed from invoice:</span>
+                <div className="removed-sections-chips">
+                  {removedSectionsList.map(sec => (
+                    <button
+                      key={sec.key}
+                      type="button"
+                      className="restore-section-chip"
+                      onClick={() => toggleHiddenSection(sec.key, false)}
+                      title={`Restore ${sec.label}`}
+                    >
+                      + {sec.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* Template & Status bar */}
             <div className="form-card" data-preview-section="document">
               <div className="form-row three-col">
@@ -938,8 +981,19 @@ export default function InvoiceEditor({
             </div>
 
             {/* Branding, Logo, Company Seal & Signature Card */}
+            {!hiddenSections.branding && (
             <div className="form-card" data-preview-section="seller">
-              <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
+              <div className="card-title-row">
+                <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('branding', true)}
+                  title="Remove branding & signature from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 {/* 1. Company Logo */}
@@ -1148,6 +1202,7 @@ export default function InvoiceEditor({
                 </div>
               </div>
             </div>
+            )}
 
             {/* Bill To (Customer Details) */}
             <div className="form-card" data-preview-section="customer">
@@ -1176,6 +1231,7 @@ export default function InvoiceEditor({
                     onChange={(e) => handleFieldChange('client', 'name', e.target.value)}
                   />
                 </div>
+                {!hiddenSections.customerDetails && (
                 <div className="form-field">
                   <label>Client GSTIN</label>
                   <input
@@ -1185,8 +1241,22 @@ export default function InvoiceEditor({
                     onChange={(e) => handleFieldChange('client', 'gstin', e.target.value)}
                   />
                 </div>
+                )}
               </div>
 
+              {!hiddenSections.customerDetails && (
+              <>
+              <div className="card-title-row" style={{ marginTop: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Customer Address &amp; Contact</span>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('customerDetails', true)}
+                  title="Remove customer address & GSTIN from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
               <div className="form-row two-col">
                 <div className="form-field">
                   <label>Billing Address</label>
@@ -1252,6 +1322,8 @@ export default function InvoiceEditor({
                   />
                 </div>
               </div>
+              </>
+              )}
               {documentType === 'invoice' && (availableCreditAmount > 0 || Number(currentInvoice.customerCreditApplied) > 0) && (
                 <div className="form-row customer-credit-row">
                   <div className="form-field">
@@ -1396,8 +1468,19 @@ export default function InvoiceEditor({
             </div>
 
             {/* Discount, Terms & Payment Details */}
+            {!hiddenSections.bankUpi && (
             <div className="form-card" data-preview-section="payment">
-              <h4 className="card-title"><Icon name="settings" size={18} /> Additional Settings &amp; Bank Details</h4>
+              <div className="card-title-row">
+                <h4 className="card-title"><Icon name="settings" size={18} /> Bank &amp; UPI Payment Details</h4>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('bankUpi', true)}
+                  title="Remove bank & UPI details from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
               <div className="form-row two-col">
                 <div className="form-field" data-preview-section="totals">
                   <label>Overall Discount (%)</label>
@@ -1577,7 +1660,23 @@ export default function InvoiceEditor({
                 </div>
               </div>
 
-              <div className="form-field" style={{ marginTop: '10px' }}>
+            </div>
+            )}
+
+            {!hiddenSections.notesTerms && (
+            <div className="form-card" data-preview-section="payment">
+              <div className="card-title-row">
+                <h4 className="card-title"><Icon name="fileText" size={18} /> Notes &amp; Terms</h4>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('notesTerms', true)}
+                  title="Remove notes & terms from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
+              <div className="form-field">
                 <label>Terms &amp; Conditions</label>
                 <textarea
                   rows={2}
@@ -1595,6 +1694,7 @@ export default function InvoiceEditor({
                 />
               </div>
             </div>
+            )}
           </div>
         )}
 

@@ -150,6 +150,17 @@ export default function TemplateMixer({
   const [cuUpi, setCuUpi] = useState(businessProfile.upiId ?? initialStyleObj.upi ?? '')
   const [cuItems, setCuItems] = useState(() => getCustomizerItems(initialStyleObj))
   const [cuAdv, setCuAdv] = useState(invoiceToEdit ? (invoiceToEdit.advancePaid ?? 0) : (initialStyleObj.adv !== undefined ? initialStyleObj.adv : 0))
+  const [hiddenSections, setHiddenSections] = useState(() => invoiceToEdit?.hiddenSections || {})
+  const MIXER_OPTIONAL_SECTIONS = [
+    { key: 'branding', label: 'Branding & Signature' },
+    { key: 'customerDetails', label: 'Customer Address & GSTIN' },
+    { key: 'bankUpi', label: 'Bank & UPI Details' },
+    { key: 'notesTerms', label: 'Notes & Declarations' }
+  ]
+  const toggleMixerSection = (sectionKey, shouldHide) => {
+    setHiddenSections(prev => ({ ...prev, [sectionKey]: shouldHide }))
+    setCustomPreviewHtml(null)
+  }
   const [customPreviewHtml, setCustomPreviewHtml] = useState(null)
   const [zoomMode, setZoomMode] = useState('fit')
   const [cuNotes, setCuNotes] = useState(
@@ -339,6 +350,7 @@ export default function TemplateMixer({
       if (inv.notes !== undefined) {
         setCuNotes(Array.isArray(inv.notes) ? inv.notes.join('\n') : (inv.notes || ''))
       }
+      setHiddenSections(inv.hiddenSections || {})
 
       if (bizName) {
         setBaseStarterName(`Editing: ${bizName}`)
@@ -376,6 +388,7 @@ export default function TemplateMixer({
       stampStyle,
       sigType,
       verifiedSeal,
+      hiddenSections,
       themeColor: activePalette?.acc || undefined,
       templateStyle: {
         id: currentStyleId,
@@ -387,7 +400,7 @@ export default function TemplateMixer({
         seal: verifiedSeal
       }
     })
-  }, [layout, activePalette, paperFinish, brandArt, stampStyle, sigType, verifiedSeal, fontPairIdx, currentStyleId])
+  }, [layout, activePalette, paperFinish, brandArt, stampStyle, sigType, verifiedSeal, fontPairIdx, currentStyleId, hiddenSections])
 
   const paymentInvoice = savedInvoiceOverride?.id === invoiceToEdit?.id ? savedInvoiceOverride : invoiceToEdit
 
@@ -635,31 +648,33 @@ export default function TemplateMixer({
     isCustomInvoice: userHasCustomBiz,
     docType: cuDocType,
     biz: cuBiz && cuBiz.trim() ? cuBiz.trim() : (invoiceToEdit?.seller?.name || baseStyle.biz),
-    city: cuCity && cuCity.trim() ? cuCity.trim() : ([invoiceToEdit?.seller?.address, invoiceToEdit?.seller?.city, invoiceToEdit?.seller?.state].filter(Boolean).join(', ') || baseStyle.city),
-    gstin: cuGstin && cuGstin.trim() ? cuGstin.trim() : (invoiceToEdit?.seller?.gstin || baseStyle.gstin),
-    sign: cuSign && cuSign.trim() ? cuSign.trim() : (invoiceToEdit?.seller?.authorizedSignatory || baseStyle.sign),
+    city: cuCity && cuCity.trim() ? cuCity.trim() : ([invoiceToEdit?.seller?.address, invoiceToEdit?.seller?.city, invoiceToEdit?.seller?.state].filter(Boolean).join(', ') || (invoiceToEdit ? '' : baseStyle.city)),
+    gstin: cuGstin && cuGstin.trim() ? cuGstin.trim() : (invoiceToEdit ? (invoiceToEdit.seller?.gstin || '') : baseStyle.gstin),
+    sign: cuSign && cuSign.trim() ? cuSign.trim() : (invoiceToEdit ? (invoiceToEdit.seller?.authorizedSignatory || invoiceToEdit.seller?.name || 'Authorised Signatory') : baseStyle.sign),
     client: cuClient && cuClient.trim() ? cuClient.trim() : (invoiceToEdit?.client?.name || baseStyle.client),
-    ccity: cuCcity && cuCcity.trim() ? cuCcity.trim() : ([invoiceToEdit?.client?.address, invoiceToEdit?.client?.city, invoiceToEdit?.client?.state].filter(Boolean).join(', ') || baseStyle.ccity),
+    ccity: hiddenSections.customerDetails ? '' : (cuCcity && cuCcity.trim() ? cuCcity.trim() : ([invoiceToEdit?.client?.address, invoiceToEdit?.client?.city, invoiceToEdit?.client?.state].filter(Boolean).join(', ') || (invoiceToEdit ? '' : baseStyle.ccity))),
     cstate: String(cuPos || invoiceToEdit?.client?.state || '').replace(/\s*\(\d+\)\s*$/, ''),
-    clientPhone: cuClientPhone || invoiceToEdit?.client?.phone || '',
-    clientEmail: cuClientEmail || invoiceToEdit?.client?.email || '',
-    cg: cuCg !== undefined ? cuCg : (invoiceToEdit?.client?.gstin || baseStyle.cg),
+    clientPhone: hiddenSections.customerDetails ? '' : (cuClientPhone || invoiceToEdit?.client?.phone || ''),
+    clientEmail: hiddenSections.customerDetails ? '' : (cuClientEmail || invoiceToEdit?.client?.email || ''),
+    cg: hiddenSections.customerDetails ? '' : (cuCg && cuCg.trim() ? cuCg.trim() : (invoiceToEdit ? (invoiceToEdit.client?.gstin || '') : baseStyle.cg)),
     pos: cuPos && cuPos.trim() ? cuPos.trim() : (invoiceToEdit?.templateStyle?.pos || baseStyle.pos),
     intra: !cuInter,
     invoiceNumber: cuNo && cuNo.trim() ? cuNo.trim() : (invoiceToEdit?.invoiceNumber || `INV-2026-${String(100 + (baseStyle.id ? baseStyle.id.length * 17 : 34) + (layout ? layout.length * 7 : 28)).padStart(4, '0')}`),
     invoiceDate: cuDate || invoiceToEdit?.invoiceDate,
     dueDate: cuDue || invoiceToEdit?.dueDate,
-    po: industryStarterHasBeenApplied ? (baseStyle.po || invoiceToEdit?.poNumber) : (invoiceToEdit?.templateStyle?.po || invoiceToEdit?.poNumber || baseStyle.po),
+    po: industryStarterHasBeenApplied ? (invoiceToEdit ? (invoiceToEdit.poNumber || '') : baseStyle.po) : (invoiceToEdit?.poNumber || invoiceToEdit?.templateStyle?.po || (invoiceToEdit ? '' : baseStyle.po)),
     adv: cuAdv !== undefined ? parseFloat(cuAdv) : (invoiceToEdit?.templateStyle?.adv !== undefined ? invoiceToEdit.templateStyle.adv : (invoiceToEdit?.advancePaid !== undefined ? invoiceToEdit.advancePaid : baseStyle.adv)),
     board: industryStarterHasBeenApplied ? baseStyle.board : (invoiceToEdit?.templateStyle?.board || baseStyle.board),
-    notes: cuNotes ? cuNotes.split('\n').filter(Boolean) : (invoiceToEdit?.notes ? (Array.isArray(invoiceToEdit.notes) ? invoiceToEdit.notes : invoiceToEdit.notes.split('\n')) : baseStyle.notes),
-    logoImg: logoImgUrl,
-    sig: sigType,
-    sigImg: sigImgData,
-    seal: verifiedSeal,
+    notes: cuNotes ? cuNotes.split('\n').filter(Boolean) : (invoiceToEdit?.notes ? (Array.isArray(invoiceToEdit.notes) ? invoiceToEdit.notes : invoiceToEdit.notes.split('\n')) : (invoiceToEdit ? [] : baseStyle.notes)),
+    logoImg: hiddenSections.branding ? null : logoImgUrl,
+    sig: hiddenSections.branding ? 'none' : sigType,
+    sigImg: hiddenSections.branding ? null : sigImgData,
+    seal: hiddenSections.branding ? false : verifiedSeal,
+    hideSignature: Boolean(hiddenSections.branding),
+    hideNotes: Boolean(hiddenSections.notesTerms),
     upi: cuUpi || invoiceToEdit?.paymentDetails?.upiId || (businessProfile.upiId !== undefined ? businessProfile.upiId : baseStyle.upi || ''),
-    showUpiDetails: Boolean(cuUpi || invoiceToEdit?.paymentDetails?.upiId || upiQrUrl),
-    showBankDetails: Boolean(cuBank || cuAc || cuIfsc || invoiceToEdit?.paymentDetails?.branch || businessProfile.branch),
+    showUpiDetails: !hiddenSections.bankUpi && Boolean(cuUpi || invoiceToEdit?.paymentDetails?.upiId || upiQrUrl),
+    showBankDetails: !hiddenSections.bankUpi && Boolean(cuBank || cuAc || cuIfsc || invoiceToEdit?.paymentDetails?.branch || businessProfile.branch),
     bank: [
       cuBank || invoiceToEdit?.paymentDetails?.bankName || (businessProfile.bankName !== undefined ? businessProfile.bankName : baseStyle.bank?.[0] || ''),
       cuAc || invoiceToEdit?.paymentDetails?.accountNumber || (businessProfile.accountNumber !== undefined ? businessProfile.accountNumber : baseStyle.bank?.[1] || ''),
@@ -2075,7 +2090,7 @@ export default function TemplateMixer({
           </div>
 
           <div className="combo">
-            {output.toUpperCase()} · {LAYOUTS.find(x => x[0] === layout)?.[1]} Layout · {tableStyle} table · {paperFinish} finish · Generated with Invoxa Engine
+            {output.toUpperCase()} · {LAYOUTS.find(x => x[0] === layout)?.[1]} Layout · {tableStyle} table · {paperFinish} finish · Generated with Krinvoice Engine
           </div>
         </div>
       </div>
@@ -2181,6 +2196,23 @@ export default function TemplateMixer({
               <div className="cuBd cuBd-form" key="cu-modal-step-1">
                 <div className="cuBd-form-layout">
                   <div className="cuBd-form-fields">
+                    {MIXER_OPTIONAL_SECTIONS.some(sec => hiddenSections[sec.key]) && (
+                      <div className="removed-sections-bar" style={{ marginBottom: 14 }}>
+                        <span className="removed-sections-label">Removed from invoice:</span>
+                        <div className="removed-sections-chips">
+                          {MIXER_OPTIONAL_SECTIONS.filter(sec => hiddenSections[sec.key]).map(sec => (
+                            <button
+                              key={sec.key}
+                              type="button"
+                              className="restore-section-chip"
+                              onClick={() => toggleMixerSection(sec.key, false)}
+                            >
+                              + {sec.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                 <div style={{ marginBottom: 12 }} data-preview-section="document">
                   <label>Document Type</label>
                   <select
@@ -2193,6 +2225,7 @@ export default function TemplateMixer({
                 </div>
 
                 {/* Branding: Logo, Company Seal, and Signature */}
+                {!hiddenSections.branding && (
                 <div className="cu-brand-section" data-preview-section="seller" style={{
                   background: '#ffffff',
                   border: '1px solid #dde1ea',
@@ -2200,8 +2233,13 @@ export default function TemplateMixer({
                   padding: '14px 16px',
                   marginBottom: 16
                 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    Logo, Company Seal &amp; Signature
+                  <div className="card-title-row" style={{ marginBottom: 12 }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
+                      Logo, Company Seal &amp; Signature
+                    </span>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('branding', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
                   </div>
 
                   <div style={{
@@ -2424,6 +2462,7 @@ export default function TemplateMixer({
                     </div>
                   </div>
                 </div>
+                )}
 
                 <div className="cuG">
                   <div data-preview-section="seller">
@@ -2454,6 +2493,14 @@ export default function TemplateMixer({
                     <label>Customer Name</label>
                     <input value={cuClient} onChange={e => { setCuCustomerId(''); setCuClient(e.target.value); }} />
                   </div>
+                  {!hiddenSections.customerDetails && (
+                  <>
+                  <div data-preview-section="customer" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Customer Address, GSTIN &amp; Contact</span>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('customerDetails', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
+                  </div>
                   <div data-preview-section="customer">
                     <label>Customer Address</label>
                     <input value={cuCcity} onChange={e => { setCuCustomerId(''); setCuCcity(e.target.value); }} />
@@ -2478,6 +2525,8 @@ export default function TemplateMixer({
                     <label>Customer Pincode</label>
                     <input value={cuClientPincode} onChange={e => { setCuCustomerId(''); setCuClientPincode(e.target.value); }} />
                   </div>
+                  </>
+                  )}
                   <div data-preview-section="document">
                     <label>Invoice / Quote Number</label>
                     <input value={cuNo} onChange={e => setCuNo(e.target.value)} />
@@ -2521,6 +2570,14 @@ export default function TemplateMixer({
                       onChange={e => { setCuAdv(parseFloat(e.target.value) || 0); setCustomPreviewHtml(null); }}
                     />
                     <small className="invoice-payment-status-help">Design line only; record actual payments above.</small>
+                  </div>
+                  {!hiddenSections.bankUpi && (
+                  <>
+                  <div data-preview-section="payment" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Bank &amp; UPI Payment Details</span>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('bankUpi', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
                   </div>
                   <div data-preview-section="payment">
                     <label>UPI ID</label>
@@ -2567,6 +2624,8 @@ export default function TemplateMixer({
                     <label>Bank IFSC Code</label>
                     <input value={cuIfsc} onChange={e => setCuIfsc(e.target.value)} />
                   </div>
+                  </>
+                  )}
                 </div>
 
                 <label data-preview-section="totals" style={{ margin: '14px 0 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2646,14 +2705,21 @@ export default function TemplateMixer({
                   + Add Item
                 </button>
 
+                {!hiddenSections.notesTerms && (
                 <div data-preview-section="payment" style={{ marginTop: 16 }}>
-                  <label>Terms &amp; Notes</label>
+                  <div className="card-title-row" style={{ marginBottom: 6 }}>
+                    <label style={{ margin: 0 }}>Terms &amp; Notes</label>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('notesTerms', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
+                  </div>
                   <textarea
                     rows={3}
                     value={cuNotes}
                     onChange={e => setCuNotes(e.target.value)}
                   />
                 </div>
+                )}
                   </div>
                   <aside className="cuBd-live-preview" aria-label="Live invoice preview">
                     <div className="cuBd-live-preview-heading">Live preview · updates as you type</div>

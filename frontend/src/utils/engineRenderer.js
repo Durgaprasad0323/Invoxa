@@ -763,13 +763,13 @@ export function renderA4(t, o = {}) {
   const notes = (F.notes && F.notes.length ? F.notes : ["Payment due within 15 days. Interest at 18% p.a. on late payment."]).map(n => `<li>${n}</li>`).join("");
   const bankBlock = t.showBankDetails === false ? "" : `<div><b>Bank details</b>${t.bank ? t.bank[0] : "HDFC Bank"} · A/c ${t.bank ? t.bank[1] : "50200012345678"}<br>IFSC ${t.bank ? t.bank[2] : "HDFC0001234"}${t.bank?.[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`;
   const receiptPayment = bankBlock || pay ? `<div class="receipt-payment">${bankBlock}${pay}</div>` : "";
-  const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}<div><b>Declarations</b><ul class="nl">${notes}<li>Subject to ${(t.city ? t.city.split(",")[0] : "Jurisdiction")} jurisdiction. E.&amp;O.E.</li></ul></div></div>`;
+  const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}${t.hideNotes ? "" : `<div><b>Declarations</b><ul class="nl">${notes}<li>Subject to ${(t.city ? t.city.split(",")[0] : "Jurisdiction")} jurisdiction. E.&amp;O.E.</li></ul></div>`}</div>`;
   const sigKind = o.sig || t.sig || "script";
   const signatureImage = o.sigImg || t.sigImg;
   const sigEl = sigKind === "none" ? "" : sigKind === "drawn" && signatureImage ? `<img class="sigimg" src="${signatureImage}" alt="Signature">` : `<div class="sig">${t.sign || "Authorised Signatory"}</div>`;
   const stampColor = !o.stamp || o.stamp === "off" ? null : o.stamp === "brand" ? (lum(pal.acc) < .4 ? pal.acc : pal.ink) : o.stamp;
   const ack = lvl && F.ack ? `<div class="ack"><div>${F.ack}</div><div class="ln2"></div><div class="sm">Receiver's name, signature and date</div></div>` : "<span></span>";
-  const signature = `<div class="sgrow">${ack}<div class="signbox">${stampColor ? stampSvg(t, stampColor, F.stampLbl) : ""}<div class="sg"><div class="sm">For ${t.biz}</div>${sigEl}<div class="sm">${sigKind !== "none" ? (t.sign || "") + " · " : ""}${F.desig || "Authorised signatory"}</div></div></div></div>`;
+  const signature = t.hideSignature ? "" : `<div class="sgrow">${ack}<div class="signbox">${stampColor ? stampSvg(t, stampColor, F.stampLbl) : ""}<div class="sg"><div class="sm">For ${t.biz}</div>${sigEl}<div class="sm">${sigKind !== "none" ? (t.sign || "") + " · " : ""}${F.desig || "Authorised signatory"}</div></div></div></div>`;
   const refsHtml = lvl && F.refs ? `<div class="refs"><div class="rt"><div class="lb">${F.refs.title}</div><div class="tags">${F.refs.tags.map(x => `<span>${x}</span>`).join("")}</div></div><div class="swr">${F.refs.sw.map(s => `<div class="swc"><i style="background:${s[1]}"></i><div>${s[0]}<small>${s[2]}</small></div></div>`).join("")}</div><div class="thumbs">${F.refs.thumbs.map(([n, k]) => `<div class="thumb">${art(k, (t.id || "inv") + n, pal.acc, pal.acc2)}<span>${n}</span></div>`).join("")}</div><div class="reflink">${qr((t.id || "inv") + "board", { dark: qd })}<span>Full design board<br><b>${F.refs.link}</b></span></div></div>` : "";
   const mt = o.msg || "none", mtext = o.msgText ? o.msgText : msgDefault(mt, t);
   const reviewQrMarkup = reviewQrCustom
@@ -782,7 +782,7 @@ export function renderA4(t, o = {}) {
     ? reviewMessage
     : `${mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`}${reviewQrCustom ? reviewMessage : ""}`;
   const seal = o.seal !== false ? `<span class="seal">✓ Verified</span><span>Scan the QR to check this invoice is genuine.</span>` : "";
-  const strip = `<div class="st">${seal}<span>${lvl ? `GSTIN ${t.gstin || ""} · Reverse charge: ${c.rcm ? "Yes" : "No"} · ` : ""}${L("thanks")}${lvl ? ` · ${W ? W + " · " : ""}${F.social ? F.social + " · " : ""}Page 1 of 1` : ""}</span></div>`;
+  const strip = `<div class="st">${seal}<span>${lvl ? `${t.gstin ? `GSTIN ${t.gstin} · ` : ""}Reverse charge: ${c.rcm ? "Yes" : "No"} · ` : ""}${L("thanks")}${lvl ? ` · ${W ? W + " · " : ""}${F.social ? F.social + " · " : ""}Page 1 of 1` : ""}</span></div>`;
   const order = (o.blocks || Object.keys(BLOCKS).map(k => ({ k, on: true }))).filter(b => b.on !== false);
   const show = k => !((k === "details" || k === "terms") && !lvl) && !(k === "hsn" && !hsnT) && !(k === "refs" && !refsHtml);
   const flow = (mode, wrap = x => x) => order.filter(b => show(b.k)).map(b => {
@@ -916,8 +916,9 @@ export function invoxaInvoiceToEngineTemplate(inv) {
   const seller = inv.seller || {};
   const client = inv.client || {};
   const payment = inv.paymentDetails || {};
-  const showUpiDetails = Boolean(payment.upiId || seller.upiId || payment.upiQrUrl || inv.upiQrUrl);
-  const showBankDetails = Boolean(payment.bankName || payment.accountNumber || payment.ifsc || payment.branch);
+  const hidden = inv.hiddenSections || {};
+  const showUpiDetails = !hidden.bankUpi && Boolean(payment.upiId || seller.upiId || payment.upiQrUrl || inv.upiQrUrl);
+  const showBankDetails = !hidden.bankUpi && Boolean(payment.bankName || payment.accountNumber || payment.ifsc || payment.branch);
   const items = (inv.items || []).map(item => [
     item.description || item.name || "Item",
     item.hsnSac || item.hsn || "998314",
@@ -962,15 +963,17 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     showBankDetails,
     biz: seller.name || tpl.biz || "Krishna Enterprises",
     logo: (seller.name ? seller.name.slice(0, 2) : (tpl.logo || "KR")).toUpperCase(),
-    logoImg: inv.logoImgUrl || inv.logoImg || tpl.logoImg || null,
-    stamp: inv.stampStyle !== undefined ? inv.stampStyle : (tpl.stamp || "brand"),
-    sig: inv.sigType || tpl.sig || "script",
-    sigImg: inv.sigImgData || tpl.sigImg || null,
-    upiQrUrl: payment.upiQrUrl || inv.upiQrUrl || tpl.qrImg || null,
-    qrImg: payment.upiQrUrl || inv.upiQrUrl || tpl.qrImg || null,
+    logoImg: hidden.branding ? null : (inv.logoImgUrl || inv.logoImg || tpl.logoImg || null),
+    stamp: hidden.branding ? "off" : (inv.stampStyle !== undefined ? inv.stampStyle : (tpl.stamp || "brand")),
+    sig: hidden.branding ? "none" : (inv.sigType || tpl.sig || "script"),
+    sigImg: hidden.branding ? null : (inv.sigImgData || tpl.sigImg || null),
+    upiQrUrl: hidden.bankUpi ? null : (payment.upiQrUrl || inv.upiQrUrl || tpl.qrImg || null),
+    qrImg: hidden.bankUpi ? null : (payment.upiQrUrl || inv.upiQrUrl || tpl.qrImg || null),
     reviewQrUrl: inv.reviewQrUrl || tpl.reviewQrImg || null,
     reviewQrImg: inv.reviewQrUrl || tpl.reviewQrImg || null,
-    seal: inv.verifiedSeal !== undefined ? inv.verifiedSeal : (tpl.seal !== undefined ? tpl.seal : true),
+    seal: hidden.branding ? false : (inv.verifiedSeal !== undefined ? inv.verifiedSeal : (tpl.seal !== undefined ? tpl.seal : true)),
+    hideSignature: Boolean(hidden.branding),
+    hideNotes: Boolean(hidden.notesTerms),
     ids: seller.pan ? "PAN " + seller.pan : "",
     city: [seller.address, seller.city, seller.state].filter(Boolean).join(", ") || tpl.city || "",
     gstin: seller.gstin || tpl.gstin || "",
@@ -984,11 +987,11 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     soft: INVOICE_THEME_PALETTES[inv.theme]?.soft || tpl.soft || (inv.layout === 'classic' || inv.layout === 'receipt' ? '#F8FAFC' : '#E6F2F0'),
     art: inv.artStyle || tpl.art || (inv.layout === 'classic' || inv.layout === 'receipt' || inv.layout === 'thermal' ? 'none' : 'waves'),
     client: client.name || tpl.client || "Customer",
-    ccity: [client.address, client.city, client.state].filter(Boolean).join(", ") || tpl.ccity || "",
+    ccity: hidden.customerDetails ? "" : ([client.address, client.city, client.state].filter(Boolean).join(", ") || tpl.ccity || ""),
     cstate: clientState,
-    cg: client.gstin || tpl.cg || "",
-    clientPhone: client.phone || "",
-    clientEmail: client.email || "",
+    cg: hidden.customerDetails ? "" : (client.gstin || tpl.cg || ""),
+    clientPhone: hidden.customerDetails ? "" : (client.phone || ""),
+    clientEmail: hidden.customerDetails ? "" : (client.email || ""),
     gst: inv.items && inv.items[0] ? (inv.items[0].taxRate || 18) : (tpl.gst || 18),
     intra: typeof inv.isInterState === 'boolean' ? !inv.isInterState : intra,
     invoiceNumber: inv.invoiceNumber || inv.quoteNumber || tpl.invoiceNumber || "INV-2026-001",

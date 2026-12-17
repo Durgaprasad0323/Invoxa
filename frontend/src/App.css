@@ -8361,6 +8361,82 @@ code {
   }
 }
 
+/* ---- TOGGLEABLE INVOICE SECTIONS (REMOVE / RESTORE) ---- */
+.removed-sections-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #EEF2FF;
+  border: 1px dashed #818CF8;
+  border-radius: 12px;
+}
+
+.removed-sections-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #312E81;
+}
+
+.removed-sections-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.restore-section-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #C7D2FE;
+  background: #ffffff;
+  color: #4F46E5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.restore-section-chip:hover {
+  background: #4F46E5;
+  color: #ffffff;
+  border-color: #4F46E5;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.card-title-row .card-title {
+  margin-bottom: 0 !important;
+}
+
+.section-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #fecaca;
+  background: #fff5f5;
+  color: #b91c1c;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex: 0 0 auto;
+}
+
+.section-remove-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+
 
 
 
