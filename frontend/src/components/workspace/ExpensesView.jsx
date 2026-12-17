@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
 import Icon from '../ui/Icon'
@@ -466,7 +467,7 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
       </div>
       <p className="purchases-storage-note">{localStorage.getItem('invoxa_token') ? 'Expenses are saved to your account and remain available across devices.' : 'Expenses are saved in this browser on this device.'} Recording a payment updates Invoxa’s records; it does not transfer money.</p>
 
-      {showForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowForm(false) }}>
+      {showForm && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowForm(false) }}>
         <form className="purchase-modal" onSubmit={saveExpense} role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
           <header className="purchase-modal-header"><div><span className="purchases-eyebrow">EXPENSES</span><h2 id="expense-modal-title">{editingId ? 'Edit expense' : 'Add expense'}</h2><p>Enter the business cost details. Record payments separately to keep a history.</p></div><button type="button" className="purchase-modal-close" aria-label="Close expense form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
           <div className="purchase-modal-content">
@@ -498,9 +499,9 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
           </div>
           <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save expense'}</button></footer>
         </form>
-      </div>}
+      </div>, document.body)}
 
-      {showPayment && selectedExpense && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowPayment(false) }}>
+      {showPayment && selectedExpense && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowPayment(false) }}>
         <form className="purchase-modal purchase-payment-modal" onSubmit={recordPayment} role="dialog" aria-modal="true" aria-labelledby="expense-payment-title">
           <header className="purchase-modal-header">
             <div><span className="purchases-eyebrow">EXPENSE PAYMENT</span><h2 id="expense-payment-title">{getBalanceDue(selectedExpense) > 0 ? 'Record payment' : 'Payment history'}</h2><p>{selectedExpense.expenseNo} · {selectedExpense.payee}</p></div>
@@ -534,7 +535,7 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
           </div>
           <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowPayment(false)}>Close</button>{getBalanceDue(selectedExpense) > 0 && <button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : 'Save payment'}</button>}</footer>
         </form>
-      </div>}
+      </div>, document.body)}
     </div>
   )
 }

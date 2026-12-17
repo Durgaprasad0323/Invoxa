@@ -380,41 +380,41 @@ export default function CreditNotesView({
 
         <div className="cn-register-main">
           <div className="table-wrapper credit-note-table-wrap">
-        <table className="swipe-table">
-          <thead><tr><th>Credit note</th><th>Date</th><th>Customer</th><th>Against invoice</th><th>Reason</th><th>Credit amount</th><th>Status</th><th className="actions-header">Actions</th></tr></thead>
-          <tbody>
-            {filtered.length === 0 ? (
-              <tr><td colSpan={8} className="empty-row">{searchQuery ? 'No credit notes match your search.' : 'No credit notes yet. Create one to record a return or customer credit.'}</td></tr>
-            ) : filtered.map(note => (
-              <tr key={note.id} className="swipe-row swipe-row-clickable" onClick={() => setPreviewNote(note)} title="Click to preview credit note">
-                <td><button className="credit-note-number" onClick={() => setPreviewNote(note)}>{note.creditNoteNumber}</button></td>
-                <td>{dateLabel(note.date)}</td>
-                <td><strong>{note.customer?.name || '—'}</strong></td>
-                <td>{note.invoiceNumber || <span className="credit-note-unlinked">Unlinked</span>}</td>
-                <td>{note.reason || 'Other'}</td>
-                <td><strong>{formatINR(note.total)}</strong></td>
-                <td><span className="credit-note-status-issued">{note.settlementMethod === 'account-credit'
-                  ? `${formatINR(getAvailableCustomerCredits([note], invoices, note.customer).reduce((sum, credit) => sum + credit.available, 0))} available`
-                  : 'Refund separately'}</span></td>
-                <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
-                  <button className="row-action-btn" title="Print / PDF" aria-label={`Print ${note.creditNoteNumber}`} onClick={() => printNote(note)}><Icon name="printer" size={15} /></button>
-                  <ActionMenu
-                    label={`Actions for ${note.creditNoteNumber}`}
-                    items={[
-                      { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => shareNote(note) },
-                      { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(note) }
-                    ]}
-                  />
-                </div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            <table className="swipe-table">
+              <thead><tr><th>Credit note</th><th>Date</th><th>Customer</th><th>Against invoice</th><th>Reason</th><th>Credit amount</th><th>Status</th><th className="actions-header">Actions</th></tr></thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={8} className="empty-row">{searchQuery ? 'No credit notes match your search.' : 'No credit notes yet. Create one to record a return or customer credit.'}</td></tr>
+                ) : filtered.map(note => (
+                  <tr key={note.id} className="swipe-row swipe-row-clickable" onClick={() => setPreviewNote(note)} title="Click to preview credit note">
+                    <td><button className="credit-note-number" onClick={() => setPreviewNote(note)}>{note.creditNoteNumber}</button></td>
+                    <td>{dateLabel(note.date)}</td>
+                    <td><strong>{note.customer?.name || '—'}</strong></td>
+                    <td>{note.invoiceNumber || <span className="credit-note-unlinked">Unlinked</span>}</td>
+                    <td>{note.reason || 'Other'}</td>
+                    <td><strong>{formatINR(note.total)}</strong></td>
+                    <td><span className="credit-note-status-issued">{note.settlementMethod === 'account-credit'
+                      ? `${formatINR(getAvailableCustomerCredits([note], invoices, note.customer).reduce((sum, credit) => sum + credit.available, 0))} available`
+                      : 'Refund separately'}</span></td>
+                    <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
+                      <button className="row-action-btn" title="Print / PDF" aria-label={`Print ${note.creditNoteNumber}`} onClick={() => printNote(note)}><Icon name="printer" size={15} /></button>
+                      <ActionMenu
+                        label={`Actions for ${note.creditNoteNumber}`}
+                        items={[
+                          { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => shareNote(note) },
+                          { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(note) }
+                        ]}
+                      />
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      {showModal && (
+      {showModal && createPortal(
         <div className="credit-note-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowModal(false) }}>
           <form className="credit-note-editor" onSubmit={handleCreate}>
             <div className="credit-note-editor-header">
@@ -531,7 +531,8 @@ export default function CreditNotesView({
             </div>
             <div className="credit-note-editor-footer"><span>Credit note will be issued when you save it.</span><div><button type="button" className="btn-secondary-action" onClick={() => setShowModal(false)} disabled={saving}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : 'Save Credit Note'}</button></div></div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {previewNote && createPortal(<div className="credit-note-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setPreviewNote(null) }}><div className="credit-note-preview-card">

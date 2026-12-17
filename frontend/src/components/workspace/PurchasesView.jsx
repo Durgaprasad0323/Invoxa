@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
 import Icon from '../ui/Icon'
@@ -513,7 +514,7 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
       </div>
       <p className="purchases-storage-note">{localStorage.getItem('invoxa_token') ? 'Purchases and payment history are saved to your account.' : 'Purchases are saved in this browser on this device.'}</p>
 
-      {showForm && (
+      {showForm && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowForm(false) }}>
           <form className="purchase-modal" onSubmit={handleSave} role="dialog" aria-modal="true" aria-labelledby="purchase-modal-title">
             <header className="purchase-modal-header">
@@ -580,10 +581,11 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
 
             <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save purchase'}</button></footer>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {showPayment && selectedPurchase && (
+      {showPayment && selectedPurchase && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowPayment(false) }}>
           <form className="purchase-modal purchase-payment-modal" onSubmit={handleRecordPayment} role="dialog" aria-modal="true" aria-labelledby="purchase-payment-title">
             <header className="purchase-modal-header">
@@ -618,7 +620,8 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
             </div>
             <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowPayment(false)}>Close</button>{getBalanceDue(selectedPurchase) > 0 && <button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : 'Save payment'}</button>}</footer>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

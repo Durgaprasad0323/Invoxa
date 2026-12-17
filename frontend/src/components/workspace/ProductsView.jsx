@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
@@ -81,17 +82,31 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
     }
   }
 
+  const productCount = products.filter(p => getItemType(p) === 'product').length
+  const serviceCount = products.length - productCount
+
   return (
     <div className="workspace-view-container catalog-page">
-      <div className="table-controls-bar purchases-heading">
-        <div><h3>Products &amp; Services</h3><p className="section-subtext">Catalog items, pricing, and GST.</p></div>
-        <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Item</button>
-      </div>
-
-      <div className="metrics-row purchases-metrics">
-        <div className="metric-card"><span className="metric-label">Catalog Items</span><span className="metric-value">{products.length}</span></div>
-        <div className="metric-card"><span className="metric-label">Stock Tracked</span><span className="metric-value">{stockProducts.length}</span></div>
-        <div className="metric-card"><span className="metric-label">Stock Cost Value</span><span className="metric-value">{formatINR(stockValue)}</span></div>
+      <div className="catalog-banner">
+        <div className="catalog-banner-left">
+          <h3>Products &amp; Services</h3>
+          <p>{productCount} products · {serviceCount} services in catalog</p>
+        </div>
+        <div className="catalog-banner-stats">
+          <div className="catalog-stat-chip">
+            <span>Catalog SKUs</span>
+            <strong>{products.length}</strong>
+          </div>
+          <div className="catalog-stat-chip">
+            <span>Stock Tracked</span>
+            <strong>{stockProducts.length}</strong>
+          </div>
+          <div className="catalog-stat-chip">
+            <span>Stock Value</span>
+            <strong>{formatINR(stockValue)}</strong>
+          </div>
+          <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Item</button>
+        </div>
       </div>
 
       <div className="purchases-toolbar">
@@ -121,7 +136,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
         </table>
       </div>
 
-      {showForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (!saving && event.target === event.currentTarget) setShowForm(false) }}>
+      {showForm && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (!saving && event.target === event.currentTarget) setShowForm(false) }}>
         <form className="purchase-modal catalog-modal" onSubmit={handleSave} role="dialog" aria-modal="true" aria-labelledby="catalog-modal-title">
           <header className="purchase-modal-header"><div><span className="purchases-eyebrow">ITEM CATALOG</span><h2 id="catalog-modal-title">{editingId ? 'Edit item' : 'Add product or service'}</h2><p>Choose whether this is a product or service. Stock tracking is optional for products.</p></div><button className="purchase-modal-close" type="button" aria-label="Close item form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
           <div className="purchase-modal-content">
@@ -154,7 +169,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
           </div>
           <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save item'}</button></footer>
         </form>
-      </div>}
+      </div>, document.body)}
     </div>
   )
 }

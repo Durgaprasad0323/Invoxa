@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
@@ -109,11 +110,18 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
 
   return (
     <div className="workspace-view-container customers-page">
-      <div className="table-controls-bar purchases-heading"><div><h3>Customers</h3><p className="section-subtext">Customer directory and balances.</p></div><button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button></div>
-      <div className="metrics-row purchases-metrics customers-metrics">
-        <div className="metric-card"><span className="metric-label">Customers</span><span className="metric-value">{customers.length}</span></div>
-        <div className="metric-card"><span className="metric-label">Total Sales</span><span className="metric-value">{formatINR(totalSales)}</span></div>
-        <div className="metric-card"><span className="metric-label">Outstanding</span><span className="metric-value purchases-due-value">{formatINR(totalOutstanding)}</span></div>
+      <div className="customers-directory-bar">
+        <div className="cdb-left">
+          <span className="cdb-eyebrow">Client Directory</span>
+          <h3>Customers &amp; Balances</h3>
+          <p>Track party billing, GSTINs, and receivables.</p>
+        </div>
+        <div className="cdb-kpis">
+          <div className="cdb-kpi"><span>Customers</span><strong>{customers.length}</strong></div>
+          <div className="cdb-kpi"><span>Total Billed</span><strong>{formatINR(totalSales)}</strong></div>
+          <div className="cdb-kpi due"><span>Receivable</span><strong>{formatINR(totalOutstanding)}</strong></div>
+        </div>
+        <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button>
       </div>
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
       <div className="purchases-toolbar"><div className="tab-filters" role="group" aria-label="Filter customers">{['All customers', 'With balance', 'Clear balance'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div><span className="purchases-count">{visible.length} {visible.length === 1 ? 'customer' : 'customers'}</span></div>
@@ -131,7 +139,7 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
         })}</tbody>
       </table></div>
 
-      {showForm && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowForm(false) }}><form className="purchase-modal" onSubmit={saveCustomer} role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
+      {showForm && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowForm(false) }}><form className="purchase-modal" onSubmit={saveCustomer} role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
         <header className="purchase-modal-header"><div><span className="purchases-eyebrow">CUSTOMERS</span><h2 id="customer-modal-title">{editingId ? 'Edit customer' : 'Add customer'}</h2><p>Save the contact and billing details used on invoices.</p></div><button type="button" className="purchase-modal-close" aria-label="Close customer form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
         <div className="purchase-modal-content"><div className="purchase-form-grid">
           <label className="purchase-field purchase-field-wide">Customer or business name *<input autoFocus required value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} /></label>
@@ -145,7 +153,7 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
           <label className="purchase-field purchase-field-wide">Billing address<input value={form.address} onChange={event => setForm(current => ({ ...current, address: event.target.value }))} /></label>
         </div>{error && <p className="purchase-form-error" role="alert">{error}</p>}</div>
         <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" disabled={saving} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-primary-action" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save customer'}</button></footer>
-      </form></div>}
+      </form></div>, document.body)}
     </div>
   )
 }

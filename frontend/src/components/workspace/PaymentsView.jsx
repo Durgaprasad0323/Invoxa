@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import { api } from '../../utils/apiClient'
@@ -843,66 +844,66 @@ export default function PaymentsView({
 
   return (
     <div className="workspace-view-container payments-page">
-      {/* Header + Quick Swipe-Style Action Buttons */}
-      <div className="table-controls-bar payments-header-bar">
-        <div>
-          <h3>Payments</h3>
-          <p className="section-subtext">Receipts, payouts, settlements, and party balances.</p>
+      {/* Emerald Net Cash Flow Hero */}
+      <div className="payments-cashflow-hero">
+        <div className="pch-top">
+          <div>
+            <span className="pch-eyebrow">Cash Flow &amp; Settlements</span>
+            <h3>Payments &amp; Ledger</h3>
+            <p>Net Cash Flow: {formatINR(metrics.collectedIn - metrics.paidOut)}</p>
+          </div>
+          <div className="payments-header-actions pch-actions">
+            <button
+              type="button"
+              className="btn-secondary-action"
+              onClick={() => openPaymentLinkModal(null)}
+              title="Create UPI payment link or QR"
+            >
+              <Icon name="qrCode" size={15} /> QR Link
+            </button>
+            <button
+              type="button"
+              className="btn-secondary-action"
+              onClick={() => openPayOutModal(null)}
+              disabled={!pendingPayables.length}
+              title={pendingPayables.length ? 'Record a vendor or expense payment' : 'No pending purchases or expenses'}
+            >
+              + Pay-Out
+            </button>
+            <button
+              type="button"
+              className="btn-primary-action"
+              onClick={() => openPayInForInvoice(null)}
+            >
+              + Pay-In
+            </button>
+          </div>
         </div>
-        <div className="payments-header-actions">
-          <button
-            type="button"
-            className="btn-secondary-action"
-            onClick={() => openPaymentLinkModal(null)}
-            title="Create UPI payment link or QR"
-          >
-            <Icon name="qrCode" size={15} /> QR Link
-          </button>
-          <button
-            type="button"
-            className="btn-secondary-action"
-            onClick={() => openPayOutModal(null)}
-            disabled={!pendingPayables.length}
-            title={pendingPayables.length ? 'Record a vendor or expense payment' : 'No pending purchases or expenses'}
-          >
-            + Pay-Out
-          </button>
-          <button
-            type="button"
-            className="btn-primary-action"
-            onClick={() => openPayInForInvoice(null)}
-          >
-            + Pay-In
-          </button>
-        </div>
-      </div>
 
-      {/* Swipe-style Cash Flow Summary Cards */}
-      <div className="metrics-row payments-metrics-row">
-        <div className="metric-card">
-          <span className="metric-label">Collected</span>
-          <span className="metric-value payments-metric-in">{formatINR(metrics.collectedIn)}</span>
-          <span className="metric-sub">{metrics.inCount} receipts</span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Receivables</span>
-          <span className="metric-value payments-metric-due">{formatINR(metrics.pendingIn)}</span>
-          <span className="metric-sub">
-            {pendingInvoices.length} unpaid
-            {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} overdue` : ''}
-          </span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Paid Out</span>
-          <span className="metric-value">{formatINR(metrics.paidOut)}</span>
-          <span className="metric-sub">{metrics.outCount} payouts</span>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Payables</span>
-          <span className="metric-value payments-metric-out">{formatINR(metrics.pendingOut)}</span>
-          <span className="metric-sub">
-            {loadingPayables ? 'Checking…' : `${pendingPayables.length} unpaid`}
-          </span>
+        <div className="pch-grid">
+          <div className="pch-tile">
+            <span>Collected</span>
+            <strong>{formatINR(metrics.collectedIn)}</strong>
+            <small>{metrics.inCount} receipts</small>
+          </div>
+          <div className="pch-tile">
+            <span>Receivables</span>
+            <strong>{formatINR(metrics.pendingIn)}</strong>
+            <small>
+              {pendingInvoices.length} unpaid
+              {metrics.overdueCount > 0 ? ` · ${metrics.overdueCount} overdue` : ''}
+            </small>
+          </div>
+          <div className="pch-tile">
+            <span>Paid Out</span>
+            <strong>{formatINR(metrics.paidOut)}</strong>
+            <small>{metrics.outCount} payouts</small>
+          </div>
+          <div className="pch-tile">
+            <span>Payables</span>
+            <strong>{formatINR(metrics.pendingOut)}</strong>
+            <small>{loadingPayables ? 'Checking…' : `${pendingPayables.length} unpaid`}</small>
+          </div>
         </div>
       </div>
 
@@ -1414,7 +1415,7 @@ export default function PaymentsView({
       )}
 
       {/* MODAL 1: RECORD PAY-IN (SINGLE INVOICE OR CUSTOMER SETTLEMENT) */}
-      {showPayInModal && (
+      {showPayInModal && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !savingPayIn) setShowPayInModal(false) }}>
           <form className="purchase-modal purchase-payment-modal" onSubmit={handleSubmitPayIn} role="dialog" aria-modal="true" aria-labelledby="payin-modal-title">
             <header className="purchase-modal-header">
@@ -1584,11 +1585,12 @@ export default function PaymentsView({
               )}
             </footer>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL 2: RECORD PAY-OUT (PURCHASES & EXPENSES) */}
-      {showPayOutModal && (
+      {showPayOutModal && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !savingPayOut) setShowPayOutModal(false) }}>
           <form className="purchase-modal purchase-payment-modal" onSubmit={handleSubmitPayOut} role="dialog" aria-modal="true" aria-labelledby="payout-modal-title">
             <header className="purchase-modal-header">
@@ -1701,11 +1703,12 @@ export default function PaymentsView({
               )}
             </footer>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL 3: PAYMENT LINK & WHATSAPP QR GENERATOR */}
-      {showLinkModal && (
+      {showLinkModal && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowLinkModal(false) }}>
           <div className="purchase-modal purchase-payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-link-modal-title">
             <header className="purchase-modal-header">
@@ -1799,11 +1802,12 @@ export default function PaymentsView({
               <button type="button" className="btn-secondary-action" onClick={() => setShowLinkModal(false)}>Close</button>
             </footer>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL 4: CUSTOMER PARTY LEDGER STATEMENT */}
-      {selectedParty && (
+      {selectedParty && createPortal(
         <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedPartyKey('') }}>
           <div className="purchase-modal" role="dialog" aria-modal="true" aria-labelledby="party-ledger-title">
             <header className="purchase-modal-header">
@@ -1892,7 +1896,8 @@ export default function PaymentsView({
               <button type="button" className="btn-secondary-action" onClick={() => setSelectedPartyKey('')}>Close</button>
             </footer>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
@@ -102,7 +103,7 @@ export default function InventoryView({ products = [], onUpdateProduct, onOpenPr
         })}</tbody>
       </table></div>
 
-      {adjustingItem && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setAdjustingItem(null) }}><form className="purchase-modal inventory-adjust-modal" onSubmit={saveAdjustment} role="dialog" aria-modal="true" aria-labelledby="inventory-adjust-title">
+      {adjustingItem && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setAdjustingItem(null) }}><form className="purchase-modal inventory-adjust-modal" onSubmit={saveAdjustment} role="dialog" aria-modal="true" aria-labelledby="inventory-adjust-title">
         <header className="purchase-modal-header"><div><span className="purchases-eyebrow">STOCK MOVEMENT</span><h2 id="inventory-adjust-title">Adjust {adjustingItem.name}</h2><p>Current quantity: {adjustingItem.stock} {adjustingItem.unit}</p></div><button type="button" className="purchase-modal-close" aria-label="Close" onClick={() => setAdjustingItem(null)}>×</button></header>
         <div className="purchase-modal-content"><div className="purchase-form-grid">
           <label className="purchase-field">Adjustment<select value={adjustment.direction} onChange={event => setAdjustment(current => ({ ...current, direction: event.target.value }))}><option value="add">Add stock</option><option value="remove">Remove stock</option></select></label>
@@ -110,13 +111,13 @@ export default function InventoryView({ products = [], onUpdateProduct, onOpenPr
           <label className="purchase-field purchase-field-wide">Reason<select value={adjustment.reason} onChange={event => setAdjustment(current => ({ ...current, reason: event.target.value }))}>{['Purchase received', 'Sale or usage', 'Return', 'Damaged stock', 'Correction', 'Other'].map(reason => <option key={reason}>{reason}</option>)}</select></label>
         </div>{error && <p className="purchase-form-error" role="alert">{error}</p>}</div>
         <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" onClick={() => setAdjustingItem(null)}>Cancel</button><button type="submit" className="btn-primary-action">Save adjustment</button></footer>
-      </form></div>}
+      </form></div>, document.body)}
 
-      {historyItem && <div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setHistoryItem(null) }}><section className="purchase-modal inventory-history-modal" role="dialog" aria-modal="true" aria-labelledby="inventory-history-title">
+      {historyItem && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setHistoryItem(null) }}><section className="purchase-modal inventory-history-modal" role="dialog" aria-modal="true" aria-labelledby="inventory-history-title">
         <header className="purchase-modal-header"><div><span className="purchases-eyebrow">INVENTORY</span><h2 id="inventory-history-title">Stock history</h2><p>{historyItem.name} · Current stock: {historyItem.stock} {historyItem.unit || 'Pcs'}</p></div><button type="button" className="purchase-modal-close" aria-label="Close stock history" onClick={() => setHistoryItem(null)}>×</button></header>
         <div className="purchase-modal-content"><div className="inventory-history-list">{[...(historyItem.stockMovements || [])].reverse().map(movement => <article key={movement.id}><div><strong>{movement.reason || 'Stock adjustment'}</strong><small>{formatMovementDate(movement.date)}</small></div><span className={movement.direction === 'add' ? 'purchases-itc-value' : 'purchases-due-value'}>{movement.direction === 'add' ? '+' : '−'}{movement.quantity} {historyItem.unit || 'Pcs'}</span><small>{movement.previousStock ?? '—'} → {movement.newStock ?? '—'} {historyItem.unit || 'Pcs'}</small></article>)}{!(historyItem.stockMovements || []).length && <p className="empty-row">No stock adjustments recorded yet.</p>}</div></div>
         <footer className="purchase-modal-footer"><button type="button" className="btn-primary-action" onClick={() => setHistoryItem(null)}>Done</button></footer>
-      </section></div>}
+      </section></div>, document.body)}
     </div>
   )
 }

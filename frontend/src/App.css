@@ -2861,6 +2861,9 @@ button {
 }
 
 .swipe-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   min-width: 140px;
 }
 
@@ -8670,9 +8673,18 @@ code {
   color: rgba(255, 255, 255, 0.78);
 }
 
+.swipe-content-body[data-feature] .quote-pipeline-banner .primary-create-btn,
 .quote-pipeline-banner .primary-create-btn {
   background: #ffffff !important;
   color: #4C1D95 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18) !important;
+}
+
+.swipe-content-body[data-feature] .cn-rail-hero .primary-create-btn,
+.cn-rail-hero .primary-create-btn {
+  background: #ffffff !important;
+  color: #9F1239 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18) !important;
 }
 
 .quote-funnel-strip {
@@ -9002,6 +9014,244 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 6. Products: Catalog Split Strip */
+.catalog-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #090B1A 0%, #0F766E 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(15, 118, 110, 0.18);
+}
+
+.catalog-banner-left h3 {
+  margin: 0 0 3px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.catalog-banner-left p {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.catalog-banner-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.catalog-stat-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 8px 13px;
+}
+
+.catalog-stat-chip span {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+}
+
+.catalog-stat-chip strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.catalog-banner .btn-primary-action {
+  background: #ffffff !important;
+  color: #0F766E !important;
+  border: none !important;
+  font-weight: 750 !important;
+}
+
+/* 7. Customers: Directory & Receivables Bar */
+.customers-directory-bar {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.2fr) minmax(240px, 1.4fr) auto;
+  gap: 16px;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #C7D2FE;
+  border-left: 5px solid #4338CA;
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 14px rgba(67, 56, 202, 0.07);
+}
+
+.cdb-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4338CA;
+  margin-bottom: 3px;
+}
+
+.cdb-left h3 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.cdb-left p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.cdb-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cdb-kpi {
+  background: #EEF2FF;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.cdb-kpi span {
+  display: block;
+  font-size: 11px;
+  color: #3730A3;
+  font-weight: 600;
+}
+
+.cdb-kpi strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.cdb-kpi.due strong {
+  color: #DC2626;
+}
+
+/* 8. Payments: Net Cash Flow Hero */
+.payments-cashflow-hero {
+  background: linear-gradient(135deg, #090B1A 0%, #065F46 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(5, 150, 105, 0.18);
+}
+
+.pch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pch-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6EE7B7;
+  margin-bottom: 3px;
+}
+
+.pch-top h3 {
+  margin: 0 0 2px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.pch-top p {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.pch-actions .btn-secondary-action {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+.pch-actions .btn-primary-action {
+  background: #ffffff !important;
+  color: #065F46 !important;
+  border: none !important;
+  font-weight: 750 !important;
+}
+
+.pch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pch-tile {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+
+.pch-tile span {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.pch-tile strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.pch-tile small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.purchase-modal * {
+  box-sizing: border-box;
+}
+
+@media (max-width: 960px) {
+  .customers-directory-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cdb-kpis,
+  .pch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 
 
 
