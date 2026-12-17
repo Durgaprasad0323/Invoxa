@@ -350,24 +350,36 @@ export default function CreditNotesView({
 
   return (
     <div className="workspace-view-container credit-note-page">
-      <div className="table-controls-bar">
-        <div>
-          <h3>Credit Notes</h3>
-          <p className="section-subtext">Sales returns and customer credits.</p>
-        </div>
-        <button className="primary-create-btn" onClick={openCreateForm}>+ New Credit Note</button>
-      </div>
-
       {error && <div className="credit-note-alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
       {storageMessage && <div className="credit-note-save-message">{storageMessage}</div>}
 
-      <div className="metrics-row">
-        <div className="metric-card"><span className="metric-label">Notes</span><span className="metric-value">{notes.length}</span><span className="metric-sub">Issued</span></div>
-        <div className="metric-card"><span className="metric-label">Credited</span><span className="metric-value">{formatINR(aggregate.total)}</span><span className="metric-sub">Total value</span></div>
-        <div className="metric-card"><span className="metric-label">Available</span><span className="metric-value">{formatINR(aggregate.available)}</span><span className="metric-sub">Usable on invoices</span></div>
-      </div>
+      <div className="cn-split-dashboard">
+        <aside className="cn-summary-rail">
+          <div className="cn-rail-hero">
+            <span className="cn-rail-eyebrow">Sales Returns</span>
+            <h3>Credit Notes</h3>
+            <p>Issue return credits &amp; adjust customer balances.</p>
+            <button className="primary-create-btn cn-rail-cta" onClick={openCreateForm}>+ New Credit Note</button>
+          </div>
 
-      <div className="table-wrapper credit-note-table-wrap">
+          <div className="cn-stat-stack">
+            <div className="cn-stat-item">
+              <span>Notes Issued</span>
+              <strong>{notes.length}</strong>
+            </div>
+            <div className="cn-stat-item">
+              <span>Total Credited</span>
+              <strong>{formatINR(aggregate.total)}</strong>
+            </div>
+            <div className="cn-stat-item highlight">
+              <span>Usable Customer Credit</span>
+              <strong>{formatINR(aggregate.available)}</strong>
+            </div>
+          </div>
+        </aside>
+
+        <div className="cn-register-main">
+          <div className="table-wrapper credit-note-table-wrap">
         <table className="swipe-table">
           <thead><tr><th>Credit note</th><th>Date</th><th>Customer</th><th>Against invoice</th><th>Reason</th><th>Credit amount</th><th>Status</th><th className="actions-header">Actions</th></tr></thead>
           <tbody>
@@ -398,6 +410,8 @@ export default function CreditNotesView({
             ))}
           </tbody>
         </table>
+      </div>
+        </div>
       </div>
 
       {showModal && (

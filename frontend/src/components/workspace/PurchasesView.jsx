@@ -419,24 +419,43 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
     }
   }
 
+  const paidPct = totalPurchases > 0 ? Math.min(100, Math.round(((totalPurchases - pendingPayables) / totalPurchases) * 100)) : 100
+
   return (
     <div className="workspace-view-container purchases-page">
-      <div className="table-controls-bar purchases-heading">
-        <div>
-          <h3>Purchases</h3>
-          <p className="section-subtext">Supplier bills, stock receipts, and payouts.</p>
+      <div className="purchases-payables-strip">
+        <div className="pps-left">
+          <span className="pps-eyebrow">Procurement &amp; ITC</span>
+          <h3>Supplier Bills &amp; Payables</h3>
+          <div className="pps-progress-wrap">
+            <div className="pps-progress-head">
+              <span>Settled {paidPct}%</span>
+              <span>Due {formatINR(pendingPayables)}</span>
+            </div>
+            <div className="pps-progress-track">
+              <div className="pps-progress-fill" style={{ width: `${paidPct}%` }} />
+            </div>
+          </div>
         </div>
-        <button className="btn-primary-action" type="button" onClick={openNewForm} disabled={loading || Boolean(loadError)}>+ Add Purchase</button>
+        <div className="pps-kpis">
+          <div className="pps-kpi">
+            <span>Total Purchases</span>
+            <strong>{formatINR(totalPurchases)}</strong>
+          </div>
+          <div className="pps-kpi itc">
+            <span>GST Input Credit</span>
+            <strong>{formatINR(totalITC)}</strong>
+          </div>
+          <div className="pps-kpi due">
+            <span>Payables Due</span>
+            <strong>{formatINR(pendingPayables)}</strong>
+          </div>
+        </div>
+        <button className="btn-primary-action pps-cta" type="button" onClick={openNewForm} disabled={loading || Boolean(loadError)}>+ Add Purchase</button>
       </div>
 
       {loadError && <p className="purchase-form-error" role="alert">{loadError} Refresh the page after your connection is restored.</p>}
       {feedback && <p className="purchase-feedback" role="status">{feedback}</p>}
-
-      <div className="metrics-row purchases-metrics">
-        <div className="metric-card"><span className="metric-label">Total Purchases</span><span className="metric-value">{formatINR(totalPurchases)}</span></div>
-        <div className="metric-card"><span className="metric-label">Input Tax Credit</span><span className="metric-value purchases-itc-value">{formatINR(totalITC)}</span></div>
-        <div className="metric-card"><span className="metric-label">Outstanding Payables</span><span className="metric-value purchases-due-value">{formatINR(pendingPayables)}</span></div>
-      </div>
 
       <div className="purchases-toolbar">
         <div className="tab-filters" role="group" aria-label="Filter purchases by payment status">

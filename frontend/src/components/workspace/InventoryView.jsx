@@ -74,11 +74,23 @@ export default function InventoryView({ products = [], onUpdateProduct, onOpenPr
 
   return (
     <div className="workspace-view-container inventory-page">
-      <div className="table-controls-bar purchases-heading"><div><h3>Inventory</h3><p className="section-subtext">Stock levels, adjustments, and alerts.</p></div><button type="button" className="btn-primary-action" onClick={onOpenProducts}>Manage Products</button></div>
-      <div className="metrics-row purchases-metrics">
-        <div className="metric-card"><span className="metric-label">Tracked Items</span><span className="metric-value">{items.length}</span></div>
-        <div className="metric-card"><span className="metric-label">Stock Cost Value</span><span className="metric-value">{formatINR(stockValue)}</span></div>
-        <div className="metric-card"><span className="metric-label">Low / Out of Stock</span><span className={`metric-value ${lowStockCount ? 'purchases-due-value' : 'purchases-itc-value'}`}>{lowStockCount}</span></div>
+      <div className="inventory-health-banner">
+        <div className="ihb-info">
+          <span className="ihb-eyebrow">Warehouse Ledger</span>
+          <h3>Inventory &amp; Stock Health</h3>
+          <p>{items.length} tracked SKUs · Valuation {formatINR(stockValue)}</p>
+        </div>
+        <div className="ihb-status-pills">
+          <div className="ihb-pill">
+            <span>Valuation</span>
+            <strong>{formatINR(stockValue)}</strong>
+          </div>
+          <div className={`ihb-pill ${lowStockCount ? 'alert' : 'healthy'}`}>
+            <span>Low / Out of Stock</span>
+            <strong>{lowStockCount}</strong>
+          </div>
+          <button type="button" className="btn-primary-action" onClick={onOpenProducts}>Manage Products</button>
+        </div>
       </div>
       <div className="purchases-toolbar"><div className="tab-filters" role="group" aria-label="Filter inventory">{['All stock', 'Low stock', 'Out of stock'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div><span className="purchases-count">{visible.length} tracked {visible.length === 1 ? 'item' : 'items'}</span></div>
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}

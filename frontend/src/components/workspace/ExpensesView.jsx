@@ -366,22 +366,65 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
     }
   }
 
+  const topCategories = Object.entries(
+    expenses.reduce((acc, exp) => {
+      const key = exp.category || 'General'
+      acc[key] = (acc[key] || 0) + getTotal(exp)
+      return acc
+    }, {})
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+
   return (
     <div className="workspace-view-container expenses-page">
-      <div className="table-controls-bar purchases-heading">
-        <div><h3>Expenses</h3><p className="section-subtext">Business expenses, GST, and receipts.</p></div>
-        <button type="button" className="btn-primary-action" onClick={openNew} disabled={loading || Boolean(loadError)}>+ Add Expense</button>
+      <div className="expenses-overview-grid">
+        <div className="expenses-hero-card">
+          <div className="expenses-hero-top">
+            <div>
+              <span className="expenses-eyebrow">Operating Spend</span>
+              <h3>Expenses</h3>
+            </div>
+            <button type="button" className="btn-primary-action" onClick={openNew} disabled={loading || Boolean(loadError)}>+ Add Expense</button>
+          </div>
+          <div className="expenses-hero-stats">
+            <div><span>Total Spend</span><strong>{formatINR(total)}</strong></div>
+            <div><span>GST Recorded</span><strong className="purchases-itc-value">{formatINR(gstRecorded)}</strong></div>
+            <div><span>Unpaid</span><strong className="purchases-due-value">{formatINR(pending)}</strong></div>
+          </div>
+        </div>
+
+        <div className="expenses-category-card">
+          <div className="expenses-cat-head">
+            <span>Top Spend Categories</span>
+            <small>{expenses.length} entries</small>
+          </div>
+          {topCategories.length === 0 ? (
+            <p className="expenses-cat-empty">Add an expense to see your category breakdown.</p>
+          ) : (
+            <div className="expenses-cat-list">
+              {topCategories.map(([cat, amount]) => {
+                const pct = total > 0 ? Math.round((amount / total) * 100) : 0
+                return (
+                  <div key={cat} className="expenses-cat-row">
+                    <div className="expenses-cat-meta">
+                      <span>{cat}</span>
+                      <strong>{formatINR(amount)}</strong>
+                    </div>
+                    <div className="expenses-cat-bar">
+                      <div style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {loading && <p className="purchase-feedback" role="status">Loading expenses from your account…</p>}
       {loadError && <p className="purchase-form-error" role="alert">{loadError} Refresh the page after the connection is restored.</p>}
       {feedback && <p className="purchase-feedback" role="status">{feedback}</p>}
-
-      <div className="metrics-row purchases-metrics">
-        <div className="metric-card"><span className="metric-label">Total Expenses</span><span className="metric-value">{formatINR(total)}</span></div>
-        <div className="metric-card"><span className="metric-label">GST Recorded</span><span className="metric-value purchases-itc-value">{formatINR(gstRecorded)}</span></div>
-        <div className="metric-card"><span className="metric-label">Outstanding Expenses</span><span className="metric-value purchases-due-value">{formatINR(pending)}</span></div>
-      </div>
 
       <div className="purchases-toolbar">
         <div className="tab-filters" role="group" aria-label="Filter expenses by payment status">

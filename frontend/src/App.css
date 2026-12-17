@@ -8541,6 +8541,469 @@ code {
   background: linear-gradient(135deg, #090B1A 0%, var(--feature-accent) 100%) !important;
 }
 
+/* ---- DISTINCT DASHBOARD LAYOUTS PER FEATURE ---- */
+/* 1. Credit Notes: 2-Column Split Rail + Register */
+.cn-split-dashboard {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.cn-summary-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 16px;
+}
+
+.cn-rail-hero {
+  background: linear-gradient(145deg, #090B1A 0%, #9F1239 100%);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 8px 24px rgba(159, 18, 57, 0.18);
+}
+
+.cn-rail-eyebrow,
+.quote-eyebrow,
+.pps-eyebrow,
+.expenses-eyebrow,
+.ihb-eyebrow {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+
+.cn-rail-hero h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.cn-rail-hero p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.45;
+}
+
+.cn-rail-cta {
+  width: 100%;
+  background: #ffffff !important;
+  color: #9F1239 !important;
+  font-weight: 750 !important;
+}
+
+.cn-stat-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cn-stat-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #E11D48;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cn-stat-item span {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.cn-stat-item strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.cn-stat-item.highlight {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+}
+
+.cn-register-main {
+  min-width: 0;
+}
+
+/* 2. Quotations: Sales Pipeline Funnel Banner */
+.quote-pipeline-banner {
+  background: linear-gradient(135deg, #090B1A 0%, #4C1D95 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(76, 29, 149, 0.18);
+}
+
+.quote-pipeline-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.quote-pipeline-copy h3 {
+  margin: 0 0 2px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.quote-pipeline-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.quote-pipeline-banner .primary-create-btn {
+  background: #ffffff !important;
+  color: #4C1D95 !important;
+}
+
+.quote-funnel-strip {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.quote-funnel-stat span {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 600;
+}
+
+.quote-funnel-stat strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.quote-funnel-meter-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.quote-funnel-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.quote-funnel-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #A78BFA, #22D3EE);
+}
+
+/* 3. Purchases: Payables Health Strip */
+.purchases-payables-strip {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(260px, 1.5fr) auto;
+  gap: 16px;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #FDE68A;
+  border-left: 5px solid #D97706;
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.08);
+}
+
+.pps-eyebrow {
+  color: #B45309;
+}
+
+.pps-left h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.pps-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 5px;
+}
+
+.pps-progress-track {
+  height: 7px;
+  background: #FEF3C7;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pps-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #F59E0B, #10B981);
+  border-radius: 999px;
+}
+
+.pps-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pps-kpi {
+  background: #FFFBEB;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pps-kpi span {
+  display: block;
+  font-size: 11px;
+  color: #78350F;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.pps-kpi strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pps-kpi.itc strong { color: #059669; }
+.pps-kpi.due strong { color: #DC2626; }
+
+/* 4. Expenses: Spend & Category Breakdown Dual Card */
+.expenses-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.expenses-hero-card,
+.expenses-category-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.expenses-hero-card {
+  border-top: 4px solid #DC2626;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.expenses-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.expenses-eyebrow {
+  color: #DC2626;
+}
+
+.expenses-hero-top h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.expenses-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.expenses-hero-stats span {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.expenses-hero-stats strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.expenses-cat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 10px;
+}
+
+.expenses-cat-head small {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.expenses-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expenses-cat-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 3px;
+  color: #334155;
+}
+
+.expenses-cat-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: #FEF2F2;
+  overflow: hidden;
+}
+
+.expenses-cat-bar > div {
+  height: 100%;
+  background: #DC2626;
+  border-radius: 999px;
+}
+
+.expenses-cat-empty {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+/* 5. Inventory: Warehouse Health Banner */
+.inventory-health-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #F0FDF4 0%, #FFFFFF 65%);
+  border: 1px solid #BBF7D0;
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+
+.ihb-eyebrow {
+  color: #15803D;
+}
+
+.ihb-info h3 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.ihb-info p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.ihb-status-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ihb-pill {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.ihb-pill span {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ihb-pill strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ihb-pill.alert {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.ihb-pill.alert strong {
+  color: #DC2626;
+}
+
+.ihb-pill.healthy strong {
+  color: #16A34A;
+}
+
+@media (max-width: 960px) {
+  .cn-split-dashboard,
+  .purchases-payables-strip,
+  .expenses-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cn-summary-rail {
+    position: static;
+  }
+
+  .quote-funnel-strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pps-kpis,
+  .expenses-hero-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
 
 
 

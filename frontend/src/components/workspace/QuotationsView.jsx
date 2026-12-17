@@ -60,35 +60,41 @@ export default function QuotationsView({
     window.open(url, '_blank')
   }
 
+  const conversionRate = quotations.length > 0 ? Math.round((totals.convertedCount / quotations.length) * 100) : 0
+
   return (
-    <div className="workspace-view-container">
-      {/* Metrics Row */}
-      <div className="metrics-grid">
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">TOTAL QUOTATIONS</span>
-            <span className="metric-icon"><Icon name="fileText" /></span>
+    <div className="workspace-view-container quotations-dashboard">
+      {/* Pipeline Funnel Banner */}
+      <div className="quote-pipeline-banner">
+        <div className="quote-pipeline-main">
+          <div className="quote-pipeline-copy">
+            <span className="quote-eyebrow">Sales Pipeline</span>
+            <h3>Quotations &amp; Estimates</h3>
+            <p>{quotations.length} total quotes · {totals.openCount} open ({formatINR(totals.openValue)})</p>
           </div>
-          <div className="metric-value">{formatINR(totals.totalValue)}</div>
-          <span className="metric-sub">{quotations.length} quotes</span>
+          <button className="primary-create-btn" onClick={onNewQuotation}>
+            + New Quote
+          </button>
         </div>
 
-        <div className="metric-card pending-metric">
-          <div className="metric-header">
-            <span className="metric-title">OPEN</span>
-            <span className="metric-icon"><Icon name="clock" /></span>
+        <div className="quote-funnel-strip">
+          <div className="quote-funnel-stat">
+            <span>Pipeline Value</span>
+            <strong>{formatINR(totals.totalValue)}</strong>
           </div>
-          <div className="metric-value">{formatINR(totals.openValue)}</div>
-          <span className="metric-sub">{totals.openCount} pending</span>
-        </div>
-
-        <div className="metric-card paid-metric">
-          <div className="metric-header">
-            <span className="metric-title">CONVERTED</span>
-            <span className="metric-icon"><Icon name="checkCircle" /></span>
+          <div className="quote-funnel-meter">
+            <div className="quote-funnel-meter-head">
+              <span>Conversion Rate</span>
+              <strong>{conversionRate}% ({totals.convertedCount}/{quotations.length})</strong>
+            </div>
+            <div className="quote-funnel-track">
+              <div className="quote-funnel-fill" style={{ width: `${conversionRate}%` }} />
+            </div>
           </div>
-          <div className="metric-value">{totals.convertedCount}</div>
-          <span className="metric-sub">Converted to invoices</span>
+          <div className="quote-funnel-stat">
+            <span>Open Pending</span>
+            <strong>{formatINR(totals.openValue)}</strong>
+          </div>
         </div>
       </div>
 
@@ -114,10 +120,6 @@ export default function QuotationsView({
             Converted ({totals.convertedCount})
           </button>
         </div>
-
-        <button className="primary-create-btn" onClick={onNewQuotation}>
-          + New Quote
-        </button>
       </div>
 
       {/* Quotes Table */}
