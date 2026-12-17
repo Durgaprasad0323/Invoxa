@@ -15,6 +15,17 @@ export default function WorkspaceSidebar({
   onCloseMobile
 }) {
   const [salesOpen, setSalesOpen] = useState(true)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('krinvoice_sidebar_collapsed') === '1' } catch { return false }
+  })
+
+  const toggleCollapsed = () => {
+    setCollapsed(prev => {
+      const next = !prev
+      try { localStorage.setItem('krinvoice_sidebar_collapsed', next ? '1' : '0') } catch {}
+      return next
+    })
+  }
 
   const companyDisplayName = businessProfile?.name || currentUser?.companyName || currentUser?.name || 'My Company'
   const userInitials = (currentUser?.name || companyDisplayName || 'ME')
@@ -31,11 +42,20 @@ export default function WorkspaceSidebar({
   }
 
   return (
-    <aside className={`swipe-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+    <aside className={`swipe-sidebar ${mobileOpen ? 'mobile-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       {/* Brand & Company Switcher */}
       <div className="swipe-sidebar-header">
         <div className="sidebar-krin-brand">
-          <KrinvoiceLogo size={22} />
+          <KrinvoiceLogo size={20} showText={!collapsed} />
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleCollapsed}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <Icon name={collapsed ? 'menu' : 'arrowLeft'} size={14} />
+          </button>
         </div>
         <div className="company-badge-row">
           <div className="company-avatar">{userInitials}</div>

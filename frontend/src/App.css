@@ -9496,67 +9496,148 @@ code {
   }
 }
 
-/* ---- CLEAN, SPACIOUS SIDEBAR POLISH ---- */
+/* ---- SLIM, COLLAPSIBLE SIDEBAR ---- */
 @media (min-width: 769px) {
   .swipe-sidebar {
-    width: 244px !important;
-    min-width: 244px !important;
+    width: 198px !important;
+    min-width: 198px !important;
+    transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), min-width 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .swipe-sidebar.is-collapsed {
+    width: 66px !important;
+    min-width: 66px !important;
   }
 }
 
 .swipe-sidebar-header {
-  padding: 16px 14px 14px !important;
+  padding: 12px 10px 10px !important;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+}
+
+.sidebar-krin-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sidebar-collapse-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: all 0.15s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  background: #EEF2FF;
+  border-color: #C7D2FE;
+  color: #4F46E5;
 }
 
 .company-badge-row {
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 9px 10px;
+  border-radius: 10px;
+  padding: 7px 8px;
 }
 
 .company-avatar {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 12px !important;
+  flex: 0 0 auto;
   background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
   box-shadow: 0 3px 10px rgba(79, 70, 229, 0.22);
 }
 
 .swipe-nav-list {
-  padding: 12px 10px !important;
-  gap: 4px !important;
+  padding: 8px 8px !important;
+  gap: 2px !important;
 }
 
 .swipe-sidebar .nav-item {
-  padding: 9px 10px !important;
-  font-size: 13.5px !important;
+  padding: 7px 8px !important;
+  font-size: 12.5px !important;
+}
+
+.swipe-sidebar .nav-icon {
+  width: 24px !important;
+  height: 24px !important;
 }
 
 .swipe-sidebar .nav-submenu {
-  margin-top: 3px;
-  margin-bottom: 4px;
-  padding-left: 14px;
+  margin-top: 2px;
+  margin-bottom: 3px;
+  padding-left: 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .swipe-sidebar .submenu-item {
-  padding: 7px 10px !important;
-  font-size: 13px !important;
+  padding: 6px 8px !important;
+  font-size: 12px !important;
 }
 
 .swipe-sidebar-footer {
-  padding: 10px 10px 12px !important;
+  padding: 8px !important;
   border-top: 1px solid #E2E8F0 !important;
-  gap: 8px !important;
+  gap: 6px !important;
 }
 
 .sidebar-footer-actions {
   display: grid !important;
   grid-template-columns: 1fr 1fr;
-  gap: 6px !important;
+  gap: 5px !important;
+}
+
+@media (min-width: 769px) {
+  .swipe-sidebar.is-collapsed .sidebar-krin-brand {
+    justify-content: center;
+  }
+
+  .swipe-sidebar.is-collapsed .krin-logo {
+    display: none;
+  }
+
+  .swipe-sidebar.is-collapsed .company-info,
+  .swipe-sidebar.is-collapsed .nav-label,
+  .swipe-sidebar.is-collapsed .submenu-caret,
+  .swipe-sidebar.is-collapsed .item-counter,
+  .swipe-sidebar.is-collapsed .badge-pill,
+  .swipe-sidebar.is-collapsed .nav-submenu {
+    display: none !important;
+  }
+
+  .swipe-sidebar.is-collapsed .company-badge-row {
+    justify-content: center;
+    padding: 6px;
+  }
+
+  .swipe-sidebar.is-collapsed .nav-item {
+    justify-content: center;
+    padding: 8px !important;
+  }
+
+  .swipe-sidebar.is-collapsed .sidebar-footer-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .swipe-sidebar.is-collapsed .back-website-btn {
+    font-size: 0;
+    padding: 8px;
+    justify-content: center;
+  }
 }
 
 
