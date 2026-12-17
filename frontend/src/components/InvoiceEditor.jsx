@@ -905,6 +905,15 @@ export default function InvoiceEditor({
                     onChange={(e) => handleDueDateChange(e.target.value)}
                   />
                 </div>
+                <div className="form-field">
+                  <label>PO / Reference No.</label>
+                  <input
+                    type="text"
+                    placeholder="Optional"
+                    value={currentInvoice.poNumber || ''}
+                    onChange={(e) => handleFieldChange(null, 'poNumber', e.target.value)}
+                  />
+                </div>
               </div>
 
               {documentType === 'invoice' && (
@@ -975,6 +984,36 @@ export default function InvoiceEditor({
                     value={currentInvoice.seller?.city || ''}
                     onChange={(e) => handleFieldChange('seller', 'city', e.target.value)}
                     placeholder="City, State"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row three-col" style={{ marginTop: '10px' }}>
+                <div className="form-field">
+                  <label>Business Phone</label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. +91 98765 43210"
+                    value={currentInvoice.seller?.phone || ''}
+                    onChange={(e) => handleFieldChange('seller', 'phone', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Business Email</label>
+                  <input
+                    type="email"
+                    placeholder="billing@company.com"
+                    value={currentInvoice.seller?.email || ''}
+                    onChange={(e) => handleFieldChange('seller', 'email', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Business PAN</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. AABCS1429R"
+                    value={currentInvoice.seller?.pan || ''}
+                    onChange={(e) => handleFieldChange('seller', 'pan', e.target.value)}
                   />
                 </div>
               </div>

@@ -79,15 +79,16 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       return invoice.renderedHtml
     }
 
+    const hidden = invoice?.hiddenSections || {}
     const opts = {
       l: selectedLayout,
       out: selectedLayout === 'phone' ? 'phone' : selectedLayout === 'thermal' ? 'thermal' : 'a4',
       paper: paperTexture,
-      stamp: invoice.stampStyle !== undefined ? invoice.stampStyle : stampActive,
-      sig: invoice.sigType || 'script',
-      sigImg: invoice.sigImgData || null,
-      logoImg: invoice.logoImgUrl || null,
-      qrImg: invoice.paymentDetails?.upiQrUrl || invoice.upiQrUrl || null,
+      stamp: hidden.branding ? 'off' : (invoice.stampStyle !== undefined ? invoice.stampStyle : stampActive),
+      sig: hidden.branding ? 'none' : (invoice.sigType || 'script'),
+      sigImg: hidden.branding ? null : (invoice.sigImgData || null),
+      logoImg: hidden.branding ? null : (invoice.logoImgUrl || null),
+      qrImg: hidden.bankUpi ? null : (invoice.paymentDetails?.upiQrUrl || invoice.upiQrUrl || null),
       reviewQrImg: invoice.reviewQrUrl || null,
       msg: invoice.reviewQrUrl ? 'review' : 'none',
       msgText: 'Loved our work? Scan to rate us on Google',
@@ -101,7 +102,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       paidAmount: amountPaid,
       balanceDue: invoiceBalanceDue,
       highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null,
-      seal: invoice.verifiedSeal !== undefined ? invoice.verifiedSeal : true
+      seal: hidden.branding ? false : (invoice.verifiedSeal !== undefined ? invoice.verifiedSeal : true)
     }
     return render(engineTemplate, opts)
   }
