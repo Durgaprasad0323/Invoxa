@@ -21,7 +21,8 @@ import {
   fmtOf,
   render,
   msgDefault,
-  INVOICE_RENDER_VERSION
+  INVOICE_RENDER_VERSION,
+  getGstStateCode
 } from '../utils/engineRenderer'
 import { addFreeInvoiceWatermark } from '../utils/invoiceWatermark'
 import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
@@ -49,6 +50,7 @@ export default function TemplateMixer({
   invoiceToEdit,
   onClearEditInvoice,
   onSaveInvoice,
+  onStyleChange,
   onNavigateToInvoices,
   isPro = false,
   onUpgrade,
@@ -147,7 +149,7 @@ export default function TemplateMixer({
   const [cuIfsc, setCuIfsc] = useState(businessProfile.ifsc ?? initialStyleObj.bank?.[2] ?? '')
   const [cuUpi, setCuUpi] = useState(businessProfile.upiId ?? initialStyleObj.upi ?? '')
   const [cuItems, setCuItems] = useState(() => getCustomizerItems(initialStyleObj))
-  const [cuAdv, setCuAdv] = useState(initialStyleObj.adv !== undefined ? initialStyleObj.adv : 30000)
+  const [cuAdv, setCuAdv] = useState(invoiceToEdit ? (invoiceToEdit.advancePaid ?? 0) : (initialStyleObj.adv !== undefined ? initialStyleObj.adv : 0))
   const [customPreviewHtml, setCustomPreviewHtml] = useState(null)
   const [zoomMode, setZoomMode] = useState('fit')
   const [cuNotes, setCuNotes] = useState(
@@ -315,18 +317,27 @@ export default function TemplateMixer({
         setCuItems(getCustomizerItems(s))
       }
 
+      setCuInter(Boolean(inv.isInterState))
+      const resolvedState = inv.client?.state || inv.seller?.state || ''
+      if (resolvedState) {
+        const code = getGstStateCode(resolvedState, inv.client?.gstin)
+        setCuPos(code ? `${resolvedState} (${code})` : resolvedState)
+      }
+
       if (inv.advancePaid !== undefined) {
         setCuAdv(inv.advancePaid)
       } else if (s.adv !== undefined) {
         setCuAdv(s.adv)
+      } else {
+        setCuAdv(0)
       }
 
       if (inv.renderedHtml && inv.renderedHtmlVersion >= INVOICE_RENDER_VERSION) {
         setCustomPreviewHtml(inv.renderedHtml)
       }
 
-      if (inv.notes) {
-        setCuNotes(Array.isArray(inv.notes) ? inv.notes.join('\n') : inv.notes)
+      if (inv.notes !== undefined) {
+        setCuNotes(Array.isArray(inv.notes) ? inv.notes.join('\n') : (inv.notes || ''))
       }
 
       if (bizName) {
@@ -348,6 +359,35 @@ export default function TemplateMixer({
       setVerifiedSeal(initialStyleObj.seal !== undefined ? initialStyleObj.seal : true)
     }
   }, [invoiceToEdit?.id, businessProfile])
+
+  const styleSyncMountedRef = useRef(false)
+  useEffect(() => {
+    if (!styleSyncMountedRef.current) {
+      styleSyncMountedRef.current = true
+      return
+    }
+    if (!onStyleChange) return
+    const fp = fontPairIdx !== '' && FONTPAIRS[Number(fontPairIdx)] ? FONTPAIRS[Number(fontPairIdx)] : null
+    onStyleChange({
+      layout,
+      artStyle: brandArt,
+      paperTexture: paperFinish,
+      stampActive: stampStyle,
+      stampStyle,
+      sigType,
+      verifiedSeal,
+      themeColor: activePalette?.acc || undefined,
+      templateStyle: {
+        id: currentStyleId,
+        ...(activePalette ? { acc: activePalette.acc, acc2: activePalette.acc2, soft: activePalette.soft, ink: activePalette.ink } : {}),
+        ...(fp ? { fd: fp.fd, fb: fp.fb, fn: fp.fn } : {}),
+        art: brandArt,
+        stamp: stampStyle,
+        sig: sigType,
+        seal: verifiedSeal
+      }
+    })
+  }, [layout, activePalette, paperFinish, brandArt, stampStyle, sigType, verifiedSeal, fontPairIdx, currentStyleId])
 
   const paymentInvoice = savedInvoiceOverride?.id === invoiceToEdit?.id ? savedInvoiceOverride : invoiceToEdit
 

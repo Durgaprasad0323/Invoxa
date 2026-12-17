@@ -887,6 +887,28 @@ export const render = (t, o = {}) => {
   return renderA4(t, o);
 };
 
+const INDIAN_GST_STATE_CODES = {
+  'jammu and kashmir': '01', 'jammu & kashmir': '01', 'himachal pradesh': '02',
+  'punjab': '03', 'chandigarh': '04', 'uttarakhand': '05', 'haryana': '06',
+  'delhi': '07', 'new delhi': '07', 'nct of delhi': '07', 'rajasthan': '08',
+  'uttar pradesh': '09', 'bihar': '10', 'sikkim': '11', 'arunachal pradesh': '12',
+  'nagaland': '13', 'manipur': '14', 'mizoram': '15', 'tripura': '16',
+  'meghalaya': '17', 'assam': '18', 'west bengal': '19', 'jharkhand': '20',
+  'odisha': '21', 'orissa': '21', 'chhattisgarh': '22', 'madhya pradesh': '23',
+  'gujarat': '24', 'daman and diu': '25', 'dadra and nagar haveli': '26',
+  'dadra and nagar haveli and daman and diu': '26', 'maharashtra': '27',
+  'andhra pradesh': '37', 'karnataka': '29', 'goa': '30', 'lakshadweep': '31',
+  'kerala': '32', 'tamil nadu': '33', 'puducherry': '34', 'pondicherry': '34',
+  'andaman and nicobar islands': '35', 'telangana': '36', 'ladakh': '38'
+};
+
+export function getGstStateCode(stateName, gstin) {
+  const gstinMatch = String(gstin || '').trim().match(/^(\d{2})/);
+  if (gstinMatch) return gstinMatch[1];
+  const key = String(stateName || '').trim().toLowerCase();
+  return INDIAN_GST_STATE_CODES[key] || '';
+}
+
 /* Bridge from Invoxa Invoice object to Engine Template data format */
 export function invoxaInvoiceToEngineTemplate(inv) {
   if (!inv) return STYLES[0];
@@ -908,6 +930,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
   const sellerState = seller.state || tpl.state || "Maharashtra";
   const clientState = client.state || tpl.cstate || sellerState;
   const intra = sellerState.toLowerCase() === clientState.toLowerCase();
+  const posCode = getGstStateCode(clientState, client.gstin);
 
   const isCustomBiz = !!(seller.name) && seller.name !== "Sharma Interiors" && seller.name !== "Iyer & Associates";
   const templateKey = isCustomBiz ? "studio" : (tpl.id || inv.templateId || "studio");
@@ -951,7 +974,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     ids: seller.pan ? "PAN " + seller.pan : "",
     city: [seller.address, seller.city, seller.state].filter(Boolean).join(", ") || tpl.city || "",
     gstin: seller.gstin || tpl.gstin || "",
-    pos: `${clientState} (${client.pincode ? client.pincode.slice(0, 2) : '27'})`,
+    pos: posCode ? `${clientState} (${posCode})` : clientState,
     fd: tpl.fd || "Fraunces",
     fb: tpl.fb || "Manrope",
     fn: tpl.fn || "IBM Plex Mono",
@@ -971,7 +994,9 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     invoiceNumber: inv.invoiceNumber || inv.quoteNumber || tpl.invoiceNumber || "INV-2026-001",
     invoiceDate: inv.invoiceDate || inv.quoteDate || tpl.invoiceDate || new Date().toISOString().split('T')[0],
     dueDate: inv.dueDate || inv.validUntil || tpl.dueDate || new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-    po: tpl.po || inv.poNumber || "WO-2026-118",
+    po: inv.poNumber || tpl.po || "",
+    notes: inv.notes ? (Array.isArray(inv.notes) ? inv.notes : String(inv.notes).split('\n').filter(Boolean)) : (isCustomBiz ? undefined : tpl.notes),
+    terms: inv.terms || (isCustomBiz ? undefined : tpl.terms),
     adv: parseFloat(Number(inv.customerCreditApplied) > 0 ? inv.customerCreditApplied : (tpl.adv !== undefined ? tpl.adv : (inv.advancePaid || 0))),
     advLbl: Number(inv.customerCreditApplied) > 0 ? "Customer credit applied" : (tpl.advLbl || "Advance received"),
     board: tpl.board,

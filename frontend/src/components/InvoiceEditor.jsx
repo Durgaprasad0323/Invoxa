@@ -780,6 +780,16 @@ export default function InvoiceEditor({
             invoiceToEdit={currentInvoice}
             onClearEditInvoice={() => setEditorMode('form')}
             onSaveInvoice={onSave}
+            onStyleChange={(stylePatch) => {
+              setCurrentInvoice(prev => ({
+                ...prev,
+                ...stylePatch,
+                templateStyle: {
+                  ...(prev.templateStyle || {}),
+                  ...(stylePatch.templateStyle || {})
+                }
+              }))
+            }}
             onNavigateToInvoices={(docType) => onViewInvoices?.({ docType: docType || documentType })}
             isPro={isPro}
             onUpgrade={onUpgrade}
