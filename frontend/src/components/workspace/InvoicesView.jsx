@@ -210,35 +210,52 @@ export default function InvoicesView({
     window.open(url, '_blank')
   }
 
+  const collectionPct = totals.totalSales > 0 ? Math.min(100, Math.round((totals.paidAmount / totals.totalSales) * 100)) : 0
+
   return (
-    <div className="workspace-view-container">
-      {/* Financial Metrics Cards */}
-      <div className="metrics-grid">
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">TOTAL SALES</span>
-            <span className="metric-icon"><Icon name="wallet" /></span>
+    <div className="workspace-view-container invoices-dashboard">
+      {/* Billing Command Center */}
+      <div className="inv-command-hero">
+        <div className="inv-command-top">
+          <div className="inv-command-copy">
+            <span className="inv-command-eyebrow">Billing Command Center</span>
+            <div className="inv-command-amount-row">
+              <h3>{formatINR(totals.totalSales)}</h3>
+              <span className="inv-command-badge">{invoices.length} invoices</span>
+            </div>
+            <div className="inv-collection-meter">
+              <div className="inv-collection-head">
+                <span>Collected {collectionPct}%</span>
+                <span>Pending {formatINR(totals.unpaidAmount)}</span>
+              </div>
+              <div className="inv-collection-track">
+                <div className="inv-collection-fill" style={{ width: `${collectionPct}%` }} />
+              </div>
+            </div>
           </div>
-          <div className="metric-value">{formatINR(totals.totalSales)}</div>
-          <span className="metric-sub">{invoices.length} invoices</span>
-        </div>
 
-        <div className="metric-card paid-metric">
-          <div className="metric-header">
-            <span className="metric-title">COLLECTED</span>
-            <span className="metric-icon"><Icon name="checkCircle" /></span>
+          <div className="inv-command-right">
+            <div className="inv-command-tiles">
+              <div className="inv-command-tile paid">
+                <span>Collected</span>
+                <strong>{formatINR(totals.paidAmount)}</strong>
+                <small>{totals.paidCount} paid</small>
+              </div>
+              <div className="inv-command-tile pending">
+                <span>Pending Due</span>
+                <strong>{formatINR(totals.unpaidAmount)}</strong>
+                <small>{totals.unpaidCount} open</small>
+              </div>
+              <div className="inv-command-tile overdue">
+                <span>Overdue</span>
+                <strong>{totals.overdueCount}</strong>
+                <small>Need follow-up</small>
+              </div>
+            </div>
+            <button className="primary-create-btn inv-hero-cta" onClick={() => onNewInvoice && onNewInvoice()}>
+              + New Invoice
+            </button>
           </div>
-          <div className="metric-value">{formatINR(totals.paidAmount)}</div>
-          <span className="metric-sub">{totals.paidCount} paid</span>
-        </div>
-
-        <div className="metric-card pending-metric">
-          <div className="metric-header">
-            <span className="metric-title">PENDING</span>
-            <span className="metric-icon"><Icon name="clock" /></span>
-          </div>
-          <div className="metric-value">{formatINR(totals.unpaidAmount)}</div>
-          <span className="metric-sub">{totals.unpaidCount} unpaid</span>
         </div>
       </div>
 
@@ -262,10 +279,6 @@ export default function InvoicesView({
             </button>
           ))}
         </div>
-
-        <button className="primary-create-btn" onClick={() => onNewInvoice && onNewInvoice()}>
-          + New Invoice
-        </button>
       </div>
 
       {/* Invoices List / Empty State */}
