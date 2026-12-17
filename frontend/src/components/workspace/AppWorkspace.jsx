@@ -108,18 +108,10 @@ export default function AppWorkspace({
   const [toastMessage, setToastMessage] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const planUser = currentUser ? { ...currentUser, proTrial } : currentUser
-  const requiredPlanForTab = TAB_PLAN_REQUIREMENTS[activeTab]
-  const featurePreviewMode = requiredPlanForTab === 'pro'
-    && !hasPlanAccess(planUser, 'pro')
-    && (activeTab === 'pos' || (!proTrialLoading && !proTrialStarting && !proTrial?.canStart))
-  const expiredEnterpriseKeyManagement = activeTab === 'api'
-    && currentUser?.plan === 'enterprise'
-    && !hasPlanAccess(currentUser, 'enterprise')
-  const planLocked = Boolean(requiredPlanForTab)
-    && activeTab !== 'pos'
-    && !hasPlanAccess(planUser, requiredPlanForTab)
-    && !featurePreviewMode
-    && !expiredEnterpriseKeyManagement
+  const requiredPlanForTab = null
+  const featurePreviewMode = false
+  const expiredEnterpriseKeyManagement = false
+  const planLocked = false
 
   const interceptFeaturePreviewAction = (event) => {
     if (!featurePreviewMode) return
@@ -661,7 +653,7 @@ export default function AppWorkspace({
           {activeTab === 'invoices' && (
             <InvoicesView
               invoices={invoices}
-              isPro={getEffectivePlan(planUser) !== 'free'}
+              isPro={true}
               onNewInvoice={() => onNewInvoice()}
               onEditInvoice={handleEditInvoice}
               onDeleteInvoice={handleDeleteInvoice}

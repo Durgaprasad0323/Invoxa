@@ -2077,16 +2077,11 @@ export default function TemplateMixer({
           <div className="template-mixer-invoice-frame">
             <div
               ref={stageRef}
-              className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
+              className="inv"
               data-preview-highlight={activePreviewHighlight.section || undefined}
               data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
               dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderedHtml) }}
             />
-            {!isPro && (
-              <div className="invoice-free-plan-watermark template-mixer-watermark">
-                <button type="button" className="no-print" data-html2canvas-ignore="true" onClick={requestWatermarkUpgrade}>Remove watermark</button>
-              </div>
-            )}
           </div>
 
           <div className="combo">
@@ -2725,16 +2720,11 @@ export default function TemplateMixer({
                     <div className="cuBd-live-preview-heading">Live preview · updates as you type</div>
                     <div className="template-mixer-invoice-frame template-mixer-modal-preview-frame">
                       <div
-                        className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
+                        className="inv"
                         data-preview-highlight={activePreviewHighlight.section || undefined}
                         data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
                         dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderedHtml) }}
                       />
-                      {!isPro && (
-                        <div className="invoice-free-plan-watermark template-mixer-watermark">
-                          <button type="button" className="no-print" data-html2canvas-ignore="true" onClick={requestWatermarkUpgrade}>Remove watermark</button>
-                        </div>
-                      )}
                     </div>
                   </aside>
                 </div>
@@ -2750,7 +2740,7 @@ export default function TemplateMixer({
                     key="cu-inv-editable-preview"
                     ref={inlineEditRef}
                     id="cuInv"
-                    className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
+                    className="inv"
                     contentEditable
                     suppressContentEditableWarning
                     onFocus={() => { isTypingInlineRef.current = true }}
@@ -2763,11 +2753,6 @@ export default function TemplateMixer({
                       latestInlineHtmlRef.current = sanitizeInvoiceHtml(e.currentTarget.innerHTML)
                     }}
                   />
-                  {!isPro && (
-                    <div className="invoice-free-plan-watermark template-mixer-watermark">
-                      <button type="button" className="no-print" data-html2canvas-ignore="true" onClick={requestWatermarkUpgrade}>Remove watermark</button>
-                    </div>
-                  )}
                 </div>
               </div>
             )}

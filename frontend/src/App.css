@@ -6851,8 +6851,8 @@ code {
 
 .swipe-sidebar .nav-item.active,
 .swipe-sidebar .submenu-item.active {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(14, 165, 233, 0.08));
-  color: #065f46;
+  background: #EEF2FF;
+  color: #090B1A;
   font-weight: 700;
   box-shadow: inset 3px 0 0 #4F46E5;
 }
@@ -6860,18 +6860,19 @@ code {
 .swipe-sidebar .nav-icon {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: #f8fafc;
   color: #475569;
   transition: background 0.15s ease, color 0.15s ease;
+  flex: 0 0 auto;
 }
 
 .swipe-sidebar .nav-item.active .nav-icon {
   background: #4F46E5;
   color: #ffffff;
-  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25);
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
 }
 
 .swipe-search-input {
@@ -9494,6 +9495,70 @@ code {
     width: 100%;
   }
 }
+
+/* ---- CLEAN, SPACIOUS SIDEBAR POLISH ---- */
+@media (min-width: 769px) {
+  .swipe-sidebar {
+    width: 244px !important;
+    min-width: 244px !important;
+  }
+}
+
+.swipe-sidebar-header {
+  padding: 16px 14px 14px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.company-badge-row {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.company-avatar {
+  background: linear-gradient(135deg, #090B1A 0%, #4F46E5 100%) !important;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.22);
+}
+
+.swipe-nav-list {
+  padding: 12px 10px !important;
+  gap: 4px !important;
+}
+
+.swipe-sidebar .nav-item {
+  padding: 9px 10px !important;
+  font-size: 13.5px !important;
+}
+
+.swipe-sidebar .nav-submenu {
+  margin-top: 3px;
+  margin-bottom: 4px;
+  padding-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.swipe-sidebar .submenu-item {
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+}
+
+.swipe-sidebar-footer {
+  padding: 10px 10px 12px !important;
+  border-top: 1px solid #E2E8F0 !important;
+  gap: 8px !important;
+}
+
+.sidebar-footer-actions {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px !important;
+}
+
 
 
 

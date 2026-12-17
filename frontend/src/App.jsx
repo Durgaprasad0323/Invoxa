@@ -649,7 +649,7 @@ export default function App() {
 
         {printTargetInvoice && (
           <div className="print-target-overlay">
-            <InvoicePreview invoice={printTargetInvoice} isPrintOnly={true} isPro={getEffectivePlan(planAccessUser) !== 'free'} />
+            <InvoicePreview invoice={printTargetInvoice} isPrintOnly={true} isPro={true} />
           </div>
         )}
       </>
@@ -670,7 +670,7 @@ export default function App() {
             customers={customers}
             products={products}
             businessProfile={businessProfile}
-            isPro={getEffectivePlan(planAccessUser) !== 'free'}
+            isPro={true}
             originTab={editorOrigin}
             onSave={handleSaveInvoice}
             onViewInvoices={(document) => {
@@ -713,7 +713,7 @@ export default function App() {
         />
         {printTargetInvoice && (
           <div className="print-target-overlay">
-            <InvoicePreview invoice={printTargetInvoice} isPrintOnly={true} isPro={getEffectivePlan(planAccessUser) !== 'free'} />
+            <InvoicePreview invoice={printTargetInvoice} isPrintOnly={true} isPro={true} />
           </div>
         )}
       </>

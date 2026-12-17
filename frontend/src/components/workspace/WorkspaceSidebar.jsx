@@ -214,10 +214,6 @@ export default function WorkspaceSidebar({
           </div>
         </div>
 
-        <button className="promo-subscribe-btn sidebar-plan-btn" onClick={() => handleNav('subscriptions')}>
-          Plans &amp; Billing
-        </button>
-
         <div className="sidebar-footer-actions">
           <button className="back-website-btn" onClick={onBackToPublicSite} title="View Public Website">
             <Icon name="globe" size={15} /> Website

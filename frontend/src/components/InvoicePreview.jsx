@@ -130,19 +130,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   ].filter(([, value]) => Boolean(value))
   const hasPaymentDetails = bankDetails.length > 0 || hasUpiDetails
   const themeClass = `theme-${invoice.theme || 'emerald'}`
-  const freePlanWatermark = !isPro && !isPrintOnly ? (
-    <div className="invoice-free-plan-watermark" contentEditable={false}>
-      <button
-        type="button"
-        className="no-print"
-        data-html2canvas-ignore="true"
-        onClick={onUpgrade}
-        aria-label="Upgrade to remove the invoice watermark"
-      >
-        Remove watermark
-      </button>
-    </div>
-  ) : null
+  const freePlanWatermark = null
 
   return (
     <div className="invoice-preview-wrapper" ref={previewRef}>
@@ -286,7 +274,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       {selectedLayout === 'photo-clone' && invoice?.originalPhotoUrl ? (
         <div
           id={printableId}
-          className={!isPro ? 'invoice-has-watermark' : ''}
+          className=""
           data-preview-highlight={highlightSection || undefined}
           data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
           style={{ position: 'relative', width: '100%', maxWidth: 840, margin: '0 auto', background: '#fff', borderRadius: 8, padding: 16, border: '1px solid #cbd5e1' }}
@@ -308,7 +296,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           </div>
           <div className="invoice-preview-document-with-upgrade">
             <div
-              className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
+              className="inv"
               data-preview-highlight={highlightSection || undefined}
               data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
               contentEditable={isDirectEditable && !isReadOnly}
@@ -322,7 +310,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       ) : selectedLayout !== 'classic-invoxa' ? (
         <div
           id={printableId}
-          className={`inv${!isPro ? ' invoice-has-watermark' : ''}`}
+          className="inv"
           data-preview-highlight={highlightSection || undefined}
           data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
           contentEditable={isDirectEditable && !isPrintOnly && !isReadOnly}
@@ -342,7 +330,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       ) : (
         /* Classic Invoxa View */
         <div
-          className={`invoice-document ${themeClass}${!isPro ? ' invoice-watermarked' : ''}`}
+          className={`invoice-document ${themeClass}`}
           id={printableId}
           data-preview-highlight={highlightSection || undefined}
           data-preview-item-index={highlightSection === 'items' && highlightItemIndex !== null ? highlightItemIndex : undefined}
