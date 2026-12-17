@@ -757,7 +757,7 @@ export default function InvoiceEditor({
               </button>
 
               <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
-                {isSavingInvoice ? 'Savingâ€¦' : 'Save'}
+                {isSavingInvoice ? 'Saving…' : 'Save'}
               </button>
 
               <ActionMenu
@@ -837,7 +837,7 @@ export default function InvoiceEditor({
                 onClick={() => toggleSectionOpen('document')}
               >
                 <h4 className="card-title"><span className="accordion-step">01</span><Icon name="fileText" size={16} /> {documentTypeLabel} Details</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.document ? 'â–¾' : 'â–¸'}</span>
+                <span className={`accordion-chevron ${openSections.document ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
               </button>
               {openSections.document && (
                 <div className="accordion-card-body">
@@ -911,7 +911,7 @@ export default function InvoiceEditor({
               {documentType === 'invoice' && (
                 <div className="form-row three-col" style={{ marginTop: '12px' }}>
                   <div className="form-field">
-                    <label>Paid Now (â‚¹)</label>
+                    <label>Paid Now (₹)</label>
                     <input
                       type="number"
                       min="0"
@@ -948,7 +948,7 @@ export default function InvoiceEditor({
                 onClick={() => toggleSectionOpen('customer')}
               >
                 <h4 className="card-title"><span className="accordion-step">02</span><Icon name="users" size={16} /> Billed To (Customer)</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.customer ? 'â–¾' : 'â–¸'}</span>
+                <span className={`accordion-chevron ${openSections.customer ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
               </button>
               {openSections.customer && (
                 <div className="accordion-card-body">
@@ -961,7 +961,7 @@ export default function InvoiceEditor({
                   >
                     <option value="">Choose a customer or enter details manually</option>
                     {customers.map(customer => (
-                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` Â· ${customer.phone}` : ''}</option>
+                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>
                     ))}
                   </select>
                   <small>Selecting a customer fills in their saved billing details.</small>
@@ -1105,7 +1105,7 @@ export default function InvoiceEditor({
                   onClick={() => toggleSectionOpen('items')}
                 >
                   <h4 className="card-title"><span className="accordion-step">03</span><Icon name="receipt" size={16} /> Line Items</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.items ? 'â–¾' : 'â–¸'}</span>
+                  <span className={`accordion-chevron ${openSections.items ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
                 <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem(); }}>
                   + Add Item
@@ -1121,7 +1121,7 @@ export default function InvoiceEditor({
                       <th style={{ width: '38%' }}>Product / Service</th>
                       <th style={{ width: '15%' }}>HSN/SAC</th>
                       {hasProductInvoiceLines && <th style={{ width: '12%' }}>Qty</th>}
-                      <th style={{ width: '18%' }}>Rate (â‚¹)</th>
+                      <th style={{ width: '18%' }}>Rate (₹)</th>
                       <th style={{ width: '12%' }}>GST %</th>
                       <th style={{ width: '5%' }}></th>
                     </tr>
@@ -1140,7 +1140,7 @@ export default function InvoiceEditor({
                               <option value="">Choose catalog item (optional)</option>
                               {products.map(product => (
                                 <option key={product.id} value={product.id}>
-                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` Â· ${product.itemType}` : ''}
+                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` · ${product.itemType}` : ''}
                                 </option>
                               ))}
                             </select>
@@ -1166,7 +1166,7 @@ export default function InvoiceEditor({
                             min="1"
                             value={item.quantity}
                             onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                          /> : <span aria-label="Service quantity fixed at one">â€”</span>}
+                          /> : <span aria-label="Service quantity fixed at one">—</span>}
                         </td>}
                         <td>
                           <input
@@ -1235,7 +1235,7 @@ export default function InvoiceEditor({
                 onClick={() => toggleSectionOpen('seller')}
               >
                 <h4 className="card-title"><span className="accordion-step">04</span><Icon name="building" size={16} /> Billed By (Your Business)</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.seller ? 'â–¾' : 'â–¸'}</span>
+                <span className={`accordion-chevron ${openSections.seller ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
               </button>
               {openSections.seller && (
                 <div className="accordion-card-body">
@@ -1323,7 +1323,7 @@ export default function InvoiceEditor({
                   onClick={() => toggleSectionOpen('bankUpi')}
                 >
                   <h4 className="card-title"><span className="accordion-step">05</span><Icon name="settings" size={16} /> Bank &amp; UPI Payment</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.bankUpi ? 'â–¾' : 'â–¸'}</span>
+                  <span className={`accordion-chevron ${openSections.bankUpi ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
                 <button
                   type="button"
@@ -1440,7 +1440,7 @@ export default function InvoiceEditor({
                         cursor: 'pointer'
                       }}
                     >
-                      âœ• Remove QR
+                      ✕ Remove QR
                     </button>
                   </div>
                 ) : (
@@ -1530,7 +1530,7 @@ export default function InvoiceEditor({
                   onClick={() => toggleSectionOpen('branding')}
                 >
                   <h4 className="card-title"><span className="accordion-step">06</span><Icon name="image" size={16} /> Branding, Seal &amp; Sign</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.branding ? 'â–¾' : 'â–¸'}</span>
+                  <span className={`accordion-chevron ${openSections.branding ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
                 <button
                   type="button"
@@ -1765,7 +1765,7 @@ export default function InvoiceEditor({
                   onClick={() => toggleSectionOpen('notesTerms')}
                 >
                   <h4 className="card-title"><span className="accordion-step">07</span><Icon name="fileText" size={16} /> Notes &amp; Terms</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.notesTerms ? 'â–¾' : 'â–¸'}</span>
+                  <span className={`accordion-chevron ${openSections.notesTerms ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
                 <button
                   type="button"
@@ -1808,7 +1808,7 @@ export default function InvoiceEditor({
                 onClick={() => toggleSectionOpen('design')}
               >
                 <h4 className="card-title"><span className="accordion-step">08</span><Icon name="sparkles" size={16} /> Design &amp; Layout</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.design ? 'â–¾' : 'â–¸'}</span>
+                <span className={`accordion-chevron ${openSections.design ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
               </button>
               {openSections.design && (
                 <div className="accordion-card-body">
@@ -1898,7 +1898,7 @@ export default function InvoiceEditor({
       </div>
       )}
 
-      {/* Mobile Sticky Bottom Action Bar â€” only shows on mobile */}
+      {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
       {editorMode === 'form' && <div className="mobile-editor-action-bar">
         <button
           type="button"

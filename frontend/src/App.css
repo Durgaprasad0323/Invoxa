@@ -9688,11 +9688,22 @@ code {
 }
 
 .accordion-chevron {
-  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #4F46E5;
-  font-weight: 700;
   flex: 0 0 auto;
-  transition: transform 0.15s ease;
+  transition: transform 0.18s ease;
+}
+
+.accordion-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.accordion-card .add-item-btn,
+.accordion-card .section-remove-btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .accordion-card-body {
