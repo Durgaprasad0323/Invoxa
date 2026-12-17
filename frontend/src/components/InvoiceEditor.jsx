@@ -757,7 +757,7 @@ export default function InvoiceEditor({
               </button>
 
               <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
-                {isSavingInvoice ? 'Saving…' : 'Save'}
+                {isSavingInvoice ? 'Savingâ€¦' : 'Save'}
               </button>
 
               <ActionMenu
@@ -828,81 +828,6 @@ export default function InvoiceEditor({
                 </div>
               </div>
             )}
-            {/* Design & Layout Accordion */}
-            <div className="form-card accordion-card" data-preview-section="document">
-              <button
-                type="button"
-                className="accordion-card-header"
-                aria-expanded={Boolean(openSections.design)}
-                onClick={() => toggleSectionOpen('design')}
-              >
-                <h4 className="card-title"><Icon name="sparkles" size={18} /> Design &amp; Layout</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.design ? '▾' : '▸'}</span>
-              </button>
-              {openSections.design && (
-                <div className="accordion-card-body">
-                  <div className="form-row two-col">
-                    <div className="form-field">
-                      <label>Design Layout</label>
-                      <select
-                        value={currentInvoice.layout || 'classic'}
-                        onChange={(e) => handlePreviewLayoutChange(e.target.value)}
-                      >
-                        <option value="classic">Traditional Indian GST Bill (Boxed Grid)</option>
-                        <option value="receipt">Retail Store Cash Memo / Receipt</option>
-                        <option value="thermal">80mm Thermal Slip</option>
-                        <option value="band">Band Layout</option>
-                        <option value="sidebar">Sidebar Layout</option>
-                        <option value="minimal">Minimal Layout</option>
-                        <option value="editorial">Editorial Layout</option>
-                        <option value="frame">Frame Layout</option>
-                        <option value="phone">Mobile Phone View</option>
-                        <option value="classic-invoxa">Krinvoice Classic</option>
-                      </select>
-                    </div>
-                    <div className="form-field">
-                      <label>Theme Color</label>
-                      <select
-                        value={currentInvoice.theme || 'emerald'}
-                        onChange={(e) => handleThemeChange(e.target.value)}
-                      >
-                        <option value="emerald">Emerald</option>
-                        <option value="navy">Navy</option>
-                        <option value="charcoal">Mono</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="form-row two-col" style={{ marginTop: '10px' }}>
-                    <div className="form-field">
-                      <label>Paper Finish</label>
-                      <select
-                        value={currentInvoice.paperTexture || 'white'}
-                        onChange={(e) => handleFieldChange(null, 'paperTexture', e.target.value)}
-                      >
-                        <option value="white">White</option>
-                        <option value="cream">Cream</option>
-                        <option value="kraft">Kraft Texture</option>
-                        <option value="linen">Linen Texture</option>
-                        <option value="dotted">Dotted Grid</option>
-                      </select>
-                    </div>
-                    <div className="form-field">
-                      <label>Seal Ink</label>
-                      <select
-                        value={currentInvoice.stampStyle || 'brand'}
-                        onChange={(e) => handleFieldChange(null, 'stampStyle', e.target.value)}
-                      >
-                        <option value="brand">Brand Color</option>
-                        <option value="#1E3A8A">Blue Ink</option>
-                        <option value="#B91C1C">Red Ink</option>
-                        <option value="off">None</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
             {/* Template & Status bar */}
             <div className="form-card accordion-card" data-preview-section="document">
               <button
@@ -911,8 +836,8 @@ export default function InvoiceEditor({
                 aria-expanded={Boolean(openSections.document)}
                 onClick={() => toggleSectionOpen('document')}
               >
-                <h4 className="card-title"><Icon name="fileText" size={18} /> {documentTypeLabel} Details</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.document ? '▾' : '▸'}</span>
+                <h4 className="card-title"><span className="accordion-step">01</span><Icon name="fileText" size={16} /> {documentTypeLabel} Details</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.document ? 'â–¾' : 'â–¸'}</span>
               </button>
               {openSections.document && (
                 <div className="accordion-card-body">
@@ -986,7 +911,7 @@ export default function InvoiceEditor({
               {documentType === 'invoice' && (
                 <div className="form-row three-col" style={{ marginTop: '12px' }}>
                   <div className="form-field">
-                    <label>Paid Now (₹)</label>
+                    <label>Paid Now (â‚¹)</label>
                     <input
                       type="number"
                       min="0"
@@ -1014,6 +939,293 @@ export default function InvoiceEditor({
               )}
             </div>
 
+            {/* Bill To (Customer Details) */}
+            <div className="form-card accordion-card" data-preview-section="customer">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.customer)}
+                onClick={() => toggleSectionOpen('customer')}
+              >
+                <h4 className="card-title"><span className="accordion-step">02</span><Icon name="users" size={16} /> Billed To (Customer)</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.customer ? 'â–¾' : 'â–¸'}</span>
+              </button>
+              {openSections.customer && (
+                <div className="accordion-card-body">
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Select a saved customer</label>
+                  <select
+                    value={currentInvoice.customerId || ''}
+                    onChange={event => handleSelectCustomer(event.target.value)}
+                  >
+                    <option value="">Choose a customer or enter details manually</option>
+                    {customers.map(customer => (
+                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` Â· ${customer.phone}` : ''}</option>
+                    ))}
+                  </select>
+                  <small>Selecting a customer fills in their saved billing details.</small>
+                </div>
+              </div>
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Client / Company Name</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.name || ''}
+                    onChange={(e) => handleFieldChange('client', 'name', e.target.value)}
+                  />
+                </div>
+                {!hiddenSections.customerDetails && (
+                <div className="form-field">
+                  <label>Client GSTIN</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 27AACCM9876E1Z2"
+                    value={currentInvoice.client?.gstin || ''}
+                    onChange={(e) => handleFieldChange('client', 'gstin', e.target.value)}
+                  />
+                </div>
+                )}
+              </div>
+
+              {!hiddenSections.customerDetails && (
+              <>
+              <div className="card-title-row" style={{ marginTop: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Customer Address &amp; Contact</span>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('customerDetails', true)}
+                  title="Remove customer address & GSTIN from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Billing Address</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.address || ''}
+                    onChange={(e) => handleFieldChange('client', 'address', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Place of supply / customer state</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.state || ''}
+                    onChange={(e) => handleFieldChange('client', 'state', e.target.value)}
+                  />
+                  <label className="interstate-tax-toggle">
+                    <input
+                      type="checkbox"
+                      checked={totals.isInterState}
+                      onChange={event => handleFieldChange(null, 'isInterState', event.target.checked)}
+                    />
+                    <span>Customer is in another state (charge IGST instead of CGST + SGST)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Customer City</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.city || ''}
+                    onChange={(e) => handleFieldChange('client', 'city', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Customer Pincode</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={currentInvoice.client?.pincode || ''}
+                    onChange={(e) => handleFieldChange('client', 'pincode', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Client Email</label>
+                  <input
+                    type="email"
+                    value={currentInvoice.client?.email || ''}
+                    onChange={(e) => handleFieldChange('client', 'email', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Client Phone</label>
+                  <input
+                    type="tel"
+                    value={currentInvoice.client?.phone || ''}
+                    onChange={(e) => handleFieldChange('client', 'phone', e.target.value)}
+                  />
+                </div>
+              </div>
+              </>
+              )}
+              {documentType === 'invoice' && (availableCreditAmount > 0 || Number(currentInvoice.customerCreditApplied) > 0) && (
+                <div className="form-row customer-credit-row">
+                  <div className="form-field">
+                    <label>Available customer credit</label>
+                    <div className="customer-credit-control">
+                      <input
+                        type="number"
+                        min="0"
+                        max={Math.min(availableCreditAmount, totals.grandTotal)}
+                        step="0.01"
+                        value={Number(currentInvoice.customerCreditApplied) || 0}
+                        onChange={event => applyCustomerCredit(event.target.value)}
+                        aria-label="Customer credit to apply"
+                      />
+                      <button type="button" className="secondary-btn" onClick={() => applyCustomerCredit(Math.min(availableCreditAmount, totals.grandTotal))}>
+                        Apply available credit
+                      </button>
+                    </div>
+                    <small>{formatINR(availableCreditAmount)} is available for {currentInvoice.client?.name || 'this customer'}.</small>
+                  </div>
+                </div>
+              )}
+                </div>
+              )}
+            </div>
+
+            {/* Line Items Table with Live Auto-Calculations */}
+            <div className="form-card accordion-card" data-preview-section="items">
+              <div className="card-header-flex">
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.items)}
+                  onClick={() => toggleSectionOpen('items')}
+                >
+                  <h4 className="card-title"><span className="accordion-step">03</span><Icon name="receipt" size={16} /> Line Items</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.items ? 'â–¾' : 'â–¸'}</span>
+                </button>
+                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem(); }}>
+                  + Add Item
+                </button>
+              </div>
+              {openSections.items && (
+                <div className="accordion-card-body">
+
+              <div className="table-responsive">
+                <table className="editor-items-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '38%' }}>Product / Service</th>
+                      <th style={{ width: '15%' }}>HSN/SAC</th>
+                      {hasProductInvoiceLines && <th style={{ width: '12%' }}>Qty</th>}
+                      <th style={{ width: '18%' }}>Rate (â‚¹)</th>
+                      <th style={{ width: '12%' }}>GST %</th>
+                      <th style={{ width: '5%' }}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentInvoice.items?.map((item, index) => (
+                      <tr key={item.id || index} data-preview-section="items" data-preview-item-index={index}>
+                        <td>
+                          {products.length > 0 && (
+                            <select
+                              className="invoice-catalog-select"
+                              aria-label={`Select a product or service for row ${index + 1}`}
+                              value={item.productId || ''}
+                              onChange={event => handleSelectCatalogItem(index, event.target.value)}
+                            >
+                              <option value="">Choose catalog item (optional)</option>
+                              {products.map(product => (
+                                <option key={product.id} value={product.id}>
+                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` Â· ${product.itemType}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <input
+                            type="text"
+                            value={item.description || ''}
+                            onChange={(e) => handleItemChange(index, 'description', e.target.value)}
+                            placeholder="Item description"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            value={item.hsnSac || ''}
+                            onChange={(e) => handleItemChange(index, 'hsnSac', e.target.value)}
+                            placeholder="HSN"
+                          />
+                        </td>
+                        {hasProductInvoiceLines && <td>
+                          {isProductInvoiceLine(item) ? <input
+                            type="number"
+                            min="1"
+                            value={item.quantity}
+                            onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                          /> : <span aria-label="Service quantity fixed at one">â€”</span>}
+                        </td>}
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.rate}
+                            onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            value={item.taxRate || 18}
+                            onChange={(e) => handleItemChange(index, 'taxRate', e.target.value)}
+                          >
+                            <option value="0">0%</option>
+                            <option value="5">5%</option>
+                            <option value="12">12%</option>
+                            <option value="18">18%</option>
+                            <option value="28">28%</option>
+                          </select>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <button
+                            type="button"
+                            className="delete-row-btn"
+                            onClick={() => handleDeleteItem(index)}
+                            title="Remove item"
+                          >
+                            <Icon name="x" size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Live Totals summary inside editor */}
+              <div className="editor-live-totals">
+                <div className="live-totals-row">
+                  <span>Subtotal:</span>
+                  <strong>{formatINR(totals.subtotal)}</strong>
+                </div>
+                <div className="live-totals-row">
+                  <span>GST ({totals.isInterState ? 'IGST' : 'CGST + SGST'}):</span>
+                  <strong>{formatINR(totals.totalTax)}</strong>
+                </div>
+                <div className="live-totals-row grand">
+                  <span>Grand Total:</span>
+                  <strong>{formatINR(totals.grandTotal)}</strong>
+                </div>
+                {creditApplied > 0 && <div className="live-totals-row customer-credit-total"><span>Customer credit applied:</span><strong>- {formatINR(creditApplied)}</strong></div>}
+                {creditApplied > 0 && <div className="live-totals-row grand"><span>Balance due:</span><strong>{formatINR(balanceDue)}</strong></div>}
+              </div>
+                </div>
+              )}
+            </div>
+
             {/* Bill From (Seller / Your Business Details) */}
             <div className="form-card accordion-card" data-preview-section="seller">
               <button
@@ -1022,8 +1234,8 @@ export default function InvoiceEditor({
                 aria-expanded={Boolean(openSections.seller)}
                 onClick={() => toggleSectionOpen('seller')}
               >
-                <h4 className="card-title"><Icon name="building" size={18} /> Billed By (Your Business Details)</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.seller ? '▾' : '▸'}</span>
+                <h4 className="card-title"><span className="accordion-step">04</span><Icon name="building" size={16} /> Billed By (Your Business)</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.seller ? 'â–¾' : 'â–¸'}</span>
               </button>
               {openSections.seller && (
                 <div className="accordion-card-body">
@@ -1100,6 +1312,213 @@ export default function InvoiceEditor({
               )}
             </div>
 
+            {/* Discount, Terms & Payment Details */}
+            {!hiddenSections.bankUpi && (
+            <div className="form-card accordion-card" data-preview-section="payment">
+              <div className="card-title-row">
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.bankUpi)}
+                  onClick={() => toggleSectionOpen('bankUpi')}
+                >
+                  <h4 className="card-title"><span className="accordion-step">05</span><Icon name="settings" size={16} /> Bank &amp; UPI Payment</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.bankUpi ? 'â–¾' : 'â–¸'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('bankUpi', true)}
+                  title="Remove bank & UPI details from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
+              {openSections.bankUpi && (
+                <div className="accordion-card-body">
+              <div className="form-row two-col">
+                <div className="form-field" data-preview-section="totals">
+                  <label>Overall Discount (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={currentInvoice.discountRate || 0}
+                    onChange={(e) => handleFieldChange(null, 'discountRate', parseFloat(e.target.value) || 0)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>UPI ID for Payment</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.paymentDetails?.upiId || ''}
+                    onChange={(e) => handleFieldChange('paymentDetails', 'upiId', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* UPI Payment QR Code Section */}
+              <div style={{
+                marginTop: '14px',
+                padding: '12px 14px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', margin: 0 }}>
+                    <Icon name="qrCode" size={16} /> UPI Payment QR Code on Invoice
+                  </label>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Scan-to-Pay</span>
+                </div>
+                
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={handleRemoveUpiQr}
+                    style={{
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      fontWeight: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
+                      background: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
+                      color: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
+                      border: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
+                      borderRadius: '6px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Icon name="qrCode" size={15} /> Auto-Generate QR (from UPI ID)
+                  </button>
+                  <label
+                    htmlFor="editorUpiQrUpload"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      fontWeight: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
+                      background: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
+                      color: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
+                      border: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
+                      borderRadius: '6px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Icon name="upload" size={15} /> Upload Custom UPI QR Code Image
+                  </label>
+                  <input
+                    id="editorUpiQrUpload"
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleUpiQrUpload}
+                  />
+                </div>
+
+                {(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: '#ffffff', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                    <img
+                      src={currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl}
+                      alt="Uploaded QR Preview"
+                      style={{ width: '48px', height: '48px', objectFit: 'contain', borderRadius: '4px', border: '1px solid #e2e8f0' }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#4F46E5', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Custom QR uploaded</span>
+                      <small style={{ fontSize: '0.72rem', color: '#64748b' }}>This custom QR code will be printed on the invoice for payments</small>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveUpiQr}
+                      style={{
+                        padding: '3px 8px',
+                        fontSize: '11px',
+                        background: '#fee2e2',
+                        color: '#b91c1c',
+                        border: '1px solid #fca5a5',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      âœ• Remove QR
+                    </button>
+                  </div>
+                ) : (
+                  <small style={{ display: 'block', fontSize: '0.75rem', color: '#64748b' }}>Enter a UPI ID to show its payment QR code, or upload a QR image above.</small>
+                )}
+              </div>
+
+              <div style={{
+                marginTop: '12px',
+                padding: '12px 14px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', margin: 0 }}>
+                    Rate Us QR Code on Invoice
+                  </label>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Customer Reviews</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {currentInvoice.reviewQrUrl && (
+                    <img
+                      src={currentInvoice.reviewQrUrl}
+                      alt="Rate us QR preview"
+                      style={{ width: 52, height: 52, objectFit: 'contain', background: '#fff', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                    />
+                  )}
+                  <label
+                    htmlFor="editorReviewQrUpload"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', fontSize: '12px', fontWeight: 600, background: '#fff', color: '#334155', border: '1px solid #cbd5e1', borderRadius: 6, cursor: 'pointer' }}
+                  >
+                    {currentInvoice.reviewQrUrl ? 'Replace Rate Us QR Image' : 'Upload Rate Us QR Image'}
+                  </label>
+                  <input id="editorReviewQrUpload" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleReviewQrUpload} />
+                  {currentInvoice.reviewQrUrl && (
+                    <button type="button" onClick={handleRemoveReviewQr} style={{ padding: '5px 9px', fontSize: '11px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: 5, cursor: 'pointer' }}>
+                      Remove QR
+                    </button>
+                  )}
+                  {!currentInvoice.reviewQrUrl && <small style={{ color: '#64748b', fontSize: '0.75rem' }}>Upload an image that opens your Google review page when scanned.</small>}
+                </div>
+              </div>
+
+              <div className="form-row three-col" style={{ marginTop: '10px' }}>
+                <div className="form-field">
+                  <label>Bank Name</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.paymentDetails?.bankName || ''}
+                    placeholder="e.g. HDFC Bank Ltd"
+                    onChange={(e) => handleFieldChange('paymentDetails', 'bankName', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Account Number</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.paymentDetails?.accountNumber || ''}
+                    placeholder="e.g. 50200012345678"
+                    onChange={(e) => handleFieldChange('paymentDetails', 'accountNumber', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>IFSC Code</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.paymentDetails?.ifsc || ''}
+                    placeholder="e.g. HDFC0000240"
+                    onChange={(e) => handleFieldChange('paymentDetails', 'ifsc', e.target.value)}
+                  />
+                </div>
+              </div>
+                </div>
+              )}
+            </div>
+            )}
+
             {/* Branding, Logo, Company Seal & Signature Card */}
             {!hiddenSections.branding && (
             <div className="form-card accordion-card" data-preview-section="seller">
@@ -1110,8 +1529,8 @@ export default function InvoiceEditor({
                   aria-expanded={Boolean(openSections.branding)}
                   onClick={() => toggleSectionOpen('branding')}
                 >
-                  <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.branding ? '▾' : '▸'}</span>
+                  <h4 className="card-title"><span className="accordion-step">06</span><Icon name="image" size={16} /> Branding, Seal &amp; Sign</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.branding ? 'â–¾' : 'â–¸'}</span>
                 </button>
                 <button
                   type="button"
@@ -1336,500 +1755,6 @@ export default function InvoiceEditor({
             </div>
             )}
 
-            {/* Bill To (Customer Details) */}
-            <div className="form-card accordion-card" data-preview-section="customer">
-              <button
-                type="button"
-                className="accordion-card-header"
-                aria-expanded={Boolean(openSections.customer)}
-                onClick={() => toggleSectionOpen('customer')}
-              >
-                <h4 className="card-title"><Icon name="users" size={18} /> Billed To (Customer Details)</h4>
-                <span className="accordion-chevron" aria-hidden="true">{openSections.customer ? '▾' : '▸'}</span>
-              </button>
-              {openSections.customer && (
-                <div className="accordion-card-body">
-              <div className="form-row">
-                <div className="form-field">
-                  <label>Select a saved customer</label>
-                  <select
-                    value={currentInvoice.customerId || ''}
-                    onChange={event => handleSelectCustomer(event.target.value)}
-                  >
-                    <option value="">Choose a customer or enter details manually</option>
-                    {customers.map(customer => (
-                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>
-                    ))}
-                  </select>
-                  <small>Selecting a customer fills in their saved billing details.</small>
-                </div>
-              </div>
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Client / Company Name</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.name || ''}
-                    onChange={(e) => handleFieldChange('client', 'name', e.target.value)}
-                  />
-                </div>
-                {!hiddenSections.customerDetails && (
-                <div className="form-field">
-                  <label>Client GSTIN</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 27AACCM9876E1Z2"
-                    value={currentInvoice.client?.gstin || ''}
-                    onChange={(e) => handleFieldChange('client', 'gstin', e.target.value)}
-                  />
-                </div>
-                )}
-              </div>
-
-              {!hiddenSections.customerDetails && (
-              <>
-              <div className="card-title-row" style={{ marginTop: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Customer Address &amp; Contact</span>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('customerDetails', true)}
-                  title="Remove customer address & GSTIN from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
-              </div>
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Billing Address</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.address || ''}
-                    onChange={(e) => handleFieldChange('client', 'address', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Place of supply / customer state</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.state || ''}
-                    onChange={(e) => handleFieldChange('client', 'state', e.target.value)}
-                  />
-                  <label className="interstate-tax-toggle">
-                    <input
-                      type="checkbox"
-                      checked={totals.isInterState}
-                      onChange={event => handleFieldChange(null, 'isInterState', event.target.checked)}
-                    />
-                    <span>Customer is in another state (charge IGST instead of CGST + SGST)</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Customer City</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.city || ''}
-                    onChange={(e) => handleFieldChange('client', 'city', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Customer Pincode</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={currentInvoice.client?.pincode || ''}
-                    onChange={(e) => handleFieldChange('client', 'pincode', e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Client Email</label>
-                  <input
-                    type="email"
-                    value={currentInvoice.client?.email || ''}
-                    onChange={(e) => handleFieldChange('client', 'email', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Client Phone</label>
-                  <input
-                    type="tel"
-                    value={currentInvoice.client?.phone || ''}
-                    onChange={(e) => handleFieldChange('client', 'phone', e.target.value)}
-                  />
-                </div>
-              </div>
-              </>
-              )}
-              {documentType === 'invoice' && (availableCreditAmount > 0 || Number(currentInvoice.customerCreditApplied) > 0) && (
-                <div className="form-row customer-credit-row">
-                  <div className="form-field">
-                    <label>Available customer credit</label>
-                    <div className="customer-credit-control">
-                      <input
-                        type="number"
-                        min="0"
-                        max={Math.min(availableCreditAmount, totals.grandTotal)}
-                        step="0.01"
-                        value={Number(currentInvoice.customerCreditApplied) || 0}
-                        onChange={event => applyCustomerCredit(event.target.value)}
-                        aria-label="Customer credit to apply"
-                      />
-                      <button type="button" className="secondary-btn" onClick={() => applyCustomerCredit(Math.min(availableCreditAmount, totals.grandTotal))}>
-                        Apply available credit
-                      </button>
-                    </div>
-                    <small>{formatINR(availableCreditAmount)} is available for {currentInvoice.client?.name || 'this customer'}.</small>
-                  </div>
-                </div>
-              )}
-                </div>
-              )}
-            </div>
-
-            {/* Line Items Table with Live Auto-Calculations */}
-            <div className="form-card accordion-card" data-preview-section="items">
-              <div className="card-header-flex">
-                <button
-                  type="button"
-                  className="accordion-card-header"
-                  aria-expanded={Boolean(openSections.items)}
-                  onClick={() => toggleSectionOpen('items')}
-                >
-                  <h4 className="card-title"><Icon name="receipt" size={18} /> Invoice Line Items</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.items ? '▾' : '▸'}</span>
-                </button>
-                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem(); }}>
-                  + Add Item
-                </button>
-              </div>
-              {openSections.items && (
-                <div className="accordion-card-body">
-
-              <div className="table-responsive">
-                <table className="editor-items-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '38%' }}>Product / Service</th>
-                      <th style={{ width: '15%' }}>HSN/SAC</th>
-                      {hasProductInvoiceLines && <th style={{ width: '12%' }}>Qty</th>}
-                      <th style={{ width: '18%' }}>Rate (₹)</th>
-                      <th style={{ width: '12%' }}>GST %</th>
-                      <th style={{ width: '5%' }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentInvoice.items?.map((item, index) => (
-                      <tr key={item.id || index} data-preview-section="items" data-preview-item-index={index}>
-                        <td>
-                          {products.length > 0 && (
-                            <select
-                              className="invoice-catalog-select"
-                              aria-label={`Select a product or service for row ${index + 1}`}
-                              value={item.productId || ''}
-                              onChange={event => handleSelectCatalogItem(index, event.target.value)}
-                            >
-                              <option value="">Choose catalog item (optional)</option>
-                              {products.map(product => (
-                                <option key={product.id} value={product.id}>
-                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` · ${product.itemType}` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          <input
-                            type="text"
-                            value={item.description || ''}
-                            onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                            placeholder="Item description"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            value={item.hsnSac || ''}
-                            onChange={(e) => handleItemChange(index, 'hsnSac', e.target.value)}
-                            placeholder="HSN"
-                          />
-                        </td>
-                        {hasProductInvoiceLines && <td>
-                          {isProductInvoiceLine(item) ? <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                          /> : <span aria-label="Service quantity fixed at one">—</span>}
-                        </td>}
-                        <td>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.rate}
-                            onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            value={item.taxRate || 18}
-                            onChange={(e) => handleItemChange(index, 'taxRate', e.target.value)}
-                          >
-                            <option value="0">0%</option>
-                            <option value="5">5%</option>
-                            <option value="12">12%</option>
-                            <option value="18">18%</option>
-                            <option value="28">28%</option>
-                          </select>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            className="delete-row-btn"
-                            onClick={() => handleDeleteItem(index)}
-                            title="Remove item"
-                          >
-                            <Icon name="x" size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Live Totals summary inside editor */}
-              <div className="editor-live-totals">
-                <div className="live-totals-row">
-                  <span>Subtotal:</span>
-                  <strong>{formatINR(totals.subtotal)}</strong>
-                </div>
-                <div className="live-totals-row">
-                  <span>GST ({totals.isInterState ? 'IGST' : 'CGST + SGST'}):</span>
-                  <strong>{formatINR(totals.totalTax)}</strong>
-                </div>
-                <div className="live-totals-row grand">
-                  <span>Grand Total:</span>
-                  <strong>{formatINR(totals.grandTotal)}</strong>
-                </div>
-                {creditApplied > 0 && <div className="live-totals-row customer-credit-total"><span>Customer credit applied:</span><strong>- {formatINR(creditApplied)}</strong></div>}
-                {creditApplied > 0 && <div className="live-totals-row grand"><span>Balance due:</span><strong>{formatINR(balanceDue)}</strong></div>}
-              </div>
-                </div>
-              )}
-            </div>
-
-            {/* Discount, Terms & Payment Details */}
-            {!hiddenSections.bankUpi && (
-            <div className="form-card accordion-card" data-preview-section="payment">
-              <div className="card-title-row">
-                <button
-                  type="button"
-                  className="accordion-card-header"
-                  aria-expanded={Boolean(openSections.bankUpi)}
-                  onClick={() => toggleSectionOpen('bankUpi')}
-                >
-                  <h4 className="card-title"><Icon name="settings" size={18} /> Bank &amp; UPI Payment Details</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.bankUpi ? '▾' : '▸'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('bankUpi', true)}
-                  title="Remove bank & UPI details from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
-              </div>
-              {openSections.bankUpi && (
-                <div className="accordion-card-body">
-              <div className="form-row two-col">
-                <div className="form-field" data-preview-section="totals">
-                  <label>Overall Discount (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={currentInvoice.discountRate || 0}
-                    onChange={(e) => handleFieldChange(null, 'discountRate', parseFloat(e.target.value) || 0)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>UPI ID for Payment</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.paymentDetails?.upiId || ''}
-                    onChange={(e) => handleFieldChange('paymentDetails', 'upiId', e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* UPI Payment QR Code Section */}
-              <div style={{
-                marginTop: '14px',
-                padding: '12px 14px',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', margin: 0 }}>
-                    <Icon name="qrCode" size={16} /> UPI Payment QR Code on Invoice
-                  </label>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Scan-to-Pay</span>
-                </div>
-                
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={handleRemoveUpiQr}
-                    style={{
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      fontWeight: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
-                      background: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
-                      color: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
-                      border: !(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Icon name="qrCode" size={15} /> Auto-Generate QR (from UPI ID)
-                  </button>
-                  <label
-                    htmlFor="editorUpiQrUpload"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      fontWeight: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? 700 : 500,
-                      background: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#4F46E5' : '#ffffff',
-                      color: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '#ffffff' : '#334155',
-                      border: (currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? '1px solid #4F46E5' : '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Icon name="upload" size={15} /> Upload Custom UPI QR Code Image
-                  </label>
-                  <input
-                    id="editorUpiQrUpload"
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleUpiQrUpload}
-                  />
-                </div>
-
-                {(currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl) ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: '#ffffff', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-                    <img
-                      src={currentInvoice.paymentDetails?.upiQrUrl || currentInvoice.upiQrUrl}
-                      alt="Uploaded QR Preview"
-                      style={{ width: '48px', height: '48px', objectFit: 'contain', borderRadius: '4px', border: '1px solid #e2e8f0' }}
-                    />
-                    <div style={{ flex: 1 }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#4F46E5', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="checkCircle" size={14} /> Custom QR uploaded</span>
-                      <small style={{ fontSize: '0.72rem', color: '#64748b' }}>This custom QR code will be printed on the invoice for payments</small>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveUpiQr}
-                      style={{
-                        padding: '3px 8px',
-                        fontSize: '11px',
-                        background: '#fee2e2',
-                        color: '#b91c1c',
-                        border: '1px solid #fca5a5',
-                        borderRadius: '4px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ✕ Remove QR
-                    </button>
-                  </div>
-                ) : (
-                  <small style={{ display: 'block', fontSize: '0.75rem', color: '#64748b' }}>Enter a UPI ID to show its payment QR code, or upload a QR image above.</small>
-                )}
-              </div>
-
-              <div style={{
-                marginTop: '12px',
-                padding: '12px 14px',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', margin: 0 }}>
-                    Rate Us QR Code on Invoice
-                  </label>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Customer Reviews</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  {currentInvoice.reviewQrUrl && (
-                    <img
-                      src={currentInvoice.reviewQrUrl}
-                      alt="Rate us QR preview"
-                      style={{ width: 52, height: 52, objectFit: 'contain', background: '#fff', borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
-                  )}
-                  <label
-                    htmlFor="editorReviewQrUpload"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', fontSize: '12px', fontWeight: 600, background: '#fff', color: '#334155', border: '1px solid #cbd5e1', borderRadius: 6, cursor: 'pointer' }}
-                  >
-                    {currentInvoice.reviewQrUrl ? 'Replace Rate Us QR Image' : 'Upload Rate Us QR Image'}
-                  </label>
-                  <input id="editorReviewQrUpload" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleReviewQrUpload} />
-                  {currentInvoice.reviewQrUrl && (
-                    <button type="button" onClick={handleRemoveReviewQr} style={{ padding: '5px 9px', fontSize: '11px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: 5, cursor: 'pointer' }}>
-                      Remove QR
-                    </button>
-                  )}
-                  {!currentInvoice.reviewQrUrl && <small style={{ color: '#64748b', fontSize: '0.75rem' }}>Upload an image that opens your Google review page when scanned.</small>}
-                </div>
-              </div>
-
-              <div className="form-row three-col" style={{ marginTop: '10px' }}>
-                <div className="form-field">
-                  <label>Bank Name</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.paymentDetails?.bankName || ''}
-                    placeholder="e.g. HDFC Bank Ltd"
-                    onChange={(e) => handleFieldChange('paymentDetails', 'bankName', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Account Number</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.paymentDetails?.accountNumber || ''}
-                    placeholder="e.g. 50200012345678"
-                    onChange={(e) => handleFieldChange('paymentDetails', 'accountNumber', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>IFSC Code</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.paymentDetails?.ifsc || ''}
-                    placeholder="e.g. HDFC0000240"
-                    onChange={(e) => handleFieldChange('paymentDetails', 'ifsc', e.target.value)}
-                  />
-                </div>
-              </div>
-                </div>
-              )}
-            </div>
-            )}
-
             {!hiddenSections.notesTerms && (
             <div className="form-card accordion-card" data-preview-section="payment">
               <div className="card-title-row">
@@ -1839,8 +1764,8 @@ export default function InvoiceEditor({
                   aria-expanded={Boolean(openSections.notesTerms)}
                   onClick={() => toggleSectionOpen('notesTerms')}
                 >
-                  <h4 className="card-title"><Icon name="fileText" size={18} /> Notes &amp; Terms</h4>
-                  <span className="accordion-chevron" aria-hidden="true">{openSections.notesTerms ? '▾' : '▸'}</span>
+                  <h4 className="card-title"><span className="accordion-step">07</span><Icon name="fileText" size={16} /> Notes &amp; Terms</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.notesTerms ? 'â–¾' : 'â–¸'}</span>
                 </button>
                 <button
                   type="button"
@@ -1874,6 +1799,81 @@ export default function InvoiceEditor({
               )}
             </div>
             )}
+            {/* Design & Layout Accordion */}
+            <div className="form-card accordion-card" data-preview-section="document">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.design)}
+                onClick={() => toggleSectionOpen('design')}
+              >
+                <h4 className="card-title"><span className="accordion-step">08</span><Icon name="sparkles" size={16} /> Design &amp; Layout</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.design ? 'â–¾' : 'â–¸'}</span>
+              </button>
+              {openSections.design && (
+                <div className="accordion-card-body">
+                  <div className="form-row two-col">
+                    <div className="form-field">
+                      <label>Design Layout</label>
+                      <select
+                        value={currentInvoice.layout || 'classic'}
+                        onChange={(e) => handlePreviewLayoutChange(e.target.value)}
+                      >
+                        <option value="classic">Traditional Indian GST Bill (Boxed Grid)</option>
+                        <option value="receipt">Retail Store Cash Memo / Receipt</option>
+                        <option value="thermal">80mm Thermal Slip</option>
+                        <option value="band">Band Layout</option>
+                        <option value="sidebar">Sidebar Layout</option>
+                        <option value="minimal">Minimal Layout</option>
+                        <option value="editorial">Editorial Layout</option>
+                        <option value="frame">Frame Layout</option>
+                        <option value="phone">Mobile Phone View</option>
+                        <option value="classic-invoxa">Krinvoice Classic</option>
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label>Theme Color</label>
+                      <select
+                        value={currentInvoice.theme || 'emerald'}
+                        onChange={(e) => handleThemeChange(e.target.value)}
+                      >
+                        <option value="emerald">Emerald</option>
+                        <option value="navy">Navy</option>
+                        <option value="charcoal">Mono</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="form-row two-col" style={{ marginTop: '10px' }}>
+                    <div className="form-field">
+                      <label>Paper Finish</label>
+                      <select
+                        value={currentInvoice.paperTexture || 'white'}
+                        onChange={(e) => handleFieldChange(null, 'paperTexture', e.target.value)}
+                      >
+                        <option value="white">White</option>
+                        <option value="cream">Cream</option>
+                        <option value="kraft">Kraft Texture</option>
+                        <option value="linen">Linen Texture</option>
+                        <option value="dotted">Dotted Grid</option>
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label>Seal Ink</label>
+                      <select
+                        value={currentInvoice.stampStyle || 'brand'}
+                        onChange={(e) => handleFieldChange(null, 'stampStyle', e.target.value)}
+                      >
+                        <option value="brand">Brand Color</option>
+                        <option value="#1E3A8A">Blue Ink</option>
+                        <option value="#B91C1C">Red Ink</option>
+                        <option value="off">None</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
           </div>
         )}
 
@@ -1898,7 +1898,7 @@ export default function InvoiceEditor({
       </div>
       )}
 
-      {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
+      {/* Mobile Sticky Bottom Action Bar â€” only shows on mobile */}
       {editorMode === 'form' && <div className="mobile-editor-action-bar">
         <button
           type="button"
