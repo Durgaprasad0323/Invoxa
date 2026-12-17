@@ -631,6 +631,7 @@ export default function AppWorkspace({
         {/* Dynamic Content Views */}
         <main
           className={`swipe-content-body ${planLocked ? 'plan-preview-active' : ''}`}
+          data-feature={activeTab}
           onClickCapture={interceptFeaturePreviewAction}
           onSubmitCapture={interceptFeaturePreviewSubmit}
         >

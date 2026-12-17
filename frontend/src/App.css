@@ -8436,6 +8436,112 @@ code {
   border-color: #fca5a5;
 }
 
+/* ---- FEATURE-DISTINCT WORKSPACE THEMES ---- */
+.swipe-header[data-feature],
+.swipe-content-body[data-feature] {
+  --feature-accent: #4F46E5;
+  --feature-soft: #EEF2FF;
+}
+
+[data-feature="quotations"] {
+  --feature-accent: #7C3AED;
+  --feature-soft: #F5F3FF;
+}
+
+[data-feature="credit-notes"] {
+  --feature-accent: #E11D48;
+  --feature-soft: #FFF1F2;
+}
+
+[data-feature="einvoices"] {
+  --feature-accent: #0891B2;
+  --feature-soft: #ECFEFF;
+}
+
+[data-feature="ewaybills"] {
+  --feature-accent: #0284C7;
+  --feature-soft: #F0F9FF;
+}
+
+[data-feature="purchases"] {
+  --feature-accent: #D97706;
+  --feature-soft: #FFFBEB;
+}
+
+[data-feature="expenses"] {
+  --feature-accent: #DC2626;
+  --feature-soft: #FEF2F2;
+}
+
+[data-feature="payments"] {
+  --feature-accent: #059669;
+  --feature-soft: #ECFDF5;
+}
+
+[data-feature="customers"] {
+  --feature-accent: #4338CA;
+  --feature-soft: #EEF2FF;
+}
+
+[data-feature="products"] {
+  --feature-accent: #0D9488;
+  --feature-soft: #F0FDFA;
+}
+
+[data-feature="inventory"] {
+  --feature-accent: #16A34A;
+  --feature-soft: #F0FDF4;
+}
+
+[data-feature="pos"] {
+  --feature-accent: #0F172A;
+  --feature-soft: #F1F5F9;
+}
+
+[data-feature="settings"],
+[data-feature="subscriptions"],
+[data-feature="api"] {
+  --feature-accent: #334155;
+  --feature-soft: #F8FAFC;
+}
+
+.header-feature-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--feature-soft);
+  color: var(--feature-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--feature-accent) 18%, transparent);
+}
+
+.swipe-content-body[data-feature] .metric-card {
+  border-top: 3px solid var(--feature-accent) !important;
+}
+
+.swipe-content-body[data-feature] .metric-card::before {
+  background: linear-gradient(90deg, var(--feature-accent), #06B6D4) !important;
+}
+
+.swipe-content-body[data-feature] .metric-icon {
+  background: var(--feature-soft) !important;
+  color: var(--feature-accent) !important;
+}
+
+.swipe-content-body[data-feature] .filter-btn.active {
+  background: var(--feature-accent) !important;
+  border-color: var(--feature-accent) !important;
+}
+
+.swipe-content-body[data-feature] .primary-create-btn,
+.swipe-content-body[data-feature] .swipe-cta-btn {
+  background: linear-gradient(135deg, #090B1A 0%, var(--feature-accent) 100%) !important;
+}
+
+
 
 
 

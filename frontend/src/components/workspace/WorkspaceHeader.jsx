@@ -10,32 +10,28 @@ export default function WorkspaceHeader({
   setSearchQuery,
   onToggleMobileMenu
 }) {
-  const getBreadcrumbTitle = () => {
-    switch (activeTab) {
-      case 'invoices': return 'Invoices'
-      case 'quotations': return 'Quotations'
-      case 'templates': return 'Templates'
-      case 'customers': return 'Customers'
-      case 'products': return 'Products'
-      case 'payments': return 'Payments'
-      case 'purchases': return 'Purchases'
-      case 'expenses': return 'Expenses'
-      case 'inventory': return 'Inventory'
-      case 'credit-notes': return 'Credit Notes'
-      case 'einvoices': return 'E-Invoices'
-      case 'ewaybills': return 'E-Way Bills'
-      case 'subscriptions': return 'Plans'
-      case 'api': return 'Developer API'
-      case 'invite-users': return 'Team'
-      case 'settings': return 'Settings'
-      case 'refer': return 'Refer & Earn'
-      case 'pos': return 'POS Billing'
-      default: return 'Workspace'
-    }
+  const FEATURE_META = {
+    invoices: { title: 'Invoices', icon: 'fileText', placeholder: 'Search invoices...' },
+    quotations: { title: 'Quotations', icon: 'fileCheck', placeholder: 'Search quotes...' },
+    templates: { title: 'Templates', icon: 'sparkles', placeholder: 'Search templates...' },
+    customers: { title: 'Customers', icon: 'users', placeholder: 'Search customers...' },
+    products: { title: 'Products & Services', icon: 'package', placeholder: 'Search products...' },
+    payments: { title: 'Payments', icon: 'wallet', placeholder: 'Search payments...' },
+    purchases: { title: 'Purchases', icon: 'shoppingBag', placeholder: 'Search purchases...' },
+    expenses: { title: 'Expenses', icon: 'receipt', placeholder: 'Search expenses...' },
+    inventory: { title: 'Inventory', icon: 'layers', placeholder: 'Search stock...' },
+    'credit-notes': { title: 'Credit Notes', icon: 'fileText', placeholder: 'Search credit notes...' },
+    einvoices: { title: 'E-Invoices', icon: 'shieldCheck', placeholder: 'Search e-invoices...' },
+    ewaybills: { title: 'E-Way Bills', icon: 'truck', placeholder: 'Search e-way bills...' },
+    subscriptions: { title: 'Plans & Billing', icon: 'crown', placeholder: 'Search...' },
+    api: { title: 'Developer API', icon: 'code', placeholder: 'Search...' },
+    settings: { title: 'Settings', icon: 'settings', placeholder: 'Search settings...' },
+    pos: { title: 'POS Billing', icon: 'zap', placeholder: 'Search items...' }
   }
+  const activeFeature = FEATURE_META[activeTab] || { title: 'Workspace', icon: 'fileText', placeholder: 'Search...' }
 
   return (
-    <header className="swipe-header">
+    <header className="swipe-header" data-feature={activeTab}>
       <div className="swipe-header-left">
         <button
           type="button"
@@ -45,15 +41,11 @@ export default function WorkspaceHeader({
         >
           <Icon name="menu" size={20} />
         </button>
-        <span className="breadcrumb-title">{getBreadcrumbTitle()}</span>
-        <span className="mobile-breadcrumb-title">
-          {activeTab === 'invoices' ? 'Invoices' :
-           activeTab === 'templates' ? 'Templates' :
-           activeTab === 'pos' ? 'POS Billing' :
-           activeTab === 'products' ? 'Products & Services' :
-           activeTab === 'payments' ? 'Payments' :
-           activeTab === 'ewaybills' ? 'E-Way Bills' : 'Invoxa'}
+        <span className="header-feature-badge" aria-hidden="true">
+          <Icon name={activeFeature.icon} size={15} />
         </span>
+        <span className="breadcrumb-title">{activeFeature.title}</span>
+        <span className="mobile-breadcrumb-title">{activeFeature.title}</span>
       </div>
 
       {/* Compact Search Bar */}
@@ -68,16 +60,7 @@ export default function WorkspaceHeader({
         <input
           type="text"
           className="swipe-search-input"
-          placeholder={
-            activeTab === 'customers' ? 'Search customers...' :
-            activeTab === 'products' ? 'Search products...' :
-            activeTab === 'payments' ? 'Search payments...' :
-            activeTab === 'purchases' ? 'Search purchases...' :
-            activeTab === 'expenses' ? 'Search expenses...' :
-            activeTab === 'quotations' ? 'Search quotes...' :
-            activeTab === 'inventory' ? 'Search stock...' :
-            'Search invoices...'
-          }
+          placeholder={activeFeature.placeholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
