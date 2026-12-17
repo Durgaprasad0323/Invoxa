@@ -1336,10 +1336,12 @@ export default function TemplateMixer({
           {onNavigateToInvoices && (
             <button
               type="button"
-              className="btn-secondary-action"
+              className="back-link-btn"
               onClick={() => onNavigateToInvoices(cuDocType)}
+              title="Back"
+              aria-label="Back"
             >
-              <Icon name="arrowLeft" size={14} /> Back
+              <Icon name="arrowLeft" size={16} />
             </button>
           )}
           <div>
@@ -1349,41 +1351,10 @@ export default function TemplateMixer({
         </div>
       </div>
 
-      {/* Mobile Mixer View Switcher (Visible on mobile/tablet) */}
-      <div className="mixer-mobile-toggle">
-        <button
-          type="button"
-          className={`mmt-btn ${mobileMixerTab === 'controls' ? 'active' : ''}`}
-          onClick={() => setMobileMixerTab('controls')}
-          aria-pressed={mobileMixerTab === 'controls'}
-        >
-          Customize
-        </button>
-        <button
-          type="button"
-          className={`mmt-btn ${mobileMixerTab === 'stage' ? 'active' : ''}`}
-          onClick={() => setMobileMixerTab('stage')}
-          aria-pressed={mobileMixerTab === 'stage'}
-        >
-          Preview
-        </button>
-        <button
-          type="button"
-          className={`mmt-btn ${modalOpen ? 'active' : ''}`}
-          onClick={() => {
-            setModalStep(1)
-            setModalOpen(true)
-          }}
-          aria-pressed={modalOpen}
-        >
-          Fill Details
-        </button>
-      </div>
-
       {/* Main Mixer Layout: Left Controls + Right Live Stage */}
       <div className="mixer">
         {/* Left Side: Tabbed Controls Panel */}
-        <div className={`ctrl ${mobileMixerTab === 'controls' ? 'mobile-visible' : 'mobile-hidden'}`}>
+        <div className="ctrl">
           <div className="tabs">
             {['start', 'basics', 'colour', 'type', 'arrange', 'brand', 'smart'].map((tabKey) => (
               <button
@@ -1924,9 +1895,7 @@ export default function TemplateMixer({
         </div>
 
         {/* Right Side: Live Stage & Interactive Preview */}
-        <div
-          className={`stage ${mobileMixerTab === 'stage' ? 'mobile-visible' : 'mobile-hidden'}`}
-        >
+        <div className="stage">
           {/* Editing Mode Banner */}
           {invoiceToEdit && (
             <div style={{

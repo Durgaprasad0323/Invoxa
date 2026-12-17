@@ -8,7 +8,7 @@ import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import Icon from './ui/Icon'
 import '../templateEngine.css'
 
-export default function InvoicePreview({ invoice, previewRef, printableId = 'printable-invoice', isPrintOnly = false, isReadOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange, onThemeChange, highlightSection = '', highlightItemIndex = null }) {
+export default function InvoicePreview({ invoice, previewRef, printableId = 'printable-invoice', isPrintOnly = false, isReadOnly = false, isLiveEditing = false, isPro = false, onUpgrade, onLayoutChange, onThemeChange, highlightSection = '', highlightItemIndex = null, hideToolbar = false }) {
   const [selectedLayout, setSelectedLayout] = useState(invoice?.layout || 'classic')
   const [paperTexture, setPaperTexture] = useState('white')
   const [stampActive, setStampActive] = useState('brand')
@@ -135,7 +135,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   return (
     <div className="invoice-preview-wrapper" ref={previewRef}>
       {/* Design Engine Toolbar (hidden when in print-only mode) */}
-      {!isPrintOnly && !isReadOnly && (
+      {!isPrintOnly && !isReadOnly && !hideToolbar && (
       <>
       <div className="preview-engine-toolbar no-print" style={{
         background: '#f8fafc',

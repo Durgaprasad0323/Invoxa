@@ -110,8 +110,12 @@ export default function InvoiceEditor({
     }
   }, [initialInvoice?.id])
 
-  // View mode: 'split', 'edit', 'preview'
-  const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 'edit' : 'split'))
+  // Always keep Split View as default
+  const viewMode = 'split'
+  const [openSections, setOpenSections] = useState({})
+  const toggleSectionOpen = (key) => {
+    setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
+  }
   const [saveToast, setSaveToast] = useState('')
   const [saveToastTone, setSaveToastTone] = useState('success')
   const [isSavingInvoice, setIsSavingInvoice] = useState(false)
@@ -686,8 +690,8 @@ export default function InvoiceEditor({
       {/* Top Action Toolbar */}
       <div className="editor-toolbar">
         <div className="toolbar-left">
-          <button type="button" className="back-link-btn" onClick={() => onBack?.(currentInvoice)} title="Back">
-            <Icon name="arrowLeft" size={15} /> Back
+          <button type="button" className="back-link-btn" onClick={() => onBack?.(currentInvoice)} title="Back" aria-label="Back">
+            <Icon name="arrowLeft" size={16} />
           </button>
           <div className="invoice-title-pill">
             <strong>{currentInvoice.invoiceNumber}</strong>
@@ -738,29 +742,6 @@ export default function InvoiceEditor({
               >
                 <Icon name="redo" size={15} />
               </button>
-              <div className="view-toggle-group">
-                <button
-                  type="button"
-                  className={`view-btn ${viewMode === 'split' ? 'active' : ''}`}
-                  onClick={() => setViewMode('split')}
-                >
-                  Split
-                </button>
-                <button
-                  type="button"
-                  className={`view-btn ${viewMode === 'edit' ? 'active' : ''}`}
-                  onClick={() => setViewMode('edit')}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className={`view-btn ${viewMode === 'preview' ? 'active' : ''}`}
-                  onClick={() => setViewMode('preview')}
-                >
-                  Preview
-                </button>
-              </div>
             </div>
 
             {/* Primary Save + PDF icon + 3-dot Menu */}
@@ -847,8 +828,94 @@ export default function InvoiceEditor({
                 </div>
               </div>
             )}
+            {/* Design & Layout Accordion */}
+            <div className="form-card accordion-card" data-preview-section="document">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.design)}
+                onClick={() => toggleSectionOpen('design')}
+              >
+                <h4 className="card-title"><Icon name="sparkles" size={18} /> Design &amp; Layout</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.design ? '▾' : '▸'}</span>
+              </button>
+              {openSections.design && (
+                <div className="accordion-card-body">
+                  <div className="form-row two-col">
+                    <div className="form-field">
+                      <label>Design Layout</label>
+                      <select
+                        value={currentInvoice.layout || 'classic'}
+                        onChange={(e) => handlePreviewLayoutChange(e.target.value)}
+                      >
+                        <option value="classic">Traditional Indian GST Bill (Boxed Grid)</option>
+                        <option value="receipt">Retail Store Cash Memo / Receipt</option>
+                        <option value="thermal">80mm Thermal Slip</option>
+                        <option value="band">Band Layout</option>
+                        <option value="sidebar">Sidebar Layout</option>
+                        <option value="minimal">Minimal Layout</option>
+                        <option value="editorial">Editorial Layout</option>
+                        <option value="frame">Frame Layout</option>
+                        <option value="phone">Mobile Phone View</option>
+                        <option value="classic-invoxa">Krinvoice Classic</option>
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label>Theme Color</label>
+                      <select
+                        value={currentInvoice.theme || 'emerald'}
+                        onChange={(e) => handleThemeChange(e.target.value)}
+                      >
+                        <option value="emerald">Emerald</option>
+                        <option value="navy">Navy</option>
+                        <option value="charcoal">Mono</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="form-row two-col" style={{ marginTop: '10px' }}>
+                    <div className="form-field">
+                      <label>Paper Finish</label>
+                      <select
+                        value={currentInvoice.paperTexture || 'white'}
+                        onChange={(e) => handleFieldChange(null, 'paperTexture', e.target.value)}
+                      >
+                        <option value="white">White</option>
+                        <option value="cream">Cream</option>
+                        <option value="kraft">Kraft Texture</option>
+                        <option value="linen">Linen Texture</option>
+                        <option value="dotted">Dotted Grid</option>
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label>Seal Ink</label>
+                      <select
+                        value={currentInvoice.stampStyle || 'brand'}
+                        onChange={(e) => handleFieldChange(null, 'stampStyle', e.target.value)}
+                      >
+                        <option value="brand">Brand Color</option>
+                        <option value="#1E3A8A">Blue Ink</option>
+                        <option value="#B91C1C">Red Ink</option>
+                        <option value="off">None</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Template & Status bar */}
-            <div className="form-card" data-preview-section="document">
+            <div className="form-card accordion-card" data-preview-section="document">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.document)}
+                onClick={() => toggleSectionOpen('document')}
+              >
+                <h4 className="card-title"><Icon name="fileText" size={18} /> {documentTypeLabel} Details</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.document ? '▾' : '▸'}</span>
+              </button>
+              {openSections.document && (
+                <div className="accordion-card-body">
               <div className="form-row three-col">
                 <div className="form-field">
                   <label>Document Type</label>
@@ -943,11 +1010,23 @@ export default function InvoiceEditor({
                   </div>
                 </div>
               )}
+                </div>
+              )}
             </div>
 
             {/* Bill From (Seller / Your Business Details) */}
-            <div className="form-card" data-preview-section="seller">
-              <h4 className="card-title"><Icon name="building" size={18} /> Billed By (Your Business Details)</h4>
+            <div className="form-card accordion-card" data-preview-section="seller">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.seller)}
+                onClick={() => toggleSectionOpen('seller')}
+              >
+                <h4 className="card-title"><Icon name="building" size={18} /> Billed By (Your Business Details)</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.seller ? '▾' : '▸'}</span>
+              </button>
+              {openSections.seller && (
+                <div className="accordion-card-body">
               <div className="form-row two-col">
                 <div className="form-field">
                   <label>Business / Company Name</label>
@@ -1017,13 +1096,23 @@ export default function InvoiceEditor({
                   />
                 </div>
               </div>
+                </div>
+              )}
             </div>
 
             {/* Branding, Logo, Company Seal & Signature Card */}
             {!hiddenSections.branding && (
-            <div className="form-card" data-preview-section="seller">
+            <div className="form-card accordion-card" data-preview-section="seller">
               <div className="card-title-row">
-                <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.branding)}
+                  onClick={() => toggleSectionOpen('branding')}
+                >
+                  <h4 className="card-title"><Icon name="image" size={18} /> Branding, Seal, Stamp &amp; Signature</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.branding ? '▾' : '▸'}</span>
+                </button>
                 <button
                   type="button"
                   className="section-remove-btn"
@@ -1033,6 +1122,8 @@ export default function InvoiceEditor({
                   <Icon name="x" size={13} /> Remove
                 </button>
               </div>
+              {openSections.branding && (
+                <div className="accordion-card-body">
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 {/* 1. Company Logo */}
@@ -1240,12 +1331,24 @@ export default function InvoiceEditor({
                   )}
                 </div>
               </div>
+                </div>
+              )}
             </div>
             )}
 
             {/* Bill To (Customer Details) */}
-            <div className="form-card" data-preview-section="customer">
-              <h4 className="card-title"><Icon name="users" size={18} /> Billed To (Customer Details)</h4>
+            <div className="form-card accordion-card" data-preview-section="customer">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.customer)}
+                onClick={() => toggleSectionOpen('customer')}
+              >
+                <h4 className="card-title"><Icon name="users" size={18} /> Billed To (Customer Details)</h4>
+                <span className="accordion-chevron" aria-hidden="true">{openSections.customer ? '▾' : '▸'}</span>
+              </button>
+              {openSections.customer && (
+                <div className="accordion-card-body">
               <div className="form-row">
                 <div className="form-field">
                   <label>Select a saved customer</label>
@@ -1385,16 +1488,28 @@ export default function InvoiceEditor({
                   </div>
                 </div>
               )}
+                </div>
+              )}
             </div>
 
             {/* Line Items Table with Live Auto-Calculations */}
-            <div className="form-card" data-preview-section="items">
+            <div className="form-card accordion-card" data-preview-section="items">
               <div className="card-header-flex">
-                <h4 className="card-title"><Icon name="receipt" size={18} /> Invoice Line Items</h4>
-                <button type="button" className="add-item-btn" onClick={handleAddItem}>
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.items)}
+                  onClick={() => toggleSectionOpen('items')}
+                >
+                  <h4 className="card-title"><Icon name="receipt" size={18} /> Invoice Line Items</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.items ? '▾' : '▸'}</span>
+                </button>
+                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem(); }}>
                   + Add Item
                 </button>
               </div>
+              {openSections.items && (
+                <div className="accordion-card-body">
 
               <div className="table-responsive">
                 <table className="editor-items-table">
@@ -1504,13 +1619,23 @@ export default function InvoiceEditor({
                 {creditApplied > 0 && <div className="live-totals-row customer-credit-total"><span>Customer credit applied:</span><strong>- {formatINR(creditApplied)}</strong></div>}
                 {creditApplied > 0 && <div className="live-totals-row grand"><span>Balance due:</span><strong>{formatINR(balanceDue)}</strong></div>}
               </div>
+                </div>
+              )}
             </div>
 
             {/* Discount, Terms & Payment Details */}
             {!hiddenSections.bankUpi && (
-            <div className="form-card" data-preview-section="payment">
+            <div className="form-card accordion-card" data-preview-section="payment">
               <div className="card-title-row">
-                <h4 className="card-title"><Icon name="settings" size={18} /> Bank &amp; UPI Payment Details</h4>
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.bankUpi)}
+                  onClick={() => toggleSectionOpen('bankUpi')}
+                >
+                  <h4 className="card-title"><Icon name="settings" size={18} /> Bank &amp; UPI Payment Details</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.bankUpi ? '▾' : '▸'}</span>
+                </button>
                 <button
                   type="button"
                   className="section-remove-btn"
@@ -1520,6 +1645,8 @@ export default function InvoiceEditor({
                   <Icon name="x" size={13} /> Remove
                 </button>
               </div>
+              {openSections.bankUpi && (
+                <div className="accordion-card-body">
               <div className="form-row two-col">
                 <div className="form-field" data-preview-section="totals">
                   <label>Overall Discount (%)</label>
@@ -1698,14 +1825,23 @@ export default function InvoiceEditor({
                   />
                 </div>
               </div>
-
+                </div>
+              )}
             </div>
             )}
 
             {!hiddenSections.notesTerms && (
-            <div className="form-card" data-preview-section="payment">
+            <div className="form-card accordion-card" data-preview-section="payment">
               <div className="card-title-row">
-                <h4 className="card-title"><Icon name="fileText" size={18} /> Notes &amp; Terms</h4>
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.notesTerms)}
+                  onClick={() => toggleSectionOpen('notesTerms')}
+                >
+                  <h4 className="card-title"><Icon name="fileText" size={18} /> Notes &amp; Terms</h4>
+                  <span className="accordion-chevron" aria-hidden="true">{openSections.notesTerms ? '▾' : '▸'}</span>
+                </button>
                 <button
                   type="button"
                   className="section-remove-btn"
@@ -1715,6 +1851,8 @@ export default function InvoiceEditor({
                   <Icon name="x" size={13} /> Remove
                 </button>
               </div>
+              {openSections.notesTerms && (
+                <div className="accordion-card-body">
               <div className="form-field">
                 <label>Terms &amp; Conditions</label>
                 <textarea
@@ -1732,6 +1870,8 @@ export default function InvoiceEditor({
                   onChange={(e) => handleFieldChange(null, 'notes', e.target.value)}
                 />
               </div>
+                </div>
+              )}
             </div>
             )}
           </div>
@@ -1741,15 +1881,12 @@ export default function InvoiceEditor({
         {(viewMode === 'split' || viewMode === 'preview') && (
           <div className="preview-panel">
             <div className="preview-sticky-wrap">
-              <div className="preview-label-bar">
-                <span><Icon name="sparkles" size={15} /> Live {documentTypeLabel} Preview</span>
-                <span className="live-dot"><Icon name="checkCircle" size={13} /> Real-time sync</span>
-              </div>
               <InvoicePreview
                 invoice={documentType === 'invoice' ? invoicePreviewData : currentInvoice}
                 highlightSection={activePreviewHighlight.section}
                 highlightItemIndex={activePreviewHighlight.itemIndex}
                 isLiveEditing={true}
+                hideToolbar={true}
                 isPro={isPro}
                 onUpgrade={onUpgrade}
                 onLayoutChange={handlePreviewLayoutChange}
@@ -1763,22 +1900,6 @@ export default function InvoiceEditor({
 
       {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
       {editorMode === 'form' && <div className="mobile-editor-action-bar">
-        <div className="meab-view-switch">
-          <button
-            type="button"
-            className={`meab-view-btn ${viewMode === 'edit' ? 'active' : ''}`}
-            onClick={() => setViewMode('edit')}
-          >
-            <Icon name="edit" size={14} /> Edit
-          </button>
-          <button
-            type="button"
-            className={`meab-view-btn ${viewMode === 'preview' ? 'active' : ''}`}
-            onClick={() => setViewMode('preview')}
-          >
-            <Icon name="fileText" size={14} /> Preview
-          </button>
-        </div>
         <button
           type="button"
           className="meab-btn meab-wa"
