@@ -411,9 +411,7 @@ export default function ExpensesView({ currentUser = {}, searchQuery = '' }) {
                     label={`Actions for ${expense.expenseNo}`}
                     disabled={loading || saving}
                     items={[
-                      { label: getBalanceDue(expense) > 0 ? 'Record Payment' : 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(expense) },
                       { label: 'Edit Expense', icon: 'edit', onClick: () => openEdit(expense) },
-                      (expense.receipt?.available || expense.receipt?.dataUrl) ? { label: 'Download Receipt', icon: 'download', disabled: receiptLoadingId === expense.id, onClick: () => downloadReceipt(expense) } : null,
                       { label: 'Delete', icon: 'trash', danger: true, onClick: () => removeExpense(expense) }
                     ]}
                   />

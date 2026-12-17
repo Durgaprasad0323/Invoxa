@@ -385,12 +385,10 @@ export default function CreditNotesView({
                   ? `${formatINR(getAvailableCustomerCredits([note], invoices, note.customer).reduce((sum, credit) => sum + credit.available, 0))} available`
                   : 'Refund separately'}</span></td>
                 <td onClick={(e) => e.stopPropagation()}><div className="row-actions">
-                  <button className="row-action-btn" title="View" onClick={() => setPreviewNote(note)}><Icon name="fileText" size={15} /></button>
+                  <button className="row-action-btn" title="Print / PDF" aria-label={`Print ${note.creditNoteNumber}`} onClick={() => printNote(note)}><Icon name="printer" size={15} /></button>
                   <ActionMenu
                     label={`Actions for ${note.creditNoteNumber}`}
                     items={[
-                      { label: 'View Details', icon: 'fileText', onClick: () => setPreviewNote(note) },
-                      { label: 'Print / PDF', icon: 'printer', onClick: () => printNote(note) },
                       { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => shareNote(note) },
                       { label: 'Delete', icon: 'trash', danger: true, onClick: () => handleDelete(note) }
                     ]}

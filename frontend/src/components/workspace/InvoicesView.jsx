@@ -343,9 +343,8 @@ export default function InvoicesView({
                       label={`Actions for ${inv.invoiceNumber}`}
                       items={[
                         balanceDue <= 0 && (inv.payments || []).length > 0 ? { label: 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(inv) } : null,
-                        { label: downloadingPdfId === inv.id ? 'Generating PDF…' : 'Download PDF', icon: 'download', disabled: downloadingPdfId === inv.id, onClick: () => handleDownloadPdf(inv) },
+                        balanceDue > 0 ? { label: downloadingPdfId === inv.id ? 'Generating PDF…' : 'Download PDF', icon: 'download', disabled: downloadingPdfId === inv.id, onClick: () => handleDownloadPdf(inv) } : null,
                         { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppShare(inv) },
-                        { label: 'Edit Invoice', icon: 'edit', onClick: () => onEditInvoice(inv) },
                         {
                           label: 'Delete',
                           icon: 'trash',
@@ -438,7 +437,6 @@ export default function InvoicesView({
                           <ActionMenu
                             label={`More actions for ${inv.invoiceNumber}`}
                             items={[
-                              { label: 'Preview Invoice', icon: 'fileText', onClick: () => setPreviewInvoice(inv) },
                               { label: 'Edit Invoice', icon: 'edit', onClick: () => onEditInvoice(inv) },
                               { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppShare(inv) },
                               (inv.payments || []).length > 0 ? { label: 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(inv) } : null,

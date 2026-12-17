@@ -190,9 +190,8 @@ export default function QuotationsView({
                     <ActionMenu
                       label={`Actions for ${q.quoteNumber}`}
                       items={[
-                        { label: 'Download PDF', icon: 'download', onClick: () => onPrintQuotation(q) },
+                        !isConverted ? { label: 'Download PDF', icon: 'download', onClick: () => onPrintQuotation(q) } : null,
                         { label: 'Share WhatsApp', icon: 'whatsapp', onClick: () => handleWhatsAppQuote(q) },
-                        { label: 'Edit Quote', icon: 'edit', onClick: () => onEditQuotation(q) },
                         {
                           label: 'Delete',
                           icon: 'trash',

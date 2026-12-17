@@ -474,7 +474,6 @@ export default function PurchasesView({ currentUser = {}, products = [], onProdu
                       label={`Actions for ${purchase.purchaseNo}`}
                       disabled={loading}
                       items={[
-                        { label: getBalanceDue(purchase) > 0 ? 'Record Payment' : 'Payment History', icon: 'wallet', onClick: () => openPaymentHistory(purchase) },
                         { label: 'Edit Purchase', icon: 'edit', onClick: () => openEditForm(purchase) },
                         {
                           label: 'Delete',
