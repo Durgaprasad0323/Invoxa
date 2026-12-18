@@ -587,6 +587,7 @@ export function fmtOf(t) {
       desc: i[0] ?? i.description ?? i.name ?? (isDocument ? "" : "Item"),
       sub: t.itemSubtitles?.[idx] ?? i[6] ?? i.sub ?? (isDocument || isCustomBiz ? "" : (baseF.rows?.[idx]?.sub || "")),
       hsn: i[1] ?? i.hsnSac ?? i.hsn ?? (isDocument ? "" : "998314"),
+      itemType: t.itemTypes?.[idx] || i.itemType,
       qty: parseFloat(i[2] ?? i.quantity ?? i.qty ?? 1) || 0,
       rate: parseFloat(i[3] ?? i.rate ?? 0) || 0,
       unit: i[4] ?? i.unit ?? "nos",
@@ -680,7 +681,7 @@ export function fmtOf(t) {
     meta,
     ...(isDocument ? { rcm: Boolean(t.rcm), less: t.less || [] } : {}),
     cols: isDocument
-      ? [["desc", "Item"], ["hsn", "HSN/SAC"], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["gst", "GST", "r"], ["amt", "Amount", "r"]]
+      ? [["desc", "Item"], ["hsn", "HSN/SAC"], ...(rows.some(row => row.itemType !== "service") ? [["qty", "Qty", "r"]] : []), ["rate", "Rate", "r"], ["gst", "GST", "r"], ["amt", "Amount", "r"]]
       : (baseF.cols || [["desc", "Item"], ["hsn", "HSN/SAC", 0, 1], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["amt", "Amount", "r"]]),
     rows,
     adv: t.adv !== undefined ? parseFloat(t.adv) : baseF.adv,
@@ -719,7 +720,7 @@ export function calc(t, status, payment = {}) {
 const MONEYK = ["rate", "mrp", "gold", "making"];
 export function cell(k, l, lvl) {
   if (k === "desc") return `${l.desc}${l.sub ? `<small>${l.sub}</small>` : ""}`;
-  if (k === "qty") return `${l.qty.toLocaleString("en-IN")}${l.unit ? " " + l.unit : ""}`;
+  if (k === "qty") return l.itemType === "service" ? "—" : `${l.qty.toLocaleString("en-IN")}${l.unit ? " " + l.unit : ""}`;
   if (k === "amt") return fmt(l.net);
   if (k === "disc") return l.disc ? l.disc + "%" : "—";
   if (k === "gst") return l.gst + "%";
@@ -856,7 +857,7 @@ export function renderPhone(t, o = {}) {
   const isQuotation = isQuotationDocument(t);
   const A = art(o.art ?? t.art, (t.id || "inv") + "ph" + (o.v || 0), pal.acc, pal.acc2);
   const rib = st === "overdue" ? `<div class="rib od">Overdue by 12 days</div>` : st === "part" ? `<div class="rib pp">${fmt(c.paidPart)} paid · ${fmt(c.due)} left</div>` : "";
-  const lines = c.lines.map((l, index) => `<div class="ln${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><span>${l.desc}<small>${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}${l.hsn ? ` · HSN/SAC ${l.hsn}` : ""} · GST ${l.gst}%</small>${l.sub ? `<small>${l.sub}</small>` : ""}</span><span>${fmt(l.net)}</span></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="ln${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><span>${l.desc}<small>${l.itemType === "service" ? `Rate ${fmt(l.rate)}` : `${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}`}${l.hsn ? ` · HSN/SAC ${l.hsn}` : ""} · GST ${l.gst}%</small>${l.sub ? `<small>${l.sub}</small>` : ""}</span><span>${fmt(l.net)}</span></div>`).join("");
   const mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQr = o.qrImg || t.qrImg || t.upiQrUrl;
@@ -895,7 +896,7 @@ export function renderThermal(t, o = {}) {
   const st = o.status || "sent", c = calc(t, st, o), F = c.F, occ = o.occ ?? t.occ, mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const isQuotation = isQuotationDocument(t);
   const n2 = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div>${l.sub ? `<div>${l.sub}</div>` : ""}<div class="ln"><span>${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}</span><span>${n2(l.net)}</span></div><div>${l.hsn ? `HSN/SAC ${l.hsn} · ` : ""}GST ${l.gst}%</div></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div>${l.sub ? `<div>${l.sub}</div>` : ""}<div class="ln"><span>${l.itemType === "service" ? `Rate ${n2(l.rate)}` : `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}`}</span><span>${n2(l.net)}</span></div><div>${l.hsn ? `HSN/SAC ${l.hsn} · ` : ""}GST ${l.gst}%</div></div>`).join("");
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
   const thermalPaymentQr = t.showUpiDetails === false ? "" : qrCustom
     ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />`
@@ -1059,6 +1060,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     guestCount: indDetails.guestCount || "",
     hallmarkNote: indDetails.hallmarkNote || "",
     itemSubtitles,
+    itemTypes: (inv.items || []).map(item => item.itemType),
     notes: Array.isArray(inv.notes) ? inv.notes : String(inv.notes || '').split('\n').filter(Boolean),
     terms: inv.terms || "",
     adv: parseFloat(Number(inv.customerCreditApplied) > 0 ? inv.customerCreditApplied : (tpl.adv !== undefined ? tpl.adv : (inv.advancePaid || 0))),

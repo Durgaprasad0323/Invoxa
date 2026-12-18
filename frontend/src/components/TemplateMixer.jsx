@@ -703,6 +703,7 @@ export default function TemplateMixer({
     guestCount: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.guestCount || '') : '',
     hallmarkNote: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.hallmarkNote || '') : '',
     itemSubtitles: (cuItems || []).map(it => it.sub || ''),
+    itemTypes: (cuItems || []).map(it => it.itemType || (isMixerProductLine(it) ? 'product' : undefined)),
     adv: cuAdv !== undefined ? parseFloat(cuAdv) : (invoiceToEdit?.templateStyle?.adv !== undefined ? invoiceToEdit.templateStyle.adv : (invoiceToEdit?.advancePaid !== undefined ? invoiceToEdit.advancePaid : baseStyle.adv)),
     board: industryStarterHasBeenApplied ? baseStyle.board : (invoiceToEdit?.templateStyle?.board || baseStyle.board),
     notes: cuNotes.split('\n').filter(Boolean),
