@@ -31,8 +31,6 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
       await onAddProduct?.({ id: `prod_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: item.description, itemType: 'product', sku: '', category: industryStarter?.tag || 'General', hsnSac: item.hsnSac || '', unit: 'Pcs', rate: Number(item.rate) || 0, price: Number(item.rate) || 0, buyPrice: 0, taxRate: Number(item.taxRate ?? industryStarter?.defaultTax ?? 0), stock: 0, minStock: 0, trackInventory: false })
     } finally { setAddingStarter('') }
   }
-  const stockProducts = products.filter(product => product.trackInventory)
-  const stockValue = stockProducts.reduce((sum, product) => sum + (Number(product.stock) || 0) * (Number(product.buyPrice) || 0), 0)
   const visible = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     return products.filter(product => {
@@ -69,9 +67,15 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
       price: rate,
       buyPrice: Number(form.buyPrice) || 0,
       taxRate: Number(form.taxRate) || 0,
-      stock: form.itemType === 'product' && form.trackInventory ? Math.max(0, Number(form.stock) || 0) : 0,
-      minStock: form.itemType === 'product' && form.trackInventory ? Math.max(0, Number(form.minStock) || 0) : 0,
-      trackInventory: form.itemType === 'product' && Boolean(form.trackInventory)
+      stock: editingId ? Number(form.stock) || 0 : 0,
+      minStock: editingId ? Number(form.minStock) || 0 : 0,
+      trackInventory: editingId && Boolean(form.trackInventory) || false
+    }
+    if (editingId) {
+      delete saved.trackInventory
+      delete saved.stock
+      delete saved.minStock
+      delete saved.stockMovements
     }
     setSaving(true)
     setError('')
@@ -113,14 +117,6 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
             <span>Catalog SKUs</span>
             <strong>{products.length}</strong>
           </div>
-          <div className="catalog-stat-chip">
-            <span>Stock Tracked</span>
-            <strong>{stockProducts.length}</strong>
-          </div>
-          <div className="catalog-stat-chip">
-            <span>Stock Value</span>
-            <strong>{formatINR(stockValue)}</strong>
-          </div>
           <div className="directory-entry-actions">
             <button type="button" onClick={() => setBulkMode('manual')}>Bulk add</button>
             <button type="button" onClick={() => setBulkMode('file')}>Import</button>
@@ -142,19 +138,15 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
 
       <div className="swipe-table-wrap purchases-table-wrap">
         <table className="swipe-table purchases-table">
-          <thead><tr><th>Item</th><th>SKU / HSN</th><th>Category</th><th>Unit</th><th>Sell Price</th><th>GST</th><th>Stock</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Item</th><th>SKU / HSN</th><th>Category</th><th>Unit</th><th>Sell Price</th><th>GST</th><th>Actions</th></tr></thead>
           <tbody>
-            {visible.length === 0 ? <tr><td colSpan={8} className="empty-row">{products.length ? 'No items match your search.' : 'Your catalog is empty. Add a product or service to use it in invoices.'}</td></tr> : visible.map(product => {
-              const stock = Number(product.stock) || 0
-              const threshold = Number(product.minStock) || 0
+            {visible.length === 0 ? <tr><td colSpan={7} className="empty-row">{products.length ? 'No items match your search.' : 'Your catalog is empty. Add a product or service to use it in invoices.'}</td></tr> : visible.map(product => {
               const itemType = getItemType(product)
-              const stockStatus = !product.trackInventory ? 'Not tracked' : stock === 0 ? 'Out of stock' : stock <= threshold ? 'Low stock' : 'In stock'
               const itemSub = buildItemSubtitle(product)
               return <tr key={product.id}>
-                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemType === 'product' && product.trackInventory ? ` · Cost: ${formatINR(Number(product.buyPrice) || 0)}` : ''}{itemSub ? ` · ${itemSub}` : ''}</small></div></td>
+                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemSub ? ` · ${itemSub}` : ''}</small></div></td>
                 <td><div className="purchase-vendor-cell"><span>{product.sku || '—'}</span>{product.hsnSac && <small>HSN/SAC: {product.hsnSac}</small>}</div></td>
                 <td>{product.category || 'General'}</td><td>{product.unit || 'Pcs'}</td><td><strong>{formatINR(productRate(product))}</strong></td><td>{Number(product.taxRate) || 0}%</td>
-                <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'}` : 'Untracked'}</span></td>
                 <td><div className="row-actions"><ActionMenu label={`Actions for ${product.name}`} items={[{ label: 'Edit Item', icon: 'edit', onClick: () => openEdit(product) }, { label: 'Delete', icon: 'trash', danger: true, onClick: () => removeProduct(product) }]} /></div></td>
               </tr>
             })}
@@ -164,14 +156,13 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
 
       {showForm && createPortal(<div className="purchase-modal-backdrop" onMouseDown={event => { if (!saving && event.target === event.currentTarget) setShowForm(false) }}>
         <form className="purchase-modal catalog-modal" onSubmit={handleSave} role="dialog" aria-modal="true" aria-labelledby="catalog-modal-title">
-          <header className="purchase-modal-header"><div><span className="purchases-eyebrow">ITEM CATALOG</span><h2 id="catalog-modal-title">{editingId ? 'Edit item' : 'Add product or service'}</h2><p>Choose whether this is a product or service. Stock tracking is optional for products.</p></div><button className="purchase-modal-close" type="button" aria-label="Close item form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
+          <header className="purchase-modal-header"><div><span className="purchases-eyebrow">ITEM CATALOG</span><h2 id="catalog-modal-title">{editingId ? 'Edit item' : 'Add product or service'}</h2><p>Choose whether this is a product or service and enter its billing details.</p></div><button className="purchase-modal-close" type="button" aria-label="Close item form" disabled={saving} onClick={() => setShowForm(false)}>×</button></header>
           <div className="purchase-modal-content">
             <div className="purchase-form-grid">
               <label className="purchase-field purchase-field-wide">Item name *<input autoFocus required value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} placeholder="Product or service name" /></label>
               <label className="purchase-field">Item type<select value={form.itemType} onChange={event => setForm(current => ({
                 ...current,
                 itemType: event.target.value,
-                trackInventory: event.target.value === 'product' ? current.trackInventory : false,
                 unit: event.target.value === 'product' && current.unit === 'Hour'
                   ? 'Pcs'
                   : event.target.value === 'service' && current.unit === 'Pcs'
@@ -194,12 +185,7 @@ export default function ProductsView({ products = [], onAddProduct, onBulkAdd, o
               <label className="purchase-field">Unit (billing measure){form.industry === 'jewellery' && <small>Use Qty for pieces sold; enter the jewellery weight separately in Weight (g).</small>}<select value={COMMON_UNITS.includes(form.unit) ? form.unit : 'Custom'} onChange={event => setForm(current => ({ ...current, unit: event.target.value === 'Custom' ? (COMMON_UNITS.includes(current.unit) ? '' : current.unit) : event.target.value }))}><option value="Pcs">Piece (Pcs)</option><option value="Nos">Number (Nos)</option><option value="Kg">Kilogram (Kg)</option><option value="Gram">Gram (g)</option><option value="Litre">Litre (L)</option><option value="Meter">Meter (m)</option><option value="Box">Box</option><option value="Pack">Pack</option><option value="Set">Set</option><option value="Hour">Hour</option><option value="Day">Day</option><option value="Month">Month</option><option value="Session">Session</option><option value="Trip">Trip</option><option value="Job">Job</option><option value="Service">Service</option><option value="Custom">Custom unit…</option></select>{(!COMMON_UNITS.includes(form.unit) || form.unit === '') && <input aria-label="Custom unit" value={form.unit} onChange={event => setForm(current => ({ ...current, unit: event.target.value }))} placeholder="Type a unit, e.g. pallet" />}</label>
               <label className="purchase-field">Selling price (₹) *<input type="number" min="0" step="0.01" required value={form.rate} onChange={event => setForm(current => ({ ...current, rate: event.target.value }))} /></label>
               <label className="purchase-field">GST rate<select value={form.taxRate} onChange={event => setForm(current => ({ ...current, taxRate: event.target.value }))}>{[0, 3, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
-              {form.itemType === 'product' && <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(form.trackInventory)} onChange={event => setForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>}
               {form.itemType === 'product' && <label className="purchase-field">Cost / buy price (₹)<input type="number" min="0" step="0.01" value={form.buyPrice} onChange={event => setForm(current => ({ ...current, buyPrice: event.target.value }))} /></label>}
-              {form.itemType === 'product' && form.trackInventory && <>
-                <label className="purchase-field">Opening stock<input type="number" min="0" step="any" value={form.stock} onChange={event => setForm(current => ({ ...current, stock: event.target.value }))} /></label>
-                <label className="purchase-field">Low stock alert at<input type="number" min="0" step="any" value={form.minStock} onChange={event => setForm(current => ({ ...current, minStock: event.target.value }))} /></label>
-              </>}
               {form.industry === 'pharmacy' && <>
                 <label className="purchase-field">Batch No.<input value={form.batchNo || ''} onChange={event => setForm(current => ({ ...current, batchNo: event.target.value }))} placeholder="e.g. B-409" /></label>
                 <label className="purchase-field">Expiry Date<input value={form.expiryDate || ''} onChange={event => setForm(current => ({ ...current, expiryDate: event.target.value }))} placeholder="e.g. 12/2027" /></label>

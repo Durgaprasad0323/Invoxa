@@ -43,7 +43,6 @@ export default function BulkDirectoryModal({ kind, existing, initialMode = 'manu
       if (row.key !== key) return row
       const values = { ...row.values, [field]: value }
       if (field === 'itemType' && value === 'service') {
-        values.trackInventory = false
         if (values.unit === 'Pcs') values.unit = 'Job'
       }
       if (field === 'itemType' && value === 'product' && values.unit === 'Job') values.unit = 'Pcs'
@@ -98,13 +97,11 @@ export default function BulkDirectoryModal({ kind, existing, initialMode = 'manu
   const renderField = (row, field) => {
     const { key, label } = field
     const value = row.values[key] ?? ''
-    if (!isCustomer && row.values.itemType === 'service' && ['trackInventory', 'stock', 'minStock', 'buyPrice'].includes(key)) return null
-    if (['stock', 'minStock'].includes(key) && !row.values.trackInventory) return null
-    if (key === 'trackInventory') return <label key={key} className="bulk-checkbox"><input type="checkbox" checked={Boolean(value)} onChange={event => update(row.key, key, event.target.checked)} /> Track stock</label>
+    if (!isCustomer && row.values.itemType === 'service' && key === 'buyPrice') return null
     if (key === 'itemType') return <label key={key} className="purchase-field">{label}<select value={value || 'product'} onChange={event => update(row.key, key, event.target.value)}>
       <option value="product">Product</option><option value="service">Service</option>
     </select></label>
-    const numeric = ['rate', 'taxRate', 'stock', 'minStock', 'buyPrice'].includes(key)
+    const numeric = ['rate', 'taxRate', 'buyPrice'].includes(key)
     return <label key={key} className="purchase-field">{label}{key === 'name' ? ' *' : ''}
       <input type={numeric ? 'number' : key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'}
         min={numeric ? 0 : undefined} max={key === 'taxRate' ? 100 : undefined} step={numeric ? 'any' : undefined}

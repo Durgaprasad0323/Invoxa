@@ -66,7 +66,7 @@ export const prepareInvoiceInventory = (invoice, previousInvoice, user) => {
   if (!isNonSaleDocument(invoice)) {
     for (const item of invoice.items || []) {
       const productId = String(item.productId || '')
-      if (!productId) continue
+      if (!productId || !previousQuantities.has(productId)) continue
       const product = (db.data.products || []).find(entry => entry.id === productId && entry.companyId === user.companyId)
       const itemType = item.itemType || product?.itemType || (product?.trackInventory ? 'product' : 'service')
       if (itemType !== 'product') continue
@@ -113,7 +113,7 @@ export const prepareInvoiceInventory = (invoice, previousInvoice, user) => {
   return {
     invoice: {
       ...invoice,
-      inventorySynced: true,
+      inventorySynced: previousQuantities.size > 0,
       inventoryProductQuantities: Object.fromEntries(nextQuantities)
     },
     productUpdates

@@ -19,7 +19,6 @@ export default function WorkspaceHeader({
     payments: { title: 'Payments', icon: 'wallet', placeholder: 'Search payments...' },
     purchases: { title: 'Purchases', icon: 'shoppingBag', placeholder: 'Search purchases...' },
     expenses: { title: 'Expenses', icon: 'receipt', placeholder: 'Search expenses...' },
-    inventory: { title: 'Inventory', icon: 'layers', placeholder: 'Search stock...' },
     'credit-notes': { title: 'Credit Notes', icon: 'fileText', placeholder: 'Search credit notes...' },
     einvoices: { title: 'E-Invoices', icon: 'shieldCheck', placeholder: 'Search e-invoices...' },
     ewaybills: { title: 'E-Way Bills', icon: 'truck', placeholder: 'Search e-way bills...' },

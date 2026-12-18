@@ -100,9 +100,15 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
       buyPrice: isProduct ? Number(itemForm.buyPrice) || 0 : 0,
       taxRate: Number(itemForm.taxRate) || 0,
       itemType: itemForm.itemType,
-      trackInventory: isProduct && Boolean(itemForm.trackInventory),
-      stock: isProduct && itemForm.trackInventory ? Math.max(0, Number(itemForm.stock) || 0) : 0,
-      minStock: isProduct && itemForm.trackInventory ? Math.max(0, Number(itemForm.minStock) || 0) : 0
+      trackInventory: editingCatalogId && Boolean(itemForm.trackInventory) || false,
+      stock: editingCatalogId ? Number(itemForm.stock) || 0 : 0,
+      minStock: editingCatalogId ? Number(itemForm.minStock) || 0 : 0
+    }
+    if (editingCatalogId) {
+      delete item.trackInventory
+      delete item.stock
+      delete item.minStock
+      delete item.stockMovements
     }
 
     try {
@@ -400,7 +406,7 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
           <header className="purchase-modal-header"><div><span className="purchases-eyebrow">POS ITEM LIST</span><h2 id="pos-item-title">{editingCatalogId ? 'Edit product or service' : 'Add product or service'}</h2><p>Save it to the shared item list and add new items straight to this bill.</p></div><button type="button" className="purchase-modal-close" aria-label="Close item form" onClick={() => setShowItemForm(false)}>×</button></header>
           <div className="purchase-modal-content"><div className="purchase-form-grid">
             <label className="purchase-field purchase-field-wide">Item name *<input autoFocus required value={itemForm.name} onChange={event => setItemForm(current => ({ ...current, name: event.target.value }))} placeholder="Product or service name" /></label>
-            <label className="purchase-field">Item type<select value={itemForm.itemType} onChange={event => setItemForm(current => ({ ...current, itemType: event.target.value, trackInventory: event.target.value === 'product' ? current.trackInventory : false, unit: event.target.value === 'product' ? 'Pcs' : 'Hour' }))}><option value="product">Product</option><option value="service">Service</option></select></label>
+            <label className="purchase-field">Item type<select value={itemForm.itemType} onChange={event => setItemForm(current => ({ ...current, itemType: event.target.value, unit: event.target.value === 'product' ? 'Pcs' : 'Hour' }))}><option value="product">Product</option><option value="service">Service</option></select></label>
             <label className="purchase-field">Category<input value={itemForm.category} onChange={event => setItemForm(current => ({ ...current, category: event.target.value }))} placeholder="General" /></label>
             <label className="purchase-field">SKU / code<input value={itemForm.sku} onChange={event => setItemForm(current => ({ ...current, sku: event.target.value }))} /></label>
             <label className="purchase-field">HSN / SAC<input value={itemForm.hsnSac} onChange={event => setItemForm(current => ({ ...current, hsnSac: event.target.value }))} /></label>
@@ -409,11 +415,6 @@ export default function PosBillingView({ products = [], businessProfile = {}, on
             <label className="purchase-field">GST rate<select value={itemForm.taxRate} onChange={event => setItemForm(current => ({ ...current, taxRate: event.target.value }))}>{[0, 3, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
             {itemForm.itemType === 'product' && <>
               <label className="purchase-field">Cost / buy price (₹)<input type="number" min="0" step="0.01" value={itemForm.buyPrice} onChange={event => setItemForm(current => ({ ...current, buyPrice: event.target.value }))} /></label>
-              <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(itemForm.trackInventory)} onChange={event => setItemForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>
-              {itemForm.trackInventory && <>
-                <label className="purchase-field">Opening stock<input type="number" min="0" step="any" value={itemForm.stock} onChange={event => setItemForm(current => ({ ...current, stock: event.target.value }))} /></label>
-                <label className="purchase-field">Low stock alert at<input type="number" min="0" step="any" value={itemForm.minStock} onChange={event => setItemForm(current => ({ ...current, minStock: event.target.value }))} /></label>
-              </>}
             </>}
           </div>{itemFormError && <p className="purchase-form-error" role="alert">{itemFormError}</p>}</div>
           <footer className="purchase-modal-footer"><button type="button" className="btn-secondary-action" onClick={() => setShowItemForm(false)}>Cancel</button><button type="submit" className="btn-primary-action">{editingCatalogId ? 'Save changes' : 'Save item and add to bill'}</button></footer>

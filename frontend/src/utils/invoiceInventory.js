@@ -11,7 +11,7 @@ const getTargetConsumption = (invoice, products, previousConsumption) => {
   if (!invoice || isNonSaleDocument(invoice)) return { quantities }
   for (const item of invoice.items || []) {
     const id = String(item.productId || '')
-    if (!id) continue
+    if (!id || !previousConsumption.has(id)) continue
     const product = products.find(candidate => String(candidate.id) === id)
     if (!product) {
       if (item.itemType === 'product' || previousConsumption.has(id)) {
@@ -71,7 +71,7 @@ export const prepareLocalInvoiceInventory = (invoice, previousInvoice, products)
   return {
     invoice: {
       ...invoice,
-      inventorySynced: true,
+      inventorySynced: previousConsumption.size > 0,
       inventoryProductQuantities: Object.fromEntries(nextConsumption)
     },
     updates

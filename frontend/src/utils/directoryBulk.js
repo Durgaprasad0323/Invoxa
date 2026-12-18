@@ -19,21 +19,17 @@ export const DIRECTORY_FIELDS = {
     { key: 'rate', label: 'Selling price', aliases: ['price', 'rate', 'selling rate'] },
     { key: 'taxRate', label: 'GST rate', aliases: ['gst', 'gst percent', 'tax rate'] },
     { key: 'category', label: 'Category' },
-    { key: 'trackInventory', label: 'Track stock', aliases: ['track inventory'] },
-    { key: 'stock', label: 'Opening stock', aliases: ['stock', 'quantity'] },
-    { key: 'minStock', label: 'Low stock alert', aliases: ['min stock'] },
     { key: 'buyPrice', label: 'Buy price', aliases: ['cost', 'cost price'] }
   ]
 }
 
 const text = value => String(value ?? '').trim()
 const headingKey = value => text(value).toLowerCase().replace(/[^a-z0-9]/g, '')
-const truthy = value => ['yes', 'true', '1', 'y'].includes(text(value).toLowerCase())
 const number = value => Number(text(value).replace(/,/g, ''))
 
 export const emptyDirectoryRow = kind => kind === 'customers'
   ? { name: '', phone: '', email: '', gstin: '', address: '', city: '', state: '', pincode: '', creditPeriod: 'Due on receipt' }
-  : { name: '', itemType: 'product', sku: '', hsnSac: '', unit: 'Pcs', rate: '', taxRate: '18', category: 'General', trackInventory: false, stock: '0', minStock: '0', buyPrice: '0' }
+  : { name: '', itemType: 'product', sku: '', hsnSac: '', unit: 'Pcs', rate: '', taxRate: '18', category: 'General', buyPrice: '0' }
 
 export function normalizeDirectoryRow(kind, row) {
   if (kind === 'customers') {
@@ -43,14 +39,11 @@ export function normalizeDirectoryRow(kind, row) {
     return result
   }
   const itemType = text(row.itemType).toLowerCase() || 'product'
-  const trackInventory = itemType === 'product' && truthy(row.trackInventory)
   return {
     name: text(row.name), itemType, sku: text(row.sku), hsnSac: text(row.hsnSac),
     unit: text(row.unit) || (itemType === 'service' ? 'Job' : 'Pcs'),
     rate: number(row.rate), price: number(row.rate), taxRate: text(row.taxRate) ? number(row.taxRate) : 18,
-    category: text(row.category) || 'General', trackInventory,
-    stock: trackInventory ? number(row.stock || 0) : 0,
-    minStock: trackInventory ? number(row.minStock || 0) : 0,
+    category: text(row.category) || 'General', trackInventory: false, stock: 0, minStock: 0,
     buyPrice: itemType === 'product' ? number(row.buyPrice || 0) : 0
   }
 }
@@ -66,7 +59,7 @@ export function directoryRowError(kind, row) {
   if (!['product', 'service'].includes(normalized.itemType)) return 'Type must be Product or Service.'
   if (!text(row.rate) || !Number.isFinite(normalized.rate) || normalized.rate < 0) return 'Enter a valid selling price.'
   if (!Number.isFinite(normalized.taxRate) || normalized.taxRate < 0 || normalized.taxRate > 100) return 'Enter a valid GST rate.'
-  if ([normalized.stock, normalized.minStock, normalized.buyPrice].some(value => !Number.isFinite(value) || value < 0)) return 'Stock and cost must be zero or more.'
+  if (!Number.isFinite(normalized.buyPrice) || normalized.buyPrice < 0) return 'Cost must be zero or more.'
   return ''
 }
 
@@ -139,7 +132,7 @@ export async function readDirectoryFile(kind, file) {
   const rows = matrix.slice(1).filter(row => row.some(value => text(value))).map(row => {
     const values = emptyDirectoryRow(kind)
     indexes.forEach(({ key, index }) => {
-      if (index >= 0) values[key] = key === 'trackInventory' ? truthy(row[index]) : text(row[index])
+      if (index >= 0) values[key] = text(row[index])
     })
     if (kind === 'products' && text(values.itemType).toLowerCase() === 'service') {
       const unitColumn = indexes.find(field => field.key === 'unit').index
@@ -163,7 +156,7 @@ export async function downloadDirectoryTemplate(kind, format) {
       { sheet: 'Instructions', data: [
         ['Enter one record per row on the first sheet. Keep the column headings.'],
         ['Name is required. For products and services, enter Product or Service and a selling price.'],
-        ['Use Yes or No for Track stock. Leave optional fields blank when they do not apply.'],
+        ['Leave optional fields blank when they do not apply.'],
         ['Enter phone numbers, GSTINs, pincodes and codes as text.']
       ] }
     ]).toBlob()

@@ -29,7 +29,6 @@ export const PLAN_CATALOG = [
       'Purchases and expenses workspaces',
       'Expense due dates, supplier details, receipt attachments, and payment history',
       'POS billing workspace (session-only)',
-      'Inventory workspace linked to the product catalog',
       'Credit notes, E-Invoice JSON drafts, and E-Way Bill records',
       'Remove the Invoxa watermark from bills',
       'WhatsApp support link'
@@ -41,7 +40,7 @@ export const PLAN_CATALOG = [
       'Priority human support'
     ],
     planNotes: [
-      'Expenses and purchases, supplier payment history, and inventory receipts sync to the user account when signed in. Team membership, POS persistence, GST reports, ledgers, and priority human support are not implemented yet.'
+      'Expenses, purchases, and supplier payment history sync to the user account when signed in. Team membership, POS persistence, GST reports, ledgers, and priority human support are not implemented yet.'
     ]
   },
   {
@@ -58,9 +57,9 @@ export const PLAN_CATALOG = [
       '60 API requests per minute per key'
     ],
     plannedFeatures: [
-      'Create customers, products, payments, and stock through the API',
+      'Create customers, products, and payments through the API',
       'Sandbox businesses with isolated test data',
-      'Webhooks for invoice, payment, and stock events',
+      'Webhooks for invoice and payment events',
       'API usage logs, error history, and request analytics',
       'More than 10 active keys through an Enterprise API add-on'
     ],
@@ -80,7 +79,6 @@ export const TAB_PLAN_REQUIREMENTS = {
   ewaybills: 'pro',
   purchases: 'pro',
   expenses: 'pro',
-  inventory: 'pro',
   api: null
 }
 

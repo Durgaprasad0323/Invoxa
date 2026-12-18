@@ -17,7 +17,6 @@ import EWayBillsView from './EWayBillsView'
 import SubscriptionsView from './SubscriptionsView'
 import PurchasesView from './PurchasesView'
 import ExpensesView from './ExpensesView'
-import InventoryView from './InventoryView'
 import ProductsView from './ProductsView'
 import InviteUsersView from './InviteUsersView'
 import ReferView from './ReferView'
@@ -81,7 +80,6 @@ export default function AppWorkspace({
     ewaybills: 'Review sales invoices and record E-Way Bill numbers and transport details issued through the GST portal.',
     purchases: 'Review supplier bills, received stock, supplier payments, and GST amounts.',
     expenses: 'Explore how business expenses can be categorized and tracked.',
-    inventory: 'Review stock quantities and the inventory controls available to your business.'
   }
   const [internalActiveTab, setInternalActiveTab] = useState('invoices')
   const activeTab = propActiveTab || internalActiveTab
@@ -98,6 +96,7 @@ export default function AppWorkspace({
 
   useEffect(() => {
     if (activeTab === 'ai-generator') setActiveTab('invoices')
+    if (activeTab === 'inventory') setActiveTab('products')
   }, [activeTab, setActiveTab])
 
   const handleEditInvoice = (inv) => {
@@ -448,12 +447,9 @@ export default function AppWorkspace({
 
   const handleDeleteProduct = async (id) => {
     const product = products.find(item => item.id === id)
-    if (product?.trackInventory && Number(product.stock) > 0) {
-      throw new Error('This item still has stock. Adjust its quantity to zero before deleting it.')
-    }
-    if (product && ((product.stockMovements || []).some(movement => ['invoice', 'invoice-void'].includes(movement.sourceType))
+    if (product && ((product.stockMovements || []).length > 0
       || invoices.some(invoice => Number(invoice.inventoryProductQuantities?.[id]) > 0))) {
-      throw new Error('This item has invoice stock history and cannot be deleted. Keep it in the catalog so the inventory audit trail remains available.')
+      throw new Error('This item has recorded stock history and cannot be deleted. Keep it in the catalog to preserve that history.')
     }
     const token = localStorage.getItem('invoxa_token')
     if (token) {
@@ -652,7 +648,7 @@ export default function AppWorkspace({
           onNewInvoice={() => onNewInvoice()}
           onNewQuotation={() => onNewQuotation()}
           onSearchSubmit={() => {
-            const searchableTabs = ['invoices', 'quotations', 'customers', 'products', 'payments', 'purchases', 'expenses', 'inventory', 'credit-notes', 'einvoices', 'ewaybills', 'invite-users']
+  const searchableTabs = ['invoices', 'quotations', 'customers', 'products', 'payments', 'purchases', 'expenses', 'credit-notes', 'einvoices', 'ewaybills', 'invite-users']
             if (!searchableTabs.includes(activeTab) && searchQuery.trim()) {
               setActiveTab('invoices')
             }
@@ -794,10 +790,6 @@ export default function AppWorkspace({
 
           {activeTab === 'expenses' && (
             <ExpensesView key={currentUser.companyId || currentUser.id || currentUser.email} currentUser={currentUser} searchQuery={searchQuery} />
-          )}
-
-          {activeTab === 'inventory' && (
-            <InventoryView products={products} onUpdateProduct={handleUpdateProduct} onOpenProducts={() => setActiveTab('products')} searchQuery={searchQuery} />
           )}
 
           {activeTab === 'customers' && (
