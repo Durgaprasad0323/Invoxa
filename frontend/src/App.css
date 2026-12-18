@@ -9706,6 +9706,24 @@ code {
   flex: 0 0 auto;
 }
 
+.item-industry-subgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.item-industry-subgrid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.item-industry-subgrid input {
+  font-size: 12px !important;
+  padding: 5px 8px !important;
+  background: #F8FAFC !important;
+  border-color: #CBD5E1 !important;
+}
+
 .accordion-card-body {
   margin-top: 12px;
   padding-top: 12px;

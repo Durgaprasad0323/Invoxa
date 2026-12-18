@@ -29,6 +29,7 @@ import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import { loadHtml2Pdf } from '../utils/pdfGenerator'
 import Icon from './ui/Icon'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
+import { buildItemSubtitle } from '../utils/industryProfiles'
 import '../templateEngine.css'
 
 const getCustomizerItems = (style) => fmtOf(style).rows.map(row => ({
@@ -316,6 +317,7 @@ export default function TemplateMixer({
           productId: it.productId || '',
           itemType: it.itemType || (products.find(product => String(product.id) === String(it.productId))?.itemType || (products.find(product => String(product.id) === String(it.productId))?.trackInventory ? 'product' : 'service')),
           desc: it.description || it.name || 'Item',
+          sub: buildItemSubtitle(it),
           hsn: it.hsnSac || it.hsn || '998314',
           qty: it.quantity || it.qty || 1,
           rate: it.rate || 0,
@@ -663,6 +665,17 @@ export default function TemplateMixer({
     invoiceDate: cuDate || invoiceToEdit?.invoiceDate,
     dueDate: cuDue || invoiceToEdit?.dueDate,
     po: industryStarterHasBeenApplied ? (invoiceToEdit ? (invoiceToEdit.poNumber || '') : baseStyle.po) : (invoiceToEdit?.poNumber || invoiceToEdit?.templateStyle?.po || (invoiceToEdit ? '' : baseStyle.po)),
+    ship: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.shipTo || '') : '',
+    eway: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.ewayBillNo || '') : '',
+    veh: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.vehicleNo || '') : '',
+    siteName: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.siteName || '') : '',
+    workOrderNo: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.workOrderNo || '') : '',
+    licenseNo: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.licenseNo || '') : '',
+    checkInDate: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.checkInDate || '') : '',
+    checkOutDate: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.checkOutDate || '') : '',
+    guestCount: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.guestCount || '') : '',
+    hallmarkNote: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.hallmarkNote || '') : '',
+    itemSubtitles: (cuItems || []).map(it => it.sub || ''),
     adv: cuAdv !== undefined ? parseFloat(cuAdv) : (invoiceToEdit?.templateStyle?.adv !== undefined ? invoiceToEdit.templateStyle.adv : (invoiceToEdit?.advancePaid !== undefined ? invoiceToEdit.advancePaid : baseStyle.adv)),
     board: industryStarterHasBeenApplied ? baseStyle.board : (invoiceToEdit?.templateStyle?.board || baseStyle.board),
     notes: cuNotes ? cuNotes.split('\n').filter(Boolean) : (invoiceToEdit?.notes ? (Array.isArray(invoiceToEdit.notes) ? invoiceToEdit.notes : invoiceToEdit.notes.split('\n')) : (invoiceToEdit ? [] : baseStyle.notes)),

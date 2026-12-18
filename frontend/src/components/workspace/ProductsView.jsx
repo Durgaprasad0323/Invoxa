@@ -4,8 +4,9 @@ import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
 import { INDUSTRY_STARTERS } from '../../utils/industryTemplatesData'
+import { INDUSTRY_PROFILES, buildItemSubtitle, resolveProductIndustry } from '../../utils/industryProfiles'
 
-const blankProduct = () => ({ name: '', itemType: 'product', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0 })
+const blankProduct = () => ({ name: '', itemType: 'product', industry: 'standard', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0, batchNo: '', expiryDate: '', mrp: '', purity: '', grossWeight: '', makingCharges: '', itemSpec: '' })
 const productRate = product => Number(product.rate ?? product.price ?? 0)
 const getItemType = product => product.itemType || (product.trackInventory ? 'product' : 'service')
 
@@ -41,7 +42,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
   const openNew = () => { setEditingId(null); setForm(blankProduct()); setError(''); setShowForm(true) }
   const openEdit = product => {
     setEditingId(product.id)
-    setForm({ ...blankProduct(), ...product, rate: productRate(product), buyPrice: product.buyPrice ?? '' })
+    setForm({ ...blankProduct(), ...product, industry: resolveProductIndustry(product), rate: productRate(product), buyPrice: product.buyPrice ?? '' })
     setError('')
     setShowForm(true)
   }
@@ -140,8 +141,9 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
               const threshold = Number(product.minStock) || 0
               const itemType = getItemType(product)
               const stockStatus = !product.trackInventory ? 'Not tracked' : stock === 0 ? 'Out of stock' : stock <= threshold ? 'Low stock' : 'In stock'
+              const itemSub = buildItemSubtitle(product)
               return <tr key={product.id}>
-                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemType === 'product' && product.trackInventory ? ` · Cost: ${formatINR(Number(product.buyPrice) || 0)}` : ''}</small></div></td>
+                <td><div className="purchase-vendor-cell"><strong>{product.name}</strong><small>{itemType === 'product' ? 'Product' : 'Service'}{itemType === 'product' && product.trackInventory ? ` · Cost: ${formatINR(Number(product.buyPrice) || 0)}` : ''}{itemSub ? ` · ${itemSub}` : ''}</small></div></td>
                 <td><div className="purchase-vendor-cell"><span>{product.sku || '—'}</span>{product.hsnSac && <small>HSN/SAC: {product.hsnSac}</small>}</div></td>
                 <td>{product.category || 'General'}</td><td>{product.unit || 'Pcs'}</td><td><strong>{formatINR(productRate(product))}</strong></td><td>{Number(product.taxRate) || 0}%</td>
                 <td><span className={`status-pill ${stockStatus === 'In stock' ? 'pill-paid' : stockStatus === 'Low stock' || stockStatus === 'Out of stock' ? 'pill-unpaid' : 'pill-draft'}`}>{product.trackInventory ? `${stock} ${product.unit || 'Pcs'}` : 'Untracked'}</span></td>
@@ -168,7 +170,17 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
                     ? 'Hour'
                     : current.unit
               }))}><option value="product">Product</option><option value="service">Service</option></select></label>
-              <label className="purchase-field">Category<input value={form.category} onChange={event => setForm(current => ({ ...current, category: event.target.value }))} placeholder="General" /></label>
+              <label className="purchase-field">Industry / Category<select value={form.industry || 'standard'} onChange={event => {
+                const nextIndustry = event.target.value
+                const profile = INDUSTRY_PROFILES.find(p => p.id === nextIndustry)
+                setForm(current => ({
+                  ...current,
+                  industry: nextIndustry,
+                  category: profile ? profile.category : current.category,
+                  itemType: nextIndustry === 'services' ? 'service' : current.itemType,
+                  unit: nextIndustry === 'services' ? 'Hour' : nextIndustry === 'jewellery' ? 'Gram' : nextIndustry === 'wholesale' ? 'Box' : current.unit
+                }))
+              }}>{INDUSTRY_PROFILES.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
               <label className="purchase-field">SKU / code<input value={form.sku} onChange={event => setForm(current => ({ ...current, sku: event.target.value }))} /></label>
               <label className="purchase-field">HSN / SAC<input value={form.hsnSac} onChange={event => setForm(current => ({ ...current, hsnSac: event.target.value }))} /></label>
               <label className="purchase-field">Unit<input value={form.unit} onChange={event => setForm(current => ({ ...current, unit: event.target.value }))} placeholder="Pcs, kg, hour" /></label>
@@ -180,6 +192,22 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
                 <label className="purchase-field">Opening stock<input type="number" min="0" step="any" value={form.stock} onChange={event => setForm(current => ({ ...current, stock: event.target.value }))} /></label>
                 <label className="purchase-field">Low stock alert at<input type="number" min="0" step="any" value={form.minStock} onChange={event => setForm(current => ({ ...current, minStock: event.target.value }))} /></label>
               </>}
+              {form.industry === 'pharmacy' && <>
+                <label className="purchase-field">Batch No.<input value={form.batchNo || ''} onChange={event => setForm(current => ({ ...current, batchNo: event.target.value }))} placeholder="e.g. B-409" /></label>
+                <label className="purchase-field">Expiry Date<input value={form.expiryDate || ''} onChange={event => setForm(current => ({ ...current, expiryDate: event.target.value }))} placeholder="e.g. 12/2027" /></label>
+                <label className="purchase-field">MRP (₹)<input type="number" min="0" step="0.01" value={form.mrp || ''} onChange={event => setForm(current => ({ ...current, mrp: event.target.value }))} placeholder="0.00" /></label>
+              </>}
+              {form.industry === 'jewellery' && <>
+                <label className="purchase-field">Purity<input value={form.purity || ''} onChange={event => setForm(current => ({ ...current, purity: event.target.value }))} placeholder="e.g. 22K / 999" /></label>
+                <label className="purchase-field">Weight (g)<input type="number" min="0" step="0.001" value={form.grossWeight || ''} onChange={event => setForm(current => ({ ...current, grossWeight: event.target.value }))} placeholder="e.g. 10.500" /></label>
+                <label className="purchase-field">Making Charges (₹)<input type="number" min="0" step="0.01" value={form.makingCharges || ''} onChange={event => setForm(current => ({ ...current, makingCharges: event.target.value }))} placeholder="0.00" /></label>
+              </>}
+              {['wholesale', 'construction', 'hospitality'].includes(form.industry) && (
+                <label className="purchase-field purchase-field-wide">
+                  {form.industry === 'wholesale' ? 'Pack / Case Spec' : form.industry === 'construction' ? 'Work / Stage Spec' : 'Room / Package Spec'}
+                  <input value={form.itemSpec || ''} onChange={event => setForm(current => ({ ...current, itemSpec: event.target.value }))} placeholder="Optional default item specification" />
+                </label>
+              )}
             </div>
             {error && <p className="purchase-form-error" role="alert">{error}</p>}
           </div>

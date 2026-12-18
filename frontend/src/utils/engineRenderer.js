@@ -581,7 +581,7 @@ export function fmtOf(t) {
   if (t && t.items && t.items.length > 0) {
     rows = t.items.map((i, idx) => ({
       desc: i[0] || i.description || i.name || "Item",
-      sub: i.sub || (isCustomBiz ? "" : (baseF.rows && baseF.rows[idx] && (baseF.rows[idx].desc === (i[0] || i.description) || !i.description) ? baseF.rows[idx].sub : (baseF.rows && baseF.rows[idx]?.sub))),
+      sub: (t.itemSubtitles && t.itemSubtitles[idx]) || i[6] || i.sub || (isCustomBiz ? "" : (baseF.rows && baseF.rows[idx] && (baseF.rows[idx].desc === (i[0] || i.description) || !i.description) ? baseF.rows[idx].sub : (baseF.rows && baseF.rows[idx]?.sub))),
       hsn: i[1] || i.hsnSac || i.hsn || "998314",
       qty: parseFloat(i[2] || i.quantity || i.qty || 1),
       rate: parseFloat(i[3] || i.rate || 0),
@@ -620,6 +620,9 @@ export function fmtOf(t) {
   if (parties.length === 0 && t.client) {
     parties = [{ h: "Billed to", n: t.client, a: t.ccity || "", g: t.cg || "", s: t.cstate || "", phone: t.clientPhone || "", email: t.clientEmail || "" }];
   }
+  if (t.ship && String(t.ship).trim()) {
+    parties = [parties[0], { h: "Ship to", n: t.client || "Delivery Address", a: String(t.ship).trim(), s: t.cstate || "" }];
+  }
 
   const docTitle = t.docType
     ? (['quote', 'quotation', 'estimate'].includes(t.docType) ? 'Quotation' : 'Tax Invoice')
@@ -630,6 +633,16 @@ export function fmtOf(t) {
     ["Invoice Date", t.invoiceDate || "18 Nov 2026"],
     ["Due Date", t.dueDate || "03 Dec 2026"],
     ["Place of supply", t.pos || "Maharashtra (27)"],
+    ...(t.po ? [["PO / Ref", t.po]] : []),
+    ...(t.eway ? [["E-Way Bill", t.eway]] : []),
+    ...(t.veh ? [["Vehicle / LR", t.veh]] : []),
+    ...(t.siteName ? [["Site / Project", t.siteName]] : []),
+    ...(t.workOrderNo ? [["Work Order", t.workOrderNo]] : []),
+    ...(t.licenseNo ? [["License / FSSAI", t.licenseNo]] : []),
+    ...(t.checkInDate ? [["Check-in / Event", t.checkInDate]] : []),
+    ...(t.checkOutDate ? [["Check-out", t.checkOutDate]] : []),
+    ...(t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
+    ...(t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
     ["Reverse charge", "No"]
   ];
 
@@ -928,6 +941,18 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     parseFloat(item.taxRate !== undefined ? item.taxRate : 18)
   ]);
 
+  const itemSubtitles = (inv.items || []).map(item => {
+    const parts = [];
+    if (item.batchNo) parts.push(`Batch: ${item.batchNo}`);
+    if (item.expiryDate) parts.push(`Exp: ${item.expiryDate}`);
+    if (item.mrp) parts.push(`MRP: ₹${Number(item.mrp).toLocaleString('en-IN')}`);
+    if (item.purity) parts.push(`Purity: ${item.purity}`);
+    if (item.grossWeight) parts.push(`Wt: ${item.grossWeight}g`);
+    if (item.makingCharges) parts.push(`Making: ₹${Number(item.makingCharges).toLocaleString('en-IN')}`);
+    if (item.itemSpec) parts.push(item.itemSpec);
+    return parts.join(' · ') || item.sub || '';
+  });
+  const indDetails = inv.industryType && inv.industryType !== 'standard' ? (inv.industryDetails || {}) : {};
   const sellerState = seller.state || tpl.state || "Maharashtra";
   const clientState = client.state || tpl.cstate || sellerState;
   const intra = sellerState.toLowerCase() === clientState.toLowerCase();
@@ -998,6 +1023,17 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     invoiceDate: inv.invoiceDate || inv.quoteDate || tpl.invoiceDate || new Date().toISOString().split('T')[0],
     dueDate: inv.dueDate || inv.validUntil || tpl.dueDate || new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
     po: inv.poNumber || tpl.po || "",
+    ship: indDetails.shipTo || "",
+    eway: indDetails.ewayBillNo || "",
+    veh: indDetails.vehicleNo || "",
+    siteName: indDetails.siteName || "",
+    workOrderNo: indDetails.workOrderNo || "",
+    licenseNo: indDetails.licenseNo || "",
+    checkInDate: indDetails.checkInDate || "",
+    checkOutDate: indDetails.checkOutDate || "",
+    guestCount: indDetails.guestCount || "",
+    hallmarkNote: indDetails.hallmarkNote || "",
+    itemSubtitles,
     notes: inv.notes ? (Array.isArray(inv.notes) ? inv.notes : String(inv.notes).split('\n').filter(Boolean)) : (isCustomBiz ? undefined : tpl.notes),
     terms: inv.terms || (isCustomBiz ? undefined : tpl.terms),
     adv: parseFloat(Number(inv.customerCreditApplied) > 0 ? inv.customerCreditApplied : (tpl.adv !== undefined ? tpl.adv : (inv.advancePaid || 0))),

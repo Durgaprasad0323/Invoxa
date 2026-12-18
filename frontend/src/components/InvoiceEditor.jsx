@@ -4,6 +4,7 @@ import TemplateMixer from './TemplateMixer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
+import { INDUSTRY_PROFILES, resolveProductIndustry } from '../utils/industryProfiles'
 import Icon from './ui/Icon'
 import ActionMenu from './ui/ActionMenu'
 
@@ -369,10 +370,22 @@ export default function InvoiceEditor({
     }
     setCurrentInvoice(previous => {
       const updated = { ...previous, renderedHtml: null }
+      const itemIndustry = resolveProductIndustry(product)
+      if ((!previous.industryType || previous.industryType === 'standard') && itemIndustry !== 'standard') {
+        updated.industryType = itemIndustry
+      }
       updated.items = [...(updated.items || [])]
       updated.items[index] = {
         ...updated.items[index],
         productId: product.id,
+        industry: itemIndustry,
+        batchNo: product.batchNo || '',
+        expiryDate: product.expiryDate || '',
+        mrp: product.mrp || '',
+        purity: product.purity || '',
+        grossWeight: product.grossWeight || '',
+        makingCharges: product.makingCharges || '',
+        itemSpec: product.itemSpec || '',
         itemType: product.itemType || (product.trackInventory ? 'product' : 'service'),
         description: product.name || product.description || '',
         hsnSac: product.hsnSac || product.hsn || '',
@@ -906,7 +919,131 @@ export default function InvoiceEditor({
                     onChange={(e) => handleFieldChange(null, 'poNumber', e.target.value)}
                   />
                 </div>
+                <div className="form-field">
+                  <label>Industry Format</label>
+                  <select
+                    value={currentInvoice.industryType || 'standard'}
+                    onChange={(e) => handleFieldChange(null, 'industryType', e.target.value)}
+                  >
+                    {INDUSTRY_PROFILES.map(profile => (
+                      <option key={profile.id} value={profile.id}>{profile.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {currentInvoice.industryType === 'wholesale' && (
+                <div className="form-row three-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Ship To Address</label>
+                    <input
+                      type="text"
+                      placeholder="Delivery address (if different)"
+                      value={currentInvoice.industryDetails?.shipTo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'shipTo', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>E-Way Bill No.</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 3410 2291 8875"
+                      value={currentInvoice.industryDetails?.ewayBillNo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'ewayBillNo', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Vehicle / LR No.</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. MH-12-AB-1234"
+                      value={currentInvoice.industryDetails?.vehicleNo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'vehicleNo', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentInvoice.industryType === 'pharmacy' && (
+                <div className="form-row two-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Drug License / FSSAI No.</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. DL 20B-INR-4411"
+                      value={currentInvoice.industryDetails?.licenseNo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'licenseNo', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentInvoice.industryType === 'jewellery' && (
+                <div className="form-row two-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Hallmark / HUID Note</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. BIS Hallmarked · HUID verified"
+                      value={currentInvoice.industryDetails?.hallmarkNote || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'hallmarkNote', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentInvoice.industryType === 'construction' && (
+                <div className="form-row two-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Site / Project Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sai Residency, Plot 22"
+                      value={currentInvoice.industryDetails?.siteName || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'siteName', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Work Order / RA Bill No.</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. WO/2026/14 · RA Bill 3"
+                      value={currentInvoice.industryDetails?.workOrderNo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'workOrderNo', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentInvoice.industryType === 'hospitality' && (
+                <div className="form-row three-col" style={{ marginTop: '12px' }}>
+                  <div className="form-field">
+                    <label>Check-in / Event Date</label>
+                    <input
+                      type="date"
+                      value={currentInvoice.industryDetails?.checkInDate || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'checkInDate', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Check-out Date</label>
+                    <input
+                      type="date"
+                      value={currentInvoice.industryDetails?.checkOutDate || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'checkOutDate', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Guests / Rooms</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 2 Guests · 1 Room"
+                      value={currentInvoice.industryDetails?.guestCount || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'guestCount', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
 
               {documentType === 'invoice' && (
                 <div className="form-row three-col" style={{ marginTop: '12px' }}>
@@ -1151,6 +1288,25 @@ export default function InvoiceEditor({
                             onChange={(e) => handleItemChange(index, 'description', e.target.value)}
                             placeholder="Item description"
                           />
+                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
+                            <div className="item-industry-subgrid">
+                              <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={(e) => handleItemChange(index, 'batchNo', e.target.value)} />
+                              <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={(e) => handleItemChange(index, 'expiryDate', e.target.value)} />
+                              <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={(e) => handleItemChange(index, 'mrp', e.target.value)} />
+                            </div>
+                          )}
+                          {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
+                            <div className="item-industry-subgrid">
+                              <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={(e) => handleItemChange(index, 'purity', e.target.value)} />
+                              <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={(e) => handleItemChange(index, 'grossWeight', e.target.value)} />
+                              <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={(e) => handleItemChange(index, 'makingCharges', e.target.value)} />
+                            </div>
+                          )}
+                          {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                            <div className="item-industry-subgrid single">
+                              <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={(e) => handleItemChange(index, 'itemSpec', e.target.value)} />
+                            </div>
+                          )}
                         </td>
                         <td>
                           <input
