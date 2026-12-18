@@ -96,6 +96,9 @@ export default function InvoiceEditor({
   const [canRedo, setCanRedo] = useState(false)
   const historyTimeoutRef = useRef(null)
   const editorCanvasRef = useRef(null)
+  const itemsSectionRef = useRef(null)
+  const customerSectionRef = useRef(null)
+  const documentSectionRef = useRef(null)
 
   // Sync state if initialInvoice changes
   useEffect(() => {
@@ -113,7 +116,8 @@ export default function InvoiceEditor({
 
   // Always keep Split View as default
   const viewMode = 'split'
-  const [openSections, setOpenSections] = useState({ document: true, customer: true, items: true })
+  const [openSections, setOpenSections] = useState({ items: true, customer: false, document: false })
+  const [lineStepError, setLineStepError] = useState('')
   const toggleSectionOpen = (key) => {
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
   }
@@ -151,12 +155,27 @@ export default function InvoiceEditor({
   const documentNumberLabel = documentType === 'quote' ? 'Quotation Number' : 'Invoice Number'
   const documentDateLabel = documentType === 'quote' ? 'Quotation Date' : 'Invoice Date'
   const dueDateLabel = documentType === 'invoice' ? 'Payment Due Date' : 'Valid Until'
-  const isProductInvoiceLine = item => {
-    if (item.itemType) return item.itemType === 'product'
+  const getCatalogItemType = product => product?.itemType || (product?.trackInventory ? 'product' : 'service')
+  const getInvoiceLineType = item => {
+    if (item.itemType === '' || item.itemType === 'product' || item.itemType === 'service') return item.itemType
     const product = products.find(candidate => String(candidate.id) === String(item.productId))
-    return Boolean(product && (product.itemType === 'product' || product.trackInventory))
+    return product ? getCatalogItemType(product) : 'service'
   }
-  const hasProductInvoiceLines = (currentInvoice.items || []).some(isProductInvoiceLine)
+  const getLineStepError = () => {
+    const items = currentInvoice.items || []
+    if (!items.length || items.some(item => !getInvoiceLineType(item))) return 'Choose Product or Service for each item.'
+    if (items.some(item => !String(item.description || '').trim())) return 'Enter a name or description for each item.'
+    return ''
+  }
+  const showInvoiceSection = (section, sectionRef) => {
+    setOpenSections(previous => ({ ...previous, items: section === 'items', customer: section === 'customer', document: section === 'document' }))
+    requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const continueToCustomer = () => {
+    const error = getLineStepError()
+    setLineStepError(error)
+    if (!error) showInvoiceSection('customer', customerSectionRef)
+  }
 
   // Debounced history record to ensure typing NEVER loses focus or lags
   const recordHistory = (newInvoice) => {
@@ -304,6 +323,7 @@ export default function InvoiceEditor({
 
   // Line item handlers
   const handleItemChange = (index, field, value) => {
+    setLineStepError('')
     setCurrentInvoice((prev) => {
       const updated = { ...prev, renderedHtml: null }
       const items = [...(updated.items || [])]
@@ -357,12 +377,28 @@ export default function InvoiceEditor({
     })
   }
 
+  const handleChangeItemType = (index, itemType) => {
+    setLineStepError('')
+    setCurrentInvoice(previous => {
+      const items = [...(previous.items || [])]
+      const item = items[index]
+      if (!item || getInvoiceLineType(item) === itemType) return previous
+      items[index] = item.productId
+        ? { id: item.id, itemType, description: '', hsnSac: '', unit: itemType === 'product' ? 'Pcs' : '', quantity: 1, rate: 0, taxRate: 18 }
+        : { ...item, itemType, productId: null, industry: 'standard', batchNo: '', expiryDate: '', mrp: '', purity: '', grossWeight: '', makingCharges: '', itemSpec: '', quantity: itemType === 'product' ? Number(item.quantity) || 1 : 1 }
+      const updated = { ...previous, items, renderedHtml: null }
+      recordHistory(updated)
+      return updated
+    })
+  }
+
   const handleSelectCatalogItem = (index, productId) => {
+    setLineStepError('')
     const product = products.find(item => String(item.id) === String(productId))
     if (!product) {
       setCurrentInvoice(previous => {
         const updated = { ...previous, renderedHtml: null, items: [...(previous.items || [])] }
-        updated.items[index] = { ...updated.items[index], productId: null, itemType: 'service', quantity: 1 }
+        updated.items[index] = { ...updated.items[index], productId: null }
         recordHistory(updated)
         return updated
       })
@@ -386,13 +422,13 @@ export default function InvoiceEditor({
         grossWeight: product.grossWeight || '',
         makingCharges: product.makingCharges || '',
         itemSpec: product.itemSpec || '',
-        itemType: product.itemType || (product.trackInventory ? 'product' : 'service'),
+        itemType: getCatalogItemType(product),
         description: product.name || product.description || '',
         hsnSac: product.hsnSac || product.hsn || '',
         unit: product.unit || updated.items[index].unit || 'Pcs',
         rate: Number(product.rate ?? product.price ?? 0),
         taxRate: Number(product.taxRate ?? 18),
-        quantity: (product.itemType || (product.trackInventory ? 'product' : 'service')) === 'product'
+        quantity: getCatalogItemType(product) === 'product'
           ? Number(updated.items[index].quantity) || 1
           : 1
       }
@@ -402,6 +438,7 @@ export default function InvoiceEditor({
   }
 
   const handleAddItem = () => {
+    setLineStepError('')
     setCurrentInvoice((prev) => {
       const updated = { ...prev, renderedHtml: null }
       updated.items = [
@@ -409,7 +446,7 @@ export default function InvoiceEditor({
         {
           id: 'item_' + Date.now(),
           description: '',
-          itemType: 'service',
+          itemType: '',
           hsnSac: '',
           unit: 'Pcs',
           quantity: 1,
@@ -587,6 +624,14 @@ export default function InvoiceEditor({
 
   const handleSaveInvoice = async () => {
     setSavedInvoiceForView(null)
+    const itemError = getLineStepError()
+    if (itemError) {
+      setLineStepError(itemError)
+      showInvoiceSection('items', itemsSectionRef)
+      setSaveToastTone('error')
+      setSaveToast(itemError)
+      return
+    }
     const paymentAmount = Math.round((Number(paymentEntry.amount) + Number.EPSILON) * 100) / 100
     const currentPaymentSummary = getInvoicePaymentSummary(currentInvoice)
     if (documentType === 'invoice' && paymentAmount > currentPaymentSummary.balance + 0.01) {
@@ -683,11 +728,16 @@ export default function InvoiceEditor({
     ...(Number(paymentEntry.amount) > 0 ? [{ amount: Number(paymentEntry.amount) }] : [])
   ]
   const previewRecordedAmount = previewPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+  const previewItemIndexes = (currentInvoice.items || []).flatMap((item, index) => item.itemType === '' ? [] : [index])
+  const previewHighlightItemIndex = activePreviewHighlight.itemIndex === null ? null : previewItemIndexes.indexOf(activePreviewHighlight.itemIndex)
   const invoicePreviewData = {
     ...currentInvoice,
-    payments: previewPayments,
-    legacyPaidAmount: Math.max(0, paymentSummary.paid - previewRecordedAmount),
-    status: paymentSummary.status
+    items: previewItemIndexes.map(index => currentInvoice.items[index]),
+    ...(documentType === 'invoice' ? {
+      payments: previewPayments,
+      legacyPaidAmount: Math.max(0, paymentSummary.paid - previewRecordedAmount),
+      status: paymentSummary.status
+    } : {})
   }
 
   const applyCustomerCredit = value => {
@@ -842,15 +892,294 @@ export default function InvoiceEditor({
                 </div>
               </div>
             )}
+            {/* Products and services */}
+            <div ref={itemsSectionRef} className="form-card accordion-card" data-preview-section="items">
+              <div className="card-header-flex">
+                <button
+                  type="button"
+                  className="accordion-card-header"
+                  aria-expanded={Boolean(openSections.items)}
+                  onClick={() => toggleSectionOpen('items')}
+                >
+                  <h4 className="card-title"><span className="accordion-step">01</span><Icon name="receipt" size={16} /> Products &amp; Services</h4>
+                  <span className={'accordion-chevron ' + (openSections.items ? 'is-open' : '')} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
+                </button>
+                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem() }}>
+                  + Add item
+                </button>
+              </div>
+              {openSections.items && (
+                <div className="accordion-card-body">
+                  <p className="invoice-line-help">Choose Product or Service for each line, then select a saved item or enter the details.</p>
+                  {(currentInvoice.items || []).map((item, index) => {
+                    const lineType = getInvoiceLineType(item)
+                    const catalog = products.filter(product => getCatalogItemType(product) === lineType)
+                    return (
+                      <div key={item.id || index} className="invoice-line-card" data-preview-section="items" data-preview-item-index={index}>
+                        <div className="invoice-line-heading">
+                          <strong>Item {index + 1}</strong>
+                          <button type="button" className="delete-row-btn" onClick={() => handleDeleteItem(index)} title="Remove item" aria-label={'Remove item ' + (index + 1)}>
+                            <Icon name="x" size={14} />
+                          </button>
+                        </div>
+                        <div className="invoice-line-type" role="group" aria-label={'Item type for line ' + (index + 1)}>
+                          <button type="button" aria-pressed={lineType === 'product'} onClick={() => handleChangeItemType(index, 'product')}>Product</button>
+                          <button type="button" aria-pressed={lineType === 'service'} onClick={() => handleChangeItemType(index, 'service')}>Service</button>
+                        </div>
+                        {!lineType && <small className="invoice-line-help">Select a type to enter this item.</small>}
+                        {lineType && <>
+                          {catalog.length > 0 && (
+                            <label className="form-field invoice-line-catalog">
+                              Saved {lineType === 'product' ? 'product' : 'service'}
+                              <select value={item.productId || ''} onChange={event => handleSelectCatalogItem(index, event.target.value)}>
+                                <option value="">Enter manually</option>
+                                {catalog.map(product => <option key={product.id} value={product.id}>{product.name || product.description || 'Catalog item'}</option>)}
+                              </select>
+                            </label>
+                          )}
+                          <div className="invoice-line-fields">
+                            <label className="form-field invoice-line-description">
+                              {lineType === 'product' ? 'Product name' : 'Service description'}
+                              <input type="text" value={item.description || ''} onChange={event => handleItemChange(index, 'description', event.target.value)} placeholder={lineType === 'product' ? 'Product name' : 'Describe the service'} />
+                            </label>
+                            <label className="form-field">
+                              {lineType === 'product' ? 'HSN code' : 'SAC code'}
+                              <input type="text" value={item.hsnSac || ''} onChange={event => handleItemChange(index, 'hsnSac', event.target.value)} placeholder="Optional" />
+                            </label>
+                            {lineType === 'product' && <>
+                              <label className="form-field">
+                                Qty
+                                <input type="number" min="0.001" step="any" value={item.quantity ?? 1} onChange={event => handleItemChange(index, 'quantity', event.target.value)} />
+                              </label>
+                              <label className="form-field">
+                                Unit
+                                <input type="text" value={item.unit || ''} onChange={event => handleItemChange(index, 'unit', event.target.value)} placeholder="Pcs, kg, g" />
+                              </label>
+                            </>}
+                            <label className="form-field">
+                              {lineType === 'product' ? 'Rate per unit (₹)' : 'Service amount (₹)'}
+                              <input type="number" min="0" step="0.01" value={item.rate ?? 0} onChange={event => handleItemChange(index, 'rate', event.target.value)} />
+                            </label>
+                            <label className="form-field">
+                              GST %
+                              <select value={item.taxRate ?? 18} onChange={event => handleItemChange(index, 'taxRate', event.target.value)}>
+                                <option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option>
+                              </select>
+                            </label>
+                          </div>
+                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp || item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges || ['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                            <details className="invoice-item-extra-details">
+                              <summary>Optional item details</summary>
+                              {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
+                                <div className="item-industry-subgrid">
+                                  <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={event => handleItemChange(index, 'batchNo', event.target.value)} />
+                                  <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={event => handleItemChange(index, 'expiryDate', event.target.value)} />
+                                  <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={event => handleItemChange(index, 'mrp', event.target.value)} />
+                                </div>
+                              )}
+                              {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
+                                <div className="item-industry-subgrid">
+                                  <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={event => handleItemChange(index, 'purity', event.target.value)} />
+                                  <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={event => handleItemChange(index, 'grossWeight', event.target.value)} />
+                                  <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={event => handleItemChange(index, 'makingCharges', event.target.value)} />
+                                </div>
+                              )}
+                              {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                                <div className="item-industry-subgrid single">
+                                  <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={event => handleItemChange(index, 'itemSpec', event.target.value)} />
+                                </div>
+                              )}
+                            </details>
+                          )}
+                        </>}
+                      </div>
+                    )
+                  })}
+                  <div className="editor-live-totals">
+                    <div className="live-totals-row"><span>Subtotal:</span><strong>{formatINR(totals.subtotal)}</strong></div>
+                    <div className="live-totals-row"><span>GST ({totals.isInterState ? 'IGST' : 'CGST + SGST'}):</span><strong>{formatINR(totals.totalTax)}</strong></div>
+                    <div className="live-totals-row grand"><span>Grand Total:</span><strong>{formatINR(totals.grandTotal)}</strong></div>
+                    {creditApplied > 0 && <div className="live-totals-row customer-credit-total"><span>Customer credit applied:</span><strong>- {formatINR(creditApplied)}</strong></div>}
+                    {creditApplied > 0 && <div className="live-totals-row grand"><span>Balance due:</span><strong>{formatINR(balanceDue)}</strong></div>}
+                  </div>
+                  {lineStepError && <p className="invoice-line-error" role="alert">{lineStepError}</p>}
+                  <div className="invoice-step-actions">
+                    <button type="button" className="btn-primary-action" onClick={continueToCustomer}>Continue to customer</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Bill To (Customer Details) */}
+            <div ref={customerSectionRef} className="form-card accordion-card" data-preview-section="customer">
+              <button
+                type="button"
+                className="accordion-card-header"
+                aria-expanded={Boolean(openSections.customer)}
+                onClick={() => toggleSectionOpen('customer')}
+              >
+                <h4 className="card-title"><span className="accordion-step">02</span><Icon name="users" size={16} /> Billed To (Customer)</h4>
+                <span className={`accordion-chevron ${openSections.customer ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
+              </button>
+              {openSections.customer && (
+                <div className="accordion-card-body">
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Select a saved customer</label>
+                  <select
+                    value={currentInvoice.customerId || ''}
+                    onChange={event => handleSelectCustomer(event.target.value)}
+                  >
+                    <option value="">Choose a customer or enter details manually</option>
+                    {customers.map(customer => (
+                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>
+                    ))}
+                  </select>
+                  <small>Selecting a customer fills in their saved billing details.</small>
+                </div>
+              </div>
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Client / Company Name</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.name || ''}
+                    onChange={(e) => handleFieldChange('client', 'name', e.target.value)}
+                  />
+                </div>
+                {!hiddenSections.customerDetails && (
+                <div className="form-field">
+                  <label>Client GSTIN</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 27AACCM9876E1Z2"
+                    value={currentInvoice.client?.gstin || ''}
+                    onChange={(e) => handleFieldChange('client', 'gstin', e.target.value)}
+                  />
+                </div>
+                )}
+              </div>
+
+              {!hiddenSections.customerDetails && (
+              <>
+              <div className="card-title-row" style={{ marginTop: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Customer Address &amp; Contact</span>
+                <button
+                  type="button"
+                  className="section-remove-btn"
+                  onClick={() => toggleHiddenSection('customerDetails', true)}
+                  title="Remove customer address & GSTIN from invoice"
+                >
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Billing Address</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.address || ''}
+                    onChange={(e) => handleFieldChange('client', 'address', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Place of supply / customer state</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.state || ''}
+                    onChange={(e) => handleFieldChange('client', 'state', e.target.value)}
+                  />
+                  <label className="interstate-tax-toggle">
+                    <input
+                      type="checkbox"
+                      checked={totals.isInterState}
+                      onChange={event => handleFieldChange(null, 'isInterState', event.target.checked)}
+                    />
+                    <span>Customer is in another state (charge IGST instead of CGST + SGST)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Customer City</label>
+                  <input
+                    type="text"
+                    value={currentInvoice.client?.city || ''}
+                    onChange={(e) => handleFieldChange('client', 'city', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Customer Pincode</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={currentInvoice.client?.pincode || ''}
+                    onChange={(e) => handleFieldChange('client', 'pincode', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row two-col">
+                <div className="form-field">
+                  <label>Client Email</label>
+                  <input
+                    type="email"
+                    value={currentInvoice.client?.email || ''}
+                    onChange={(e) => handleFieldChange('client', 'email', e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Client Phone</label>
+                  <input
+                    type="tel"
+                    value={currentInvoice.client?.phone || ''}
+                    onChange={(e) => handleFieldChange('client', 'phone', e.target.value)}
+                  />
+                </div>
+              </div>
+              </>
+              )}
+              {documentType === 'invoice' && (availableCreditAmount > 0 || Number(currentInvoice.customerCreditApplied) > 0) && (
+                <div className="form-row customer-credit-row">
+                  <div className="form-field">
+                    <label>Available customer credit</label>
+                    <div className="customer-credit-control">
+                      <input
+                        type="number"
+                        min="0"
+                        max={Math.min(availableCreditAmount, totals.grandTotal)}
+                        step="0.01"
+                        value={Number(currentInvoice.customerCreditApplied) || 0}
+                        onChange={event => applyCustomerCredit(event.target.value)}
+                        aria-label="Customer credit to apply"
+                      />
+                      <button type="button" className="secondary-btn" onClick={() => applyCustomerCredit(Math.min(availableCreditAmount, totals.grandTotal))}>
+                        Apply available credit
+                      </button>
+                    </div>
+                    <small>{formatINR(availableCreditAmount)} is available for {currentInvoice.client?.name || 'this customer'}.</small>
+                  </div>
+                </div>
+              )}
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => showInvoiceSection('document', documentSectionRef)}>
+                  Continue to {documentType === 'quote' ? 'quotation' : 'invoice'} details
+                </button>
+              </div>
+                </div>
+              )}
+            </div>
+
             {/* Template & Status bar */}
-            <div className="form-card accordion-card" data-preview-section="document">
+            <div ref={documentSectionRef} className="form-card accordion-card" data-preview-section="document">
               <button
                 type="button"
                 className="accordion-card-header"
                 aria-expanded={Boolean(openSections.document)}
                 onClick={() => toggleSectionOpen('document')}
               >
-                <h4 className="card-title"><span className="accordion-step">01</span><Icon name="fileText" size={16} /> {documentTypeLabel} Details</h4>
+                <h4 className="card-title"><span className="accordion-step">03</span><Icon name="fileText" size={16} /> {documentTypeLabel} Details</h4>
                 <span className={`accordion-chevron ${openSections.document ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
               </button>
               {openSections.document && (
@@ -1073,318 +1402,6 @@ export default function InvoiceEditor({
                   </div>
                 </div>
               )}
-                </div>
-              )}
-            </div>
-
-            {/* Bill To (Customer Details) */}
-            <div className="form-card accordion-card" data-preview-section="customer">
-              <button
-                type="button"
-                className="accordion-card-header"
-                aria-expanded={Boolean(openSections.customer)}
-                onClick={() => toggleSectionOpen('customer')}
-              >
-                <h4 className="card-title"><span className="accordion-step">02</span><Icon name="users" size={16} /> Billed To (Customer)</h4>
-                <span className={`accordion-chevron ${openSections.customer ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
-              </button>
-              {openSections.customer && (
-                <div className="accordion-card-body">
-              <div className="form-row">
-                <div className="form-field">
-                  <label>Select a saved customer</label>
-                  <select
-                    value={currentInvoice.customerId || ''}
-                    onChange={event => handleSelectCustomer(event.target.value)}
-                  >
-                    <option value="">Choose a customer or enter details manually</option>
-                    {customers.map(customer => (
-                      <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>
-                    ))}
-                  </select>
-                  <small>Selecting a customer fills in their saved billing details.</small>
-                </div>
-              </div>
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Client / Company Name</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.name || ''}
-                    onChange={(e) => handleFieldChange('client', 'name', e.target.value)}
-                  />
-                </div>
-                {!hiddenSections.customerDetails && (
-                <div className="form-field">
-                  <label>Client GSTIN</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 27AACCM9876E1Z2"
-                    value={currentInvoice.client?.gstin || ''}
-                    onChange={(e) => handleFieldChange('client', 'gstin', e.target.value)}
-                  />
-                </div>
-                )}
-              </div>
-
-              {!hiddenSections.customerDetails && (
-              <>
-              <div className="card-title-row" style={{ marginTop: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Customer Address &amp; Contact</span>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('customerDetails', true)}
-                  title="Remove customer address & GSTIN from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
-              </div>
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Billing Address</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.address || ''}
-                    onChange={(e) => handleFieldChange('client', 'address', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Place of supply / customer state</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.state || ''}
-                    onChange={(e) => handleFieldChange('client', 'state', e.target.value)}
-                  />
-                  <label className="interstate-tax-toggle">
-                    <input
-                      type="checkbox"
-                      checked={totals.isInterState}
-                      onChange={event => handleFieldChange(null, 'isInterState', event.target.checked)}
-                    />
-                    <span>Customer is in another state (charge IGST instead of CGST + SGST)</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Customer City</label>
-                  <input
-                    type="text"
-                    value={currentInvoice.client?.city || ''}
-                    onChange={(e) => handleFieldChange('client', 'city', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Customer Pincode</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={currentInvoice.client?.pincode || ''}
-                    onChange={(e) => handleFieldChange('client', 'pincode', e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="form-row two-col">
-                <div className="form-field">
-                  <label>Client Email</label>
-                  <input
-                    type="email"
-                    value={currentInvoice.client?.email || ''}
-                    onChange={(e) => handleFieldChange('client', 'email', e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label>Client Phone</label>
-                  <input
-                    type="tel"
-                    value={currentInvoice.client?.phone || ''}
-                    onChange={(e) => handleFieldChange('client', 'phone', e.target.value)}
-                  />
-                </div>
-              </div>
-              </>
-              )}
-              {documentType === 'invoice' && (availableCreditAmount > 0 || Number(currentInvoice.customerCreditApplied) > 0) && (
-                <div className="form-row customer-credit-row">
-                  <div className="form-field">
-                    <label>Available customer credit</label>
-                    <div className="customer-credit-control">
-                      <input
-                        type="number"
-                        min="0"
-                        max={Math.min(availableCreditAmount, totals.grandTotal)}
-                        step="0.01"
-                        value={Number(currentInvoice.customerCreditApplied) || 0}
-                        onChange={event => applyCustomerCredit(event.target.value)}
-                        aria-label="Customer credit to apply"
-                      />
-                      <button type="button" className="secondary-btn" onClick={() => applyCustomerCredit(Math.min(availableCreditAmount, totals.grandTotal))}>
-                        Apply available credit
-                      </button>
-                    </div>
-                    <small>{formatINR(availableCreditAmount)} is available for {currentInvoice.client?.name || 'this customer'}.</small>
-                  </div>
-                </div>
-              )}
-                </div>
-              )}
-            </div>
-
-            {/* Line Items Table with Live Auto-Calculations */}
-            <div className="form-card accordion-card" data-preview-section="items">
-              <div className="card-header-flex">
-                <button
-                  type="button"
-                  className="accordion-card-header"
-                  aria-expanded={Boolean(openSections.items)}
-                  onClick={() => toggleSectionOpen('items')}
-                >
-                  <h4 className="card-title"><span className="accordion-step">03</span><Icon name="receipt" size={16} /> Line Items</h4>
-                  <span className={`accordion-chevron ${openSections.items ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
-                </button>
-                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem(); }}>
-                  + Add Item
-                </button>
-              </div>
-              {openSections.items && (
-                <div className="accordion-card-body">
-
-              <div className="table-responsive">
-                <table className="editor-items-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '38%' }}>Product / Service</th>
-                      <th style={{ width: '15%' }}>HSN/SAC</th>
-                      {hasProductInvoiceLines && <th style={{ width: '12%' }}>Qty</th>}
-                      <th style={{ width: '18%' }}>Rate (₹)</th>
-                      <th style={{ width: '12%' }}>GST %</th>
-                      <th style={{ width: '5%' }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentInvoice.items?.map((item, index) => (
-                      <tr key={item.id || index} data-preview-section="items" data-preview-item-index={index}>
-                        <td>
-                          {products.length > 0 && (
-                            <select
-                              className="invoice-catalog-select"
-                              aria-label={`Select a product or service for row ${index + 1}`}
-                              value={item.productId || ''}
-                              onChange={event => handleSelectCatalogItem(index, event.target.value)}
-                            >
-                              <option value="">Choose catalog item (optional)</option>
-                              {products.map(product => (
-                                <option key={product.id} value={product.id}>
-                                  {product.name || product.description || 'Catalog item'}{product.itemType ? ` · ${product.itemType}` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          <input
-                            type="text"
-                            value={item.description || ''}
-                            onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                            placeholder="Item description"
-                          />
-                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp || item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges || ['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
-                            <details className="invoice-item-extra-details">
-                              <summary>Optional item details</summary>
-                              {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
-                                <div className="item-industry-subgrid">
-                                  <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={(e) => handleItemChange(index, 'batchNo', e.target.value)} />
-                                  <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={(e) => handleItemChange(index, 'expiryDate', e.target.value)} />
-                                  <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={(e) => handleItemChange(index, 'mrp', e.target.value)} />
-                                </div>
-                              )}
-                              {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
-                                <div className="item-industry-subgrid">
-                                  <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={(e) => handleItemChange(index, 'purity', e.target.value)} />
-                                  <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={(e) => handleItemChange(index, 'grossWeight', e.target.value)} />
-                                  <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={(e) => handleItemChange(index, 'makingCharges', e.target.value)} />
-                                </div>
-                              )}
-                              {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
-                                <div className="item-industry-subgrid single">
-                                  <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={(e) => handleItemChange(index, 'itemSpec', e.target.value)} />
-                                </div>
-                              )}
-                            </details>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            value={item.hsnSac || ''}
-                            onChange={(e) => handleItemChange(index, 'hsnSac', e.target.value)}
-                            placeholder="HSN"
-                          />
-                        </td>
-                        {hasProductInvoiceLines && <td>
-                          {isProductInvoiceLine(item) ? <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                          /> : <span aria-label="Service quantity fixed at one">—</span>}
-                          {isProductInvoiceLine(item) && <small className="invoice-item-unit">{item.unit || 'Pcs'}</small>}
-                        </td>}
-                        <td>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.rate}
-                            onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            value={item.taxRate || 18}
-                            onChange={(e) => handleItemChange(index, 'taxRate', e.target.value)}
-                          >
-                            <option value="0">0%</option>
-                            <option value="5">5%</option>
-                            <option value="12">12%</option>
-                            <option value="18">18%</option>
-                            <option value="28">28%</option>
-                          </select>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            className="delete-row-btn"
-                            onClick={() => handleDeleteItem(index)}
-                            title="Remove item"
-                          >
-                            <Icon name="x" size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Live Totals summary inside editor */}
-              <div className="editor-live-totals">
-                <div className="live-totals-row">
-                  <span>Subtotal:</span>
-                  <strong>{formatINR(totals.subtotal)}</strong>
-                </div>
-                <div className="live-totals-row">
-                  <span>GST ({totals.isInterState ? 'IGST' : 'CGST + SGST'}):</span>
-                  <strong>{formatINR(totals.totalTax)}</strong>
-                </div>
-                <div className="live-totals-row grand">
-                  <span>Grand Total:</span>
-                  <strong>{formatINR(totals.grandTotal)}</strong>
-                </div>
-                {creditApplied > 0 && <div className="live-totals-row customer-credit-total"><span>Customer credit applied:</span><strong>- {formatINR(creditApplied)}</strong></div>}
-                {creditApplied > 0 && <div className="live-totals-row grand"><span>Balance due:</span><strong>{formatINR(balanceDue)}</strong></div>}
-              </div>
                 </div>
               )}
             </div>
@@ -2045,9 +2062,9 @@ export default function InvoiceEditor({
           <div className="preview-panel">
             <div className="preview-sticky-wrap">
               <InvoicePreview
-                invoice={documentType === 'invoice' ? invoicePreviewData : currentInvoice}
+                invoice={invoicePreviewData}
                 highlightSection={activePreviewHighlight.section}
-                highlightItemIndex={activePreviewHighlight.itemIndex}
+                highlightItemIndex={previewHighlightItemIndex}
                 isLiveEditing={true}
                 hideToolbar={true}
                 isPro={isPro}

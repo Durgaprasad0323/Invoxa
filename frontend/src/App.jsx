@@ -326,7 +326,7 @@ export default function App() {
         {
           id: `item_${Date.now()}`,
           description: '',
-          itemType: 'service',
+          itemType: '',
           hsnSac: '',
           quantity: 1,
           rate: 0,

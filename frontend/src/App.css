@@ -9768,6 +9768,99 @@ body {
   padding: 0 !important;
 }
 
+.editor-panel .invoice-line-help {
+  margin: 0 0 10px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.editor-panel .invoice-line-card {
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.invoice-line-heading,
+.invoice-line-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.invoice-line-heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.invoice-line-type button {
+  padding: 8px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.invoice-line-type button[aria-pressed="true"] {
+  border-color: #4f46e5;
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.invoice-line-type button:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.editor-panel .invoice-line-card .invoice-line-help {
+  display: block;
+  margin: 8px 0 0;
+}
+
+.invoice-line-catalog {
+  margin-top: 12px;
+}
+
+.invoice-line-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.editor-panel .invoice-line-card .form-field {
+  min-width: 0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editor-panel .invoice-line-card input,
+.editor-panel .invoice-line-card select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.invoice-step-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.invoice-line-error {
+  margin: 10px 0 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
 
 
 
