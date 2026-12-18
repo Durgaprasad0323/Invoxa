@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import Navbar from './components/Navbar'
 import LandingPage from './components/LandingPage'
 import InvoiceEditor from './components/InvoiceEditor'
@@ -38,6 +38,50 @@ export default function App() {
   const [proTrial, setProTrial] = useState(null)
   const [workspaceTab, setWorkspaceTab] = useState('invoices')
   const [editorOrigin, setEditorOrigin] = useState(null)
+
+  const historyReadyRef = useRef(false)
+  const isPoppingHistoryRef = useRef(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const initialState = { krinApp: true, appState, currentView, workspaceTab }
+    window.history.replaceState(initialState, '')
+    historyReadyRef.current = true
+
+    const handlePopState = (event) => {
+      const next = event.state
+      if (!next?.krinApp) {
+        // Keep user inside the workspace/app instead of exiting on accidental swipe-back
+        window.history.pushState({ krinApp: true, appState, currentView, workspaceTab }, '')
+        return
+      }
+      isPoppingHistoryRef.current = true
+      setAppState(next.appState || 'public')
+      setCurrentView(next.currentView || 'home')
+      setWorkspaceTab(next.workspaceTab || 'invoices')
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !historyReadyRef.current) return
+    if (isPoppingHistoryRef.current) {
+      isPoppingHistoryRef.current = false
+      return
+    }
+    const current = window.history.state
+    if (
+      current?.krinApp &&
+      current.appState === appState &&
+      current.currentView === currentView &&
+      current.workspaceTab === workspaceTab
+    ) {
+      return
+    }
+    window.history.pushState({ krinApp: true, appState, currentView, workspaceTab }, '')
+  }, [appState, currentView, workspaceTab])
 
   // Global data stores (persist to localStorage)
   const [invoices, setInvoices] = useState(() => {

@@ -9724,6 +9724,11 @@ code {
   border-color: #CBD5E1 !important;
 }
 
+html,
+body {
+  overscroll-behavior-x: contain;
+}
+
 .accordion-card-body {
   margin-top: 12px;
   padding-top: 12px;
