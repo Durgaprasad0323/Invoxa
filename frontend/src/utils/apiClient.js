@@ -1,7 +1,7 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL.replace(/\/+$/, '').endsWith('/api') ? import.meta.env.VITE_API_URL.replace(/\/+$/, '') : `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`)
   : (typeof window !== 'undefined'
-      ? (import.meta.env.DEV ? '/api' : `http://${window.location.hostname}:5000/api`)
+      ? (import.meta.env.DEV ? '/api' : 'https://invoxa-api-nqo8.onrender.com/api')
       : 'http://localhost:5000/api')
 
 // Helper for authorized API calls
@@ -14,10 +14,14 @@ async function request(endpoint, options = {}) {
   }
 
   try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 75000)
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
+      signal: options.signal || controller.signal,
       headers
     })
+    clearTimeout(timeoutId)
 
     const responseText = await res.text()
     let data = {}
@@ -42,6 +46,9 @@ async function request(endpoint, options = {}) {
     return data
   } catch (err) {
     console.warn(`[API error] ${endpoint}:`, err.message)
+    if (err.name === 'AbortError') {
+      throw new Error('The server took too long to respond. Please try again in a moment.')
+    }
     throw err
   }
 }
