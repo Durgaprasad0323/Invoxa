@@ -4,6 +4,21 @@ const productIndustries = new Set(['boutique', 'wholesale', 'mfg', 'kirana', 'ph
 const standardMeta = new Set(['place of supply', 'reverse charge'])
 const joinAddress = profile => [profile.address, profile.city, profile.state].filter(Boolean).join(', ')
 
+export const joinTemplateAddress = address => [address.address, address.city, address.state].filter(Boolean).join(', ')
+export function splitTemplateAddress(value) {
+  const parts = String(value || '').split(',').map(part => part.trim()).filter(Boolean)
+  if (parts.length >= 3) return { address: parts.slice(0, -2).join(', '), city: parts.at(-2), state: parts.at(-1) }
+  if (parts.length === 2) return { address: '', city: parts[0], state: parts[1] }
+  return { address: parts[0] || '', city: '', state: '' }
+}
+
+export const templateIndustryProfile = id => ({
+  photo: 'services', ca: 'services', interior: 'construction', law: 'services', cater: 'hospitality',
+  salon: 'services', boutique: 'standard', wholesale: 'wholesale', mfg: 'wholesale', it: 'services',
+  agency: 'services', kirana: 'standard', build: 'construction', repair: 'construction', hotel: 'hospitality',
+  coaching: 'services', pharmacy: 'pharmacy', jeweller: 'jewellery', transport: 'wholesale'
+}[id] || 'standard')
+
 export const emptyTemplateExtras = () => ({
   po: '', ship: '', eway: '', veh: '', siteName: '', workOrderNo: '', licenseNo: '',
   checkInDate: '', checkOutDate: '', guestCount: '', hallmarkNote: ''
@@ -26,6 +41,13 @@ export function getTemplateStarterDetails(style, industryId, profile = {}) {
   return {
     biz: hasBusiness ? profile.name : style.biz || '',
     city: hasBusiness ? joinAddress(profile) : style.city || '',
+    sellerAddress: hasBusiness
+      ? { address: profile.address || '', city: profile.city || '', state: profile.state || '' }
+      : splitTemplateAddress(style.city),
+    sellerContact: { phone: profile.phone || '', email: profile.email || '', pan: profile.pan || '', pincode: profile.pincode || '' },
+    customerAddress: splitTemplateAddress(style.ccity),
+    branch: profile.branch || '',
+    industryType: templateIndustryProfile(industryId),
     gstin: hasBusiness ? profile.gstin || '' : style.gstin || '',
     sign: hasBusiness ? profile.authorizedSignatory || '' : style.sign || '',
     client: style.client || '', ccity: style.ccity || '', cg: style.cg || '',

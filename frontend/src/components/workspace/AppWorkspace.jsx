@@ -524,7 +524,7 @@ export default function AppWorkspace({
       docType: 'invoice',
       creationSource: newInvoice.creationSource || 'template-mixer'
     }
-    if (!isExisting && !Number(invoiceDocument.customerCreditApplied)) {
+    if (!isExisting && !Array.isArray(invoiceDocument.customerCreditApplications) && !Number(invoiceDocument.customerCreditApplied)) {
       const credits = getAvailableCustomerCredits(creditNotes, invoices, invoiceDocument.client)
       const availableCredit = sumAvailableCustomerCredits(credits)
       const maxCredit = Math.min(availableCredit, calculateInvoiceTotals(invoiceDocument).grandTotal)
@@ -827,6 +827,8 @@ export default function AppWorkspace({
                 invoiceToEdit={editingInvoice}
                 customers={customers}
                 products={products}
+                invoices={invoices}
+                creditNotes={creditNotes}
                 onClearEditInvoice={() => setEditingInvoice(null)}
                 onSaveInvoice={async (savedInv) => {
                   // Saving updates the invoice/quotation lists in the handler above.

@@ -59,6 +59,13 @@ export default function InvoiceEditor({
   const safeClone = (inv) => {
     if (!inv) return {}
     const normalizeDocument = (document) => {
+      if (document.templateStyle) {
+        document.industryType ||= document.templateStyle.industryType
+        document.industryDetails ||= document.templateStyle.industryDetails
+        if (Array.isArray(document.items)) {
+          document.items = document.items.map((item, index) => ({ ...document.templateStyle.itemExtras?.[index], ...item }))
+        }
+      }
       if (['quotation', 'estimate'].includes(document.docType)) document.docType = 'quote'
       if (document.docType === 'quote') {
         for (const key of ['invoiceNumber', 'quoteNumber']) {
@@ -866,6 +873,8 @@ export default function InvoiceEditor({
             businessProfile={businessProfile}
             customers={customers}
             products={products}
+            invoices={invoices}
+            creditNotes={creditNotes}
           />
         </div>
       ) : (

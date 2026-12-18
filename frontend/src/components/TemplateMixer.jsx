@@ -29,8 +29,10 @@ import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import { loadHtml2Pdf } from '../utils/pdfGenerator'
 import Icon from './ui/Icon'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
+import { allocateCustomerCredits, getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { buildItemSubtitle } from '../utils/industryProfiles'
-import { emptyIndustryParty, emptyTemplateExtras, getTemplateStarterDetails } from '../utils/templateStarterDetails'
+import { emptyIndustryParty, emptyTemplateExtras, getTemplateStarterDetails, joinTemplateAddress, splitTemplateAddress, templateIndustryProfile } from '../utils/templateStarterDetails'
+import { INDUSTRY_PROFILES } from '../utils/industryProfiles'
 import '../templateEngine.css'
 
 const getCustomizerItems = (style) => fmtOf(style).rows.map(row => ({
@@ -47,13 +49,56 @@ const localDateValue = () => {
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
   return date.toISOString().slice(0, 10)
 }
+const customerDueDate = (dateValue, creditPeriod) => {
+  const date = new Date((dateValue || localDateValue()) + 'T12:00:00')
+  if (Number.isNaN(date.getTime())) return dateValue || localDateValue()
+  date.setDate(date.getDate() + Number(String(creditPeriod || '').match(/^\d+/)?.[0] || 0))
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
 const makeMixerPaymentId = () => `invpay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 const templateExtraLabels = {
   ship: 'Ship to', eway: 'E-way bill', veh: 'Vehicle / LR', siteName: 'Site / Project',
   workOrderNo: 'Work order', licenseNo: 'License', checkInDate: 'Check-in',
   checkOutDate: 'Check-out', guestCount: 'Guests / Rooms', hallmarkNote: 'Hallmark / HUID'
 }
+const industryFieldKeys = {
+  wholesale: ['ship', 'eway', 'veh'], pharmacy: ['licenseNo'], jewellery: ['hallmarkNote'],
+  construction: ['siteName', 'workOrderNo'], hospitality: ['checkInDate', 'checkOutDate', 'guestCount']
+}
+const industryMetaMatchesField = (label, key) => ({
+  eway: /e.?way bill/i, veh: /vehicle|\bLR\b/i, siteName: /^(site|project)$/i,
+  workOrderNo: /work order|ra bill/i, licenseNo: /licen[cs]e/i,
+  checkInDate: /check.?in/i, checkOutDate: /check.?out/i, guestCount: /guest|room/i,
+  hallmarkNote: /hallmark|huid/i, ship: /ship to/i
+}[key]?.test(String(label || '')))
+const itemExtraKeys = ['batchNo', 'expiryDate', 'mrp', 'purity', 'grossWeight', 'makingCharges', 'itemSpec']
 const emptyBusinessProfile = {}
+const mixerSteps = [
+  { key: 'items', title: 'Products & Services', icon: 'receipt' },
+  { key: 'customer', title: 'Billed To (Customer)', icon: 'users' },
+  { key: 'document', title: 'Invoice / Quotation Details', icon: 'fileText' },
+  { key: 'seller', title: 'Billed By (Your Business)', icon: 'building' },
+  { key: 'payment', title: 'Bank & UPI Payment', icon: 'settings' },
+  { key: 'branding', title: 'Branding, Seal & Sign', icon: 'image', optional: 'branding' },
+  { key: 'notes', title: 'Notes & Terms', icon: 'fileText', optional: 'notesTerms' }
+]
+function MixerFormStep({ step, number, expanded, onToggle, onPrevious, onNext, nextTitle, children }) {
+  return (
+    <section id={'mixer-fill-' + step.key} className="form-card accordion-card mixer-form-step" data-preview-section={step.key === 'branding' ? 'seller' : step.key === 'notes' ? 'payment' : step.key}>
+      <button type="button" className="accordion-card-header" aria-expanded={expanded} onClick={onToggle}>
+        <h4 className="card-title"><span className="accordion-step">{String(number).padStart(2, '0')}</span><Icon name={step.icon} size={16} /> {step.title}</h4>
+        <span className={'accordion-chevron ' + (expanded ? 'is-open' : '')} aria-hidden="true">›</span>
+      </button>
+      {expanded && <div className="accordion-card-body">
+        {children}
+        <div className="invoice-step-actions mixer-step-actions">
+          {onPrevious && <button type="button" className="secondary-btn" onClick={onPrevious}>Back</button>}
+          {onNext && <button type="button" className="btn-primary-action" onClick={onNext}>Continue to {nextTitle}</button>}
+        </div>
+      </div>}
+    </section>
+  )
+}
 const updateStarterValue = (setter, previous, next, force = false) => {
   setter(current => force || JSON.stringify(current) === JSON.stringify(previous) ? next : current)
 }
@@ -69,6 +114,8 @@ export default function TemplateMixer({
   businessProfile = emptyBusinessProfile,
   customers = [],
   products = [],
+  invoices = [],
+  creditNotes = [],
   initialIndustry = 'interior'
 }) {
   const initialIndObj = INDUSTRIES.find(x => x.id === initialIndustry) || INDUSTRIES[0]
@@ -140,10 +187,19 @@ export default function TemplateMixer({
   
   // Customizer Modal State - keep closed until user explicitly clicks Fill Details
   const [modalOpen, setModalOpen] = useState(false)
+  const [fillStep, setFillStep] = useState('items')
+  const [fillStepError, setFillStepError] = useState('')
   const [modalStep, setModalStep] = useState(1) // 1: form, 2: preview
   const [cuDocType, setCuDocType] = useState('invoice')
+  const [cuQuoteStatus, setCuQuoteStatus] = useState(invoiceToEdit?.status || 'Draft')
   const [cuBiz, setCuBiz] = useState(initialDetails.biz)
   const [cuCity, setCuCity] = useState(initialDetails.city)
+  const [cuSellerAddress, setCuSellerAddress] = useState(initialDetails.sellerAddress)
+  const [cuSellerContact, setCuSellerContact] = useState(initialDetails.sellerContact)
+  const [cuClientAddress, setCuClientAddress] = useState(initialDetails.customerAddress)
+  const [cuBranch, setCuBranch] = useState(initialDetails.branch)
+  const [cuIndustryType, setCuIndustryType] = useState(initialDetails.industryType)
+  const [cuCreditApplied, setCuCreditApplied] = useState(Number(invoiceToEdit?.customerCreditApplied) || 0)
   const [cuGstin, setCuGstin] = useState(initialDetails.gstin)
   const [cuSign, setCuSign] = useState(initialDetails.sign)
   const [cuClient, setCuClient] = useState(initialDetails.client)
@@ -172,6 +228,51 @@ export default function TemplateMixer({
   const [cuIndustryParty, setCuIndustryParty] = useState(initialDetails.party)
   const [cuExtras, setCuExtras] = useState(initialDetails.extras)
   const [hiddenSections, setHiddenSections] = useState(() => invoiceToEdit?.hiddenSections || {})
+  const visibleMixerSteps = mixerSteps.filter(step => !step.optional || !hiddenSections[step.optional])
+  const goToMixerStep = key => {
+    setFillStep(key)
+    requestAnimationFrame(() => document.getElementById('mixer-fill-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  }
+  const getMixerItemError = () => !cuItems.length
+    ? 'Add at least one product or service.'
+    : cuItems.some(item => !String(item.desc || '').trim()) ? 'Enter a name or description for every item.' : ''
+  const renderMixerStep = (key, content) => {
+    const index = visibleMixerSteps.findIndex(step => step.key === key)
+    if (index < 0) return null
+    const step = visibleMixerSteps[index]
+    const previous = visibleMixerSteps[index - 1]
+    const next = visibleMixerSteps[index + 1]
+    return <MixerFormStep step={step} number={index + 1} expanded={fillStep === key}
+      onToggle={() => setFillStep(current => current === key ? '' : key)}
+      onPrevious={previous ? () => goToMixerStep(previous.key) : null}
+      onNext={() => {
+        if (key === 'items') {
+          const error = getMixerItemError()
+          setFillStepError(error)
+          if (error) return
+        }
+        if (next) goToMixerStep(next.key)
+        else setModalStep(2)
+      }}
+      nextTitle={next?.title || 'Preview'}>{content}</MixerFormStep>
+  }
+  const changeSellerAddress = (key, value) => {
+    const address = { ...cuSellerAddress, [key]: value }
+    setCuSellerAddress(address)
+    setCuCity(joinTemplateAddress(address))
+    if (key === 'state' && value && cuClientAddress.state) setCuInter(value.trim().toLowerCase() !== cuClientAddress.state.trim().toLowerCase())
+  }
+  const changeClientAddress = (key, value) => {
+    const address = { ...cuClientAddress, [key]: value }
+    setCuCustomerId('')
+    setCuCreditApplied(0)
+    setCuClientAddress(address)
+    setCuCcity(joinTemplateAddress(address))
+    if (key === 'state') {
+      setCuPos(value)
+      if (value && cuSellerAddress.state) setCuInter(value.trim().toLowerCase() !== cuSellerAddress.state.trim().toLowerCase())
+    }
+  }
   const MIXER_OPTIONAL_SECTIONS = [
     { key: 'branding', label: 'Branding & Signature' },
     { key: 'customerDetails', label: 'Customer Address & GSTIN' },
@@ -190,21 +291,25 @@ export default function TemplateMixer({
   const applyStarterFields = (next, previous, force = false, keepCustomer = false) => {
     keepCustomer ||= !force && (
       cuClient !== previous.client || cuCcity !== previous.ccity || cuCg !== previous.cg ||
-      cuPos !== previous.pos || cuInter !== previous.inter
+      cuPos !== previous.pos || cuInter !== previous.inter ||
+      JSON.stringify(cuClientAddress) !== JSON.stringify(previous.customerAddress) || Boolean(cuClientPhone || cuClientEmail || cuClientPincode || cuCreditApplied)
     )
     const setters = {
-      biz: setCuBiz, city: setCuCity, gstin: setCuGstin, sign: setCuSign,
+      biz: setCuBiz, city: setCuCity, sellerAddress: setCuSellerAddress, sellerContact: setCuSellerContact,
+      branch: setCuBranch, gstin: setCuGstin, sign: setCuSign,
       bank: setCuBank, account: setCuAc, ifsc: setCuIfsc, upi: setCuUpi,
       advance: setCuAdv, discount: setCuDiscount, items: setCuItems, notes: setCuNotes
     }
     if (!keepCustomer) Object.assign(setters, {
-      client: setCuClient, ccity: setCuCcity, cg: setCuCg, pos: setCuPos, inter: setCuInter
+      client: setCuClient, ccity: setCuCcity, customerAddress: setCuClientAddress, cg: setCuCg, pos: setCuPos, inter: setCuInter
     })
     Object.entries(setters).forEach(([key, setter]) => updateStarterValue(setter, previous[key], next[key], force))
     setCuExtras(current => Object.fromEntries(Object.keys(next.extras).map(key => [
       key, force || current[key] === previous.extras[key] ? next.extras[key] : current[key]
     ])))
     if (force) {
+      setCuIndustryType(next.industryType)
+      setCuCreditApplied(0)
       setCuCustomerId('')
       setCuClientPhone('')
       setCuClientEmail('')
@@ -224,6 +329,7 @@ export default function TemplateMixer({
   const requestWatermarkUpgrade = () => onUpgrade?.('pro')
   const handleMixerDocumentTypeChange = (nextType) => {
     setCuDocType(nextType)
+    if (nextType === 'quote' && !['Draft', 'Sent', 'Accepted', 'Rejected', 'Converted'].includes(cuQuoteStatus)) setCuQuoteStatus('Draft')
     setCuNo(currentNumber => {
       const prefix = { invoice: 'INV', quote: 'QT' }[nextType]
       return /^(INV|QT|EST)(-\d{4}-.*)$/i.test(currentNumber)
@@ -236,18 +342,21 @@ export default function TemplateMixer({
   const handleMixerSelectCustomer = customerId => {
     const customer = customers.find(item => String(item.id) === String(customerId))
     setCuCustomerId(customer?.id || '')
+    setCuCreditApplied(0)
     if (!customer) {
       setCustomPreviewHtml(null)
       return
     }
     setCuClient(customer.name || customer.companyName || '')
     setCuCcity([customer.address, customer.city, customer.state].filter(Boolean).join(', '))
+    setCuClientAddress({ address: customer.address || '', city: customer.city || '', state: customer.state || '' })
     setCuCg(customer.gstin || '')
     setCuPos(customer.state || '')
     setCuClientPhone(customer.phone || '')
     setCuClientEmail(customer.email || '')
     setCuClientPincode(customer.pincode || '')
-    const businessState = String(businessProfile.state || cuCity.split(',').pop() || '').trim().toLowerCase()
+    if (cuDocType === 'invoice') setCuDue(customerDueDate(cuDate, customer.creditPeriod))
+    const businessState = String(cuSellerAddress.state || '').trim().toLowerCase()
     const customerState = String(customer.state || '').trim().toLowerCase()
     if (businessState && customerState) setCuInter(businessState !== customerState)
     setCustomPreviewHtml(null)
@@ -265,7 +374,7 @@ export default function TemplateMixer({
         itemType,
         desc: product.name || product.description || '',
         hsn: product.hsnSac || product.hsn || '',
-        sub: buildItemSubtitle(product),
+        sub: product.sub || '',
         industry: product.industry || 'standard',
         batchNo: product.batchNo || '',
         expiryDate: product.expiryDate || '',
@@ -321,6 +430,8 @@ export default function TemplateMixer({
       const savedIndustry = INDUSTRIES.find(industry => industry.id === s.industryId)
         || INDUSTRIES.find(industry => industry.s === s.id)
       if (savedIndustry) setCurrentIndustryId(savedIndustry.id)
+      setCuIndustryType(inv.industryType || s.industryType || templateIndustryProfile(savedIndustry?.id || currentIndustryId))
+      setCuCreditApplied(Number(inv.customerCreditApplied) || 0)
       setCuIndustryMeta(Array.isArray(s.industryMeta) ? s.industryMeta : [])
       setCuIndustryParty(s.industryParty || emptyIndustryParty())
       setCuDiscount(Number(inv.discountRate ?? s.disc) || 0)
@@ -349,6 +460,7 @@ export default function TemplateMixer({
         setActivePalette({ name: 'Custom Palette', acc: inv.themeColor, ink: '#151A2D' })
       }
       setCuDocType(['quotation', 'estimate'].includes(inv.docType) ? 'quote' : (inv.docType || 'invoice'))
+      setCuQuoteStatus(inv.status || 'Draft')
 
       const bizName = inv.seller?.name ?? s.biz ?? ''
       const bizCity = inv.seller ? [inv.seller.address, inv.seller.city, inv.seller.state].filter(Boolean).join(', ') : (s.city || '')
@@ -360,11 +472,22 @@ export default function TemplateMixer({
 
       setCuBiz(bizName)
       setCuCity(bizCity)
+      setCuSellerAddress(inv.seller?.city || inv.seller?.state
+        ? { address: inv.seller.address || '', city: inv.seller.city || '', state: inv.seller.state || '' }
+        : splitTemplateAddress(bizCity))
+      setCuSellerContact({
+        phone: inv.seller?.phone ?? businessProfile.phone ?? '', email: inv.seller?.email ?? businessProfile.email ?? '',
+        pan: inv.seller?.pan ?? businessProfile.pan ?? '', pincode: inv.seller?.pincode ?? businessProfile.pincode ?? ''
+      })
+      setCuBranch(inv.paymentDetails?.branch ?? businessProfile.branch ?? s.bank?.[3] ?? '')
       setCuGstin(bizGstin)
       setCuSign(bizSign)
       setCuClient(clientName)
       setCuCustomerId(inv.customerId || '')
       setCuCcity(clientCity)
+      setCuClientAddress(inv.client?.city || inv.client?.state
+        ? { address: inv.client.address || '', city: inv.client.city || '', state: inv.client.state || '' }
+        : splitTemplateAddress(clientCity))
       setCuCg(clientGstin)
       setCuClientPhone(inv.client?.phone || '')
       setCuClientEmail(inv.client?.email || '')
@@ -395,14 +518,8 @@ export default function TemplateMixer({
           itemType: it.itemType || (products.find(product => String(product.id) === String(it.productId))?.itemType || (products.find(product => String(product.id) === String(it.productId))?.trackInventory ? 'product' : 'service')),
           desc: it.description ?? it.name ?? '',
           sub: s.itemNotes?.[index] ?? it.sub ?? buildItemSubtitle(it),
-          industry: it.industry || 'standard',
-          batchNo: it.batchNo || '',
-          expiryDate: it.expiryDate || '',
-          mrp: it.mrp || '',
-          purity: it.purity || '',
-          grossWeight: it.grossWeight || '',
-          makingCharges: it.makingCharges || '',
-          itemSpec: it.itemSpec || '',
+          industry: it.industry || s.itemExtras?.[index]?.industry || 'standard',
+          ...Object.fromEntries(itemExtraKeys.map(key => [key, it[key] || s.itemExtras?.[index]?.[key] || ''])),
           hsn: it.hsnSac ?? it.hsn ?? '',
           qty: it.quantity ?? it.qty ?? 1,
           rate: it.rate ?? 0,
@@ -449,6 +566,9 @@ export default function TemplateMixer({
       applyStarterFields(next, starterDetailsRef.current, sourceChanged, Boolean(cuCustomerId))
       starterDetailsRef.current = next
       if (sourceChanged) {
+        setCuIndustryType(next.industryType)
+        setCuQuoteStatus('Draft')
+        setCuCreditApplied(0)
         setCuIndustryMeta(next.meta)
         setCuIndustryParty(next.party)
         industryMetaDrafts.current.clear()
@@ -529,8 +649,15 @@ export default function TemplateMixer({
     festiveOcc,
     verifiedSeal,
     cuDocType,
+    cuQuoteStatus,
     cuBiz,
     cuCity,
+    cuSellerAddress,
+    cuSellerContact,
+    cuBranch,
+    cuClientAddress,
+    cuIndustryType,
+    cuCreditApplied,
     cuGstin,
     cuSign,
     cuClient,
@@ -613,8 +740,15 @@ export default function TemplateMixer({
     setFestiveOcc(snap.festiveOcc)
     setVerifiedSeal(snap.verifiedSeal)
     setCuDocType(snap.cuDocType)
+    setCuQuoteStatus(snap.cuQuoteStatus || 'Draft')
     setCuBiz(snap.cuBiz)
     setCuCity(snap.cuCity)
+    setCuSellerAddress(snap.cuSellerAddress || splitTemplateAddress(snap.cuCity))
+    setCuSellerContact(snap.cuSellerContact || { phone: '', email: '', pan: '', pincode: '' })
+    setCuBranch(snap.cuBranch || '')
+    setCuClientAddress(snap.cuClientAddress || splitTemplateAddress(snap.cuCcity))
+    setCuIndustryType(snap.cuIndustryType || 'standard')
+    setCuCreditApplied(snap.cuCreditApplied || 0)
     setCuGstin(snap.cuGstin)
     setCuSign(snap.cuSign)
     setCuClient(snap.cuClient)
@@ -673,9 +807,10 @@ export default function TemplateMixer({
     currentStyleId, currentIndustryId, industryStarterHasBeenApplied, layout, output, detailLevel, invoiceCopy, textSize, activePalette, paletteName,
     paperFinish, paperColor, fontPairIdx, selectedLang, tableStyle, colRenames, stampStyle,
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
-    festiveOcc, verifiedSeal, cuDocType, cuBiz, cuCity, cuGstin, cuSign,
+    festiveOcc, verifiedSeal, cuDocType, cuQuoteStatus, cuBiz, cuCity, cuGstin, cuSign,
     cuClient, cuCustomerId, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
-    cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms
+    cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms,
+    cuSellerAddress, cuSellerContact, cuBranch, cuClientAddress, cuIndustryType, cuCreditApplied
   ])
 
   const handleUndo = () => {
@@ -753,11 +888,26 @@ export default function TemplateMixer({
     ack: undefined
   } : (invoiceToEdit?.templateStyle || {})
 
+  const getIndustryDetail = key => {
+    if (key === 'ship' && /ship to/i.test(cuIndustryParty.label || '')) return cuIndustryParty.address || ''
+    if (key === 'siteName' && /^site$/i.test(cuIndustryParty.label || '')) return cuIndustryParty.name || ''
+    if (cuExtras[key]) return cuExtras[key]
+    const match = cuIndustryMeta.find(([label]) => industryMetaMatchesField(label, key))
+    return match?.[1] || ''
+  }
+
   const currentStyle = {
     ...baseStyle,
     ...(industryStarterHasBeenApplied ? {} : safeTplStyle),
     isCustomInvoice: true,
     industryId: currentIndustryId,
+    industryType: cuIndustryType,
+    industryDetails: {
+      shipTo: getIndustryDetail('ship'), ewayBillNo: getIndustryDetail('eway'), vehicleNo: getIndustryDetail('veh'),
+      siteName: getIndustryDetail('siteName'), workOrderNo: getIndustryDetail('workOrderNo'), licenseNo: getIndustryDetail('licenseNo'),
+      checkInDate: getIndustryDetail('checkInDate'), checkOutDate: getIndustryDetail('checkOutDate'),
+      guestCount: getIndustryDetail('guestCount'), hallmarkNote: getIndustryDetail('hallmarkNote')
+    },
     industryMeta: cuIndustryMeta,
     industryParty: cuIndustryParty,
     docType: cuDocType,
@@ -766,9 +916,9 @@ export default function TemplateMixer({
     city: cuCity.trim(),
     gstin: cuGstin.trim(),
     sign: cuSign.trim(),
-    phone: invoiceToEdit?.seller?.phone ?? businessProfile.phone ?? '',
-    email: invoiceToEdit?.seller?.email ?? businessProfile.email ?? '',
-    ids: (invoiceToEdit?.seller?.pan || businessProfile.pan) ? `PAN ${invoiceToEdit?.seller?.pan || businessProfile.pan}` : '',
+    phone: cuSellerContact.phone,
+    email: cuSellerContact.email,
+    ids: cuSellerContact.pan ? `PAN ${cuSellerContact.pan}` : '',
     client: cuClient.trim(),
     ccity: hiddenSections.customerDetails ? '' : cuCcity.trim(),
     clientPincode: hiddenSections.customerDetails ? '' : cuClientPincode.trim(),
@@ -785,9 +935,11 @@ export default function TemplateMixer({
     ...cuExtras,
     itemSubtitles: (cuItems || []).map(it => [
       it.sub || '',
+      buildItemSubtitle({ ...it, sub: '' }),
       it.itemType === 'service' && Number.isFinite(Number(it.qty)) && Number(it.qty) !== 1 ? `${it.qty} ${it.unit || 'units'}` : ''
     ].filter(Boolean).join(' · ')),
     itemNotes: (cuItems || []).map(it => it.sub || ''),
+    itemExtras: (cuItems || []).map(it => ({ industry: it.industry || cuIndustryType, ...Object.fromEntries(itemExtraKeys.map(key => [key, it[key] || ''])) })),
     itemTypes: (cuItems || []).map(it => it.itemType || (isMixerProductLine(it) ? 'product' : undefined)),
     adv: cuAdv !== undefined ? parseFloat(cuAdv) : (invoiceToEdit?.templateStyle?.adv !== undefined ? invoiceToEdit.templateStyle.adv : (invoiceToEdit?.advancePaid !== undefined ? invoiceToEdit.advancePaid : baseStyle.adv)),
     board: industryStarterHasBeenApplied ? baseStyle.board : (invoiceToEdit?.templateStyle?.board || baseStyle.board),
@@ -801,12 +953,12 @@ export default function TemplateMixer({
     hideNotes: Boolean(hiddenSections.notesTerms),
     upi: cuUpi,
     showUpiDetails: !hiddenSections.bankUpi && Boolean(cuUpi || upiQrUrl),
-    showBankDetails: !hiddenSections.bankUpi && Boolean(cuBank || cuAc || cuIfsc || invoiceToEdit?.paymentDetails?.branch || businessProfile.branch),
+    showBankDetails: !hiddenSections.bankUpi && Boolean(cuBank || cuAc || cuIfsc || cuBranch),
     bank: [
       cuBank,
       cuAc,
       cuIfsc,
-      invoiceToEdit?.paymentDetails?.branch || (businessProfile.branch !== undefined ? businessProfile.branch : baseStyle.bank?.[3] || '')
+      cuBranch
     ],
     qrImg: upiQrUrl,
     reviewQrImg: reviewQrUrl,
@@ -830,7 +982,9 @@ export default function TemplateMixer({
     taxRate: Number.isFinite(Number(item.gst !== undefined ? item.gst : currentStyle.gst)) ? Number(item.gst !== undefined ? item.gst : currentStyle.gst) : 18
   }))
   const mixerInvoiceTotal = calculateInvoiceTotals({ items: mixerInvoiceItems, discountRate: currentStyle.disc || 0 }).grandTotal
-  const mixerCreditApplied = Math.min(mixerInvoiceTotal, Math.max(0, Number(paymentInvoice?.customerCreditApplied) || 0))
+  const availableMixerCredits = getAvailableCustomerCredits(creditNotes, invoices, { name: cuClient, email: cuClientEmail, phone: cuClientPhone }, invoiceToEdit?.id)
+  const availableMixerCredit = sumAvailableCustomerCredits(availableMixerCredits)
+  const mixerCreditApplied = cuDocType === 'invoice' ? Math.min(mixerInvoiceTotal, Math.max(0, Number(cuCreditApplied) || 0)) : 0
   const mixerAmountDue = Math.max(0, mixerInvoiceTotal - mixerCreditApplied)
   const mixerExistingPayments = paymentInvoice?.payments || []
   const mixerLegacyPaid = paymentInvoice?.legacyPaidAmount !== undefined
@@ -942,6 +1096,7 @@ export default function TemplateMixer({
       }
       if (resetDetails || !invoiceToEdit) {
         applyStarterFields(next, starterDetailsRef.current, resetDetails, Boolean(cuCustomerId) && !resetDetails)
+        setCuIndustryType(next.industryType)
         if (!resetDetails && indId !== currentIndustryId) {
           industryContentDrafts.current.set(currentIndustryId, { items: cuItems, notes: cuNotes })
           const draft = industryContentDrafts.current.get(indId)
@@ -1177,27 +1332,8 @@ export default function TemplateMixer({
   const buildInvoiceFromCurrentMixer = () => {
     const s = currentStyle
 
-    const parseCityState = str => {
-      if (!str) return { address: '', city: '', state: '' }
-      const parts = str.split(',').map(p => p.trim()).filter(Boolean)
-      if (parts.length >= 3) {
-        return {
-          address: parts.slice(0, parts.length - 2).join(', '),
-          city: parts[parts.length - 2],
-          state: parts[parts.length - 1]
-        }
-      } else if (parts.length === 2) {
-        return {
-          address: parts[0],
-          city: '',
-          state: parts[1]
-        }
-      }
-      return { address: str, city: '', state: '' }
-    }
-
-    const sellerGeo = parseCityState(s.city)
-    const clientGeo = parseCityState(s.ccity)
+    const sellerGeo = cuSellerAddress
+    const clientGeo = hiddenSections.customerDetails ? { address: '', city: '', state: '' } : cuClientAddress
 
     const items = fmtOf(s).rows.map((it, idx) => ({
       id: `item_mix_${Date.now()}_${idx}`,
@@ -1229,7 +1365,7 @@ export default function TemplateMixer({
     const actualItems = items
     const payments = [...(paymentInvoice?.payments || [])]
     const paymentTotals = calculateInvoiceTotals({ items: actualItems, discountRate: s.disc || 0 })
-    const paymentDue = Math.max(0, paymentTotals.grandTotal - Math.min(paymentTotals.grandTotal, Number(paymentInvoice?.customerCreditApplied) || 0))
+    const paymentDue = Math.max(0, paymentTotals.grandTotal - mixerCreditApplied)
     const legacyPaid = paymentInvoice?.legacyPaidAmount !== undefined
       ? Number(paymentInvoice.legacyPaidAmount) || 0
       : String(paymentInvoice?.status || '').toLowerCase() === 'paid' && !payments.length ? paymentDue : 0
@@ -1261,6 +1397,13 @@ export default function TemplateMixer({
       poNumber: cuExtras.po || undefined,
       invoiceNumber: invNumber,
       docType: cuDocType,
+      industryType: cuIndustryType,
+      industryDetails: s.industryDetails,
+      isInterState: cuInter,
+      ...(cuDocType === 'invoice' ? {
+        customerCreditApplied: mixerCreditApplied,
+        customerCreditApplications: allocateCustomerCredits(availableMixerCredits, mixerCreditApplied)
+      } : {}),
       ...(cuDocType !== 'invoice' ? {
         quoteNumber: invNumber,
         quoteDate: cuDate || new Date().toISOString().split('T')[0],
@@ -1268,7 +1411,7 @@ export default function TemplateMixer({
       } : {}),
       invoiceDate: s.invoiceDate || new Date().toISOString().split('T')[0],
       dueDate: s.dueDate || new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-      status: cuDocType === 'invoice' ? paymentStatus : 'Draft',
+      status: cuDocType === 'invoice' ? paymentStatus : cuQuoteStatus,
       ...(cuDocType === 'invoice' ? { payments } : {}),
       theme: 'emerald',
       themeColor: activePalette ? activePalette.acc : (s.acc || '#0E5E5A'),
@@ -1279,11 +1422,11 @@ export default function TemplateMixer({
       seller: {
         name: s.biz || '',
         gstin: invGstin,
-        pan: invoiceToEdit?.seller?.pan || businessProfile.pan || (invGstin.length >= 12 ? invGstin.substring(2, 12) : ''),
+        pan: cuSellerContact.pan || (invGstin.length >= 12 ? invGstin.substring(2, 12) : ''),
         address: sellerGeo.address,
         city: sellerGeo.city,
         state: sellerGeo.state,
-        pincode: invoiceToEdit?.seller?.pincode || businessProfile.pincode || '',
+        pincode: cuSellerContact.pincode || '',
         phone: s.phone || '',
         email: s.email || '',
         authorizedSignatory: s.sign || ''
@@ -1293,10 +1436,10 @@ export default function TemplateMixer({
         gstin: s.cg || '',
         address: clientGeo.address,
         city: clientGeo.city,
-        state: String(cuPos || clientGeo.state).replace(/\s*\(\d+\)\s*$/, ''),
-        pincode: cuClientPincode || '',
-        phone: cuClientPhone || '',
-        email: cuClientEmail || ''
+        state: hiddenSections.customerDetails ? '' : String(clientGeo.state || cuPos).replace(/\s*\(\d+\)\s*$/, ''),
+        pincode: hiddenSections.customerDetails ? '' : cuClientPincode || '',
+        phone: hiddenSections.customerDetails ? '' : cuClientPhone || '',
+        email: hiddenSections.customerDetails ? '' : cuClientEmail || ''
       },
       items: actualItems,
       discountRate: s.disc || 0,
@@ -1306,7 +1449,7 @@ export default function TemplateMixer({
         bankName: s.bank?.[0] || '',
         accountNumber: s.bank?.[1] || '',
         ifsc: s.bank?.[2] || '',
-        branch: invoiceToEdit?.paymentDetails?.branch || (businessProfile.branch !== undefined ? businessProfile.branch : s.bank?.[3] || ''),
+        branch: cuBranch,
         upiId: s.upi || '',
         upiQrUrl
       },
@@ -1327,6 +1470,14 @@ export default function TemplateMixer({
 
   // Handle Save Invoice directly from Mixer
   const handleSaveInvoice = async () => {
+    const itemError = getMixerItemError()
+    if (itemError) {
+      setFillStepError(itemError)
+      setModalOpen(true)
+      setModalStep(1)
+      goToMixerStep('items')
+      return
+    }
     setIsSaving(true)
     setSaveSuccessToast(null)
     let newInvoice
@@ -1372,9 +1523,10 @@ export default function TemplateMixer({
     layout, output, detailLevel, invoiceCopy, textSize, activePalette, paletteName,
     paperFinish, paperColor, fontPairIdx, selectedLang, tableStyle, colRenames, stampStyle,
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
-    festiveOcc, verifiedSeal, cuDocType, cuBiz, cuCity, cuGstin, cuSign,
+    festiveOcc, verifiedSeal, cuDocType, cuQuoteStatus, cuBiz, cuCity, cuGstin, cuSign,
     cuClient, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
-    cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms
+    cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms,
+    cuSellerAddress, cuSellerContact, cuBranch, cuClientAddress, cuIndustryType, cuCreditApplied
   ])
 
   // Generate Current Rendered HTML
@@ -2317,7 +2469,149 @@ export default function TemplateMixer({
                         </div>
                       </div>
                     )}
-                <div style={{ marginBottom: 12 }} data-preview-section="document">
+                {renderMixerStep('items', (<>
+                  <p className="invoice-line-help">Choose Product or Service for each line, then select a saved item or enter the details.</p>
+                  {cuItems.map((item, idx) => (
+                  <div key={idx} className="cuR cu-item-card" data-preview-section="items" data-preview-item-index={idx}>
+                    <div className="cu-item-fields">
+                      {products.length > 0 && (
+                        <label className="cu-item-wide">Saved product or service
+                          <select value={item.productId || ''} onChange={event => handleMixerSelectProduct(idx, event.target.value)}>
+                            <option value="">Enter manually</option>
+                            {products.map(product => <option key={product.id} value={product.id}>{product.name || product.description || 'Catalog item'}{product.itemType ? ' · ' + product.itemType : ''}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <label>Item type
+                        <select value={item.itemType || (isMixerProductLine(item) ? 'product' : 'service')} onChange={event => {
+                          const itemType = event.target.value
+                          setCuItems(prev => prev.map((entry, i) => i === idx ? { ...entry, itemType, productId: '', qty: itemType === 'service' ? 1 : entry.qty, unit: itemType === 'service' ? 'job' : 'nos' } : entry))
+                        }}>
+                          <option value="product">Product</option><option value="service">Service</option>
+                        </select>
+                      </label>
+                      <label className="cu-item-wide">Item description
+                        <input value={item.desc || ''} onChange={e => updateMixerItem(idx, 'desc', e.target.value)} />
+                      </label>
+                      <label className="cu-item-wide">Additional description
+                        <input value={item.sub || ''} onChange={e => updateMixerItem(idx, 'sub', e.target.value)} />
+                      </label>
+                      <label>HSN / SAC
+                        <input value={item.hsn || ''} onChange={e => updateMixerItem(idx, 'hsn', e.target.value)} />
+                      </label>
+                      <label>Unit
+                        <input value={item.unit || ''} onChange={e => updateMixerItem(idx, 'unit', e.target.value)} />
+                      </label>
+                      {(isMixerProductLine(item) || Number(item.qty) !== 1 || /^(hrs?|hours?|months?|nights?|days?|sessions?|plates?|trips?|tests?)$/i.test(item.unit || '')) && (
+                        <label>{isMixerProductLine(item) ? 'Quantity' : 'Billed units'}
+                          <input type="number" min="0" step="any" value={item.qty ?? 1} onChange={e => updateMixerItem(idx, 'qty', e.target.value)} />
+                        </label>
+                      )}
+                      <label>Rate (₹)
+                        <input type="number" min="0" step="0.01" value={item.rate ?? 0} onChange={e => updateMixerItem(idx, 'rate', e.target.value)} />
+                      </label>
+                      <label>GST (%)
+                        <input type="number" min="0" max="100" step="0.01" value={item.gst ?? 18} onChange={e => updateMixerItem(idx, 'gst', e.target.value)} />
+                      </label>
+                    </div>
+                    {(['pharmacy', 'jewellery', 'wholesale', 'construction', 'hospitality'].includes(cuIndustryType) || itemExtraKeys.some(key => item[key])) && (
+                      <details className="invoice-item-extra-details">
+                        <summary>Optional item details</summary>
+                        <div className="cu-item-fields">
+                          {Object.entries({
+                            ...((cuIndustryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) ? { batchNo: 'Batch No.', expiryDate: 'Expiry (MM/YY)', mrp: 'MRP (₹)' } : {}),
+                            ...((cuIndustryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) ? { purity: 'Purity', grossWeight: 'Weight (g)', makingCharges: 'Making charges (₹)' } : {}),
+                            ...((['wholesale', 'construction', 'hospitality'].includes(cuIndustryType) || item.itemSpec) ? { itemSpec: 'Item specification / pack / room / stage' } : {})
+                          }).map(([key, label]) => (
+                              <label key={key}>{label}<input type={['mrp', 'grossWeight', 'makingCharges'].includes(key) ? 'number' : 'text'} min="0" step="any" value={item[key] || ''} onChange={e => updateMixerItem(idx, key, e.target.value)} /></label>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                    <button
+                      type="button"
+                      className="chip"
+                      title="Remove item"
+                      aria-label="Remove item"
+                      onClick={() => setCuItems(prev => prev.filter((_, i) => i !== idx))}
+                    >
+                      <Icon name="x" size={14} /> Remove item
+                    </button>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => setCuItems(prev => [...prev, { itemType: 'service', desc: '', sub: '', hsn: '', qty: 1, rate: 0, gst: 18, unit: 'job' }])}
+                >
+                  + Add Item
+                </button>
+                {fillStepError && getMixerItemError() && <p className="invoice-line-error" role="alert">{fillStepError}</p>}
+
+                </>))}
+                {renderMixerStep('customer', (<div className="cuG">
+                  <div data-preview-section="customer">
+                    <label>Select saved customer</label>
+                    <select value={selectedMixerCustomerId} onChange={event => handleMixerSelectCustomer(event.target.value)}>
+                      <option value="">Choose a customer or enter details manually</option>
+                      {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}
+                    </select>
+                    <small className="invoice-payment-status-help">Selecting a customer fills their saved details below.</small>
+                  </div>
+                  <div data-preview-section="customer">
+                    <label>Customer Name</label>
+                    <input value={cuClient} onChange={e => { setCuCustomerId(''); setCuCreditApplied(0); setCuClient(e.target.value); }} />
+                  </div>
+                  {!hiddenSections.customerDetails && (
+                  <>
+                  <div data-preview-section="customer" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Customer Address, GSTIN &amp; Contact</span>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('customerDetails', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
+                  </div>
+                  {Object.entries({ address: 'Billing Address', city: 'Customer City', state: 'Customer State' }).map(([key, label]) => (
+                    <div key={key} data-preview-section="customer">
+                      <label>{label}</label>
+                      <input value={cuClientAddress[key] || ''} onChange={e => changeClientAddress(key, e.target.value)} />
+                    </div>
+                  ))}
+                  <div data-preview-section="customer">
+                    <label>Customer GSTIN</label>
+                    <input value={cuCg} onChange={e => { setCuCustomerId(''); setCuCg(e.target.value); }} />
+                  </div>
+                  <div data-preview-section="customer">
+                    <label>Place of Supply (State)</label>
+                    <input value={cuPos} onChange={e => { setCuCustomerId(''); setCuPos(e.target.value); }} />
+                  </div>
+                  <div data-preview-section="customer">
+                    <label>Customer Phone</label>
+                    <input type="tel" value={cuClientPhone} onChange={e => { setCuCustomerId(''); setCuCreditApplied(0); setCuClientPhone(e.target.value); }} />
+                  </div>
+                  <div data-preview-section="customer">
+                    <label>Customer Email</label>
+                    <input type="email" value={cuClientEmail} onChange={e => { setCuCustomerId(''); setCuCreditApplied(0); setCuClientEmail(e.target.value); }} />
+                  </div>
+                  <div data-preview-section="customer">
+                    <label>Customer Pincode</label>
+                    <input value={cuClientPincode} onChange={e => { setCuCustomerId(''); setCuClientPincode(e.target.value); }} />
+                  </div>
+                  </>
+                  )}
+                  {cuDocType === 'invoice' && (availableMixerCredit > 0 || cuCreditApplied > 0) && (
+                    <div data-preview-section="customer" style={{ gridColumn: '1 / -1' }}>
+                      <label>Available customer credit</label>
+                      <input type="number" min="0" max={Math.min(availableMixerCredit, mixerInvoiceTotal)} step="0.01"
+                        value={cuCreditApplied} onChange={e => setCuCreditApplied(Math.max(0, Math.min(Number(e.target.value) || 0, availableMixerCredit, mixerInvoiceTotal)))} />
+                      <button type="button" className="secondary-btn" onClick={() => setCuCreditApplied(Math.min(availableMixerCredit, mixerInvoiceTotal))}>Apply available credit</button>
+                      <small>{formatINR(availableMixerCredit)} available for this customer.</small>
+                    </div>
+                  )}
+
+                </div>))}
+                {renderMixerStep('document', (<div className="cuG">
+                  <div style={{ marginBottom: 12 }} data-preview-section="document">
                   <label>Document Type</label>
                   <select
                     value={cuDocType}
@@ -2328,6 +2622,180 @@ export default function TemplateMixer({
                   </select>
                 </div>
 
+                  <div data-preview-section="document">
+                    <label>Industry Format</label>
+                    <select value={cuIndustryType} onChange={e => setCuIndustryType(e.target.value)}>
+                      {INDUSTRY_PROFILES.map(profile => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
+                    </select>
+                  </div>
+                  <div data-preview-section="document">
+                    <label>Invoice / Quote Number</label>
+                    <input value={cuNo} onChange={e => setCuNo(e.target.value)} />
+                  </div>
+                  <div data-preview-section="document">
+                    <label>{cuDocType === 'quote' ? 'Quotation Date' : 'Invoice Date'}</label>
+                    <input type="date" value={cuDate} onChange={e => setCuDate(e.target.value)} />
+                  </div>
+                  <div data-preview-section="document">
+                    <label>{cuDocType === 'invoice' ? 'Payment Due Date' : 'Valid Until'}</label>
+                    <input type="date" value={cuDue} onChange={e => { setCuDue(e.target.value); setCustomPreviewHtml(null); }} />
+                  </div>
+                  <div data-preview-section="document">
+                    <label>PO / Reference</label>
+                    <input value={cuExtras.po} onChange={e => setCuExtras(prev => ({ ...prev, po: e.target.value }))} />
+                  </div>
+                  {cuIndustryMeta.length > 0 && <>
+                    <div style={{ gridColumn: '1 / -1' }}><strong>Industry details</strong></div>
+                    {cuIndustryMeta.map(([label, value], index) => (
+                      <label key={`${label}-${index}`} data-preview-section="document">
+                        {label}
+                        <input value={value} onChange={e => setCuIndustryMeta(prev => prev.map((entry, i) => i === index ? [entry[0], e.target.value] : entry))} />
+                      </label>
+                    ))}
+                  </>}
+                  {cuIndustryParty.label && <>
+                    <div style={{ gridColumn: '1 / -1' }}><strong>{cuIndustryParty.label}</strong></div>
+                    {Object.entries({ name: 'Name', address: 'Address', gstin: 'GSTIN', state: 'State' }).map(([key, label]) => (
+                      <label key={key} data-preview-section="customer">
+                        {cuIndustryParty.label} {label}
+                        <input value={cuIndustryParty[key] || ''} onChange={e => setCuIndustryParty(prev => ({ ...prev, [key]: e.target.value }))} />
+                      </label>
+                    ))}
+                  </>}
+                  {Object.entries(templateExtraLabels).filter(([key]) => (
+                    (industryFieldKeys[cuIndustryType] || []).includes(key) || cuExtras[key] || invoiceToEdit?.templateStyle?.[key] || (key === 'ship' && baseStyle.ship && !cuIndustryParty.label)
+                  ) && !cuIndustryMeta.some(([label]) => industryMetaMatchesField(label, key)) && !(key === 'ship' && /ship to/i.test(cuIndustryParty.label))).map(([key, label]) => (
+                    <label key={key} data-preview-section="document">
+                      {label}
+                      <input value={cuExtras[key] || ''} onChange={e => setCuExtras(prev => ({ ...prev, [key]: e.target.value }))} />
+                    </label>
+                  ))}
+                  {cuDocType === 'invoice' && <>
+                    <div data-preview-section="payment">
+                      <label>Payment Status</label>
+                      <div className={`invoice-payment-status status-${mixerPaymentStatus.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">{mixerPaymentStatus}</div>
+                      <small className="invoice-payment-status-help">Unpaid, Partially paid, Paid, or Overdue is calculated automatically.</small>
+                    </div>
+                    <div data-preview-section="payment">
+                      <label>Payment received now (₹)</label>
+                      <input type="number" min="0" max={mixerBalanceDue + (Number(cuPaymentAmount) || 0)} step="0.01" value={cuPaymentAmount} placeholder="Leave blank if unpaid" onChange={event => { setCuPaymentAmount(event.target.value); setCustomPreviewHtml(null); }} />
+                      <small className="invoice-payment-status-help">Balance due after this payment: <strong>{formatINR(mixerBalanceDue)}</strong>. This payment is added to the invoice history when saved.</small>
+                    </div>
+                    <div data-preview-section="payment">
+                      <label>Payment date</label>
+                      <input type="date" value={cuPaymentDate} onChange={event => setCuPaymentDate(event.target.value)} />
+                    </div>
+                    <div data-preview-section="payment">
+                      <label>Payment method</label>
+                      <select value={cuPaymentMethod} onChange={event => setCuPaymentMethod(event.target.value)}>
+                        <option>Bank Transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option><option>Card</option><option>Other</option>
+                      </select>
+                    </div>
+                  </>}
+                  {cuDocType === 'quote' && <div data-preview-section="document">
+                    <label>Document Status</label>
+                    <select value={cuQuoteStatus} onChange={e => setCuQuoteStatus(e.target.value)}>
+                      {['Draft', 'Sent', 'Accepted', 'Rejected', 'Converted'].map(status => <option key={status}>{status}</option>)}
+                    </select>
+                  </div>}
+                <label data-preview-section="totals" style={{ margin: '14px 0 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={cuInter}
+                    onChange={e => setCuInter(e.target.checked)}
+                  />
+                  Customer is in another state (charge IGST instead of CGST + SGST)
+                </label>
+
+
+                </div>))}
+                {renderMixerStep('seller', (<div className="cuG">
+                  <div data-preview-section="seller"><label>Business / Company Name</label><input value={cuBiz} onChange={e => setCuBiz(e.target.value)} /></div>
+                  <div data-preview-section="seller"><label>Your GSTIN</label><input value={cuGstin} onChange={e => setCuGstin(e.target.value)} /></div>
+                  {Object.entries({ address: 'Business Address', city: 'Business City', state: 'Business State' }).map(([key, label]) => (
+                    <div key={key} data-preview-section="seller"><label>{label}</label>
+                      <input value={cuSellerAddress[key] || ''} onChange={e => changeSellerAddress(key, e.target.value)} /></div>
+                  ))}
+                  {Object.entries({ phone: 'Business Phone', email: 'Business Email', pan: 'Business PAN', pincode: 'Business Pincode' }).map(([key, label]) => (
+                    <div key={key} data-preview-section="seller"><label>{label}</label>
+                      <input type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} value={cuSellerContact[key] || ''}
+                        onChange={e => setCuSellerContact(prev => ({ ...prev, [key]: e.target.value }))} /></div>
+                  ))}
+                  <div data-preview-section="seller"><label>Authorized Signatory</label><input value={cuSign} onChange={e => setCuSign(e.target.value)} /></div>
+
+                </div>))}
+                {renderMixerStep('payment', (<div className="cuG">
+                  <div data-preview-section="totals">
+                    <label>Discount (%)</label>
+                    <input type="number" min="0" max="100" step="0.01" value={cuDiscount} onChange={e => setCuDiscount(e.target.value)} />
+                  </div>
+                  <div data-preview-section="totals">
+                    <label>Advance line on template (₹)</label>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      value={cuAdv}
+                      onChange={e => { setCuAdv(parseFloat(e.target.value) || 0); setCustomPreviewHtml(null); }}
+                    />
+                    <small className="invoice-payment-status-help">Design line only; record actual payments above.</small>
+                  </div>
+                  {!hiddenSections.bankUpi && (
+                  <>
+                  <div data-preview-section="payment" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Bank &amp; UPI Payment Details</span>
+                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('bankUpi', true)}>
+                      <Icon name="x" size={13} /> Remove
+                    </button>
+                  </div>
+                  <div data-preview-section="payment">
+                    <label>UPI ID</label>
+                    <input value={cuUpi} onChange={e => setCuUpi(e.target.value)} />
+                  </div>
+                  <div data-preview-section="payment" style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                    {[
+                      { id: 'cuModalUpiQrUpload', label: 'UPI Payment QR', value: upiQrUrl, setValue: setUpiQrUrl, isReview: false },
+                      { id: 'cuModalReviewQrUpload', label: 'Rate Us QR', value: reviewQrUrl, setValue: setReviewQrUrl, isReview: true }
+                    ].map(qrField => (
+                      <div key={qrField.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }}>
+                        <label style={{ display: 'block', marginBottom: 7, fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>{qrField.label}</label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                          {qrField.value ? (
+                            <img src={qrField.value} alt={`${qrField.label} preview`} style={{ width: 52, height: 52, objectFit: 'contain', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6 }} />
+                          ) : (
+                            <small style={{ flex: 1, color: '#64748b', fontSize: '0.72rem' }}>No custom QR uploaded</small>
+                          )}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <label htmlFor={qrField.id} style={{ cursor: 'pointer', color: '#0284c7', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <Icon name={qrField.value ? 'image' : 'upload'} size={14} />
+                              {qrField.value ? 'Replace image' : 'Upload image'}
+                            </label>
+                            <input id={qrField.id} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => handleQrUpload(e, qrField.setValue, qrField.isReview)} />
+                            {qrField.value && (
+                              <button type="button" className="chip" onClick={() => { qrField.setValue(null); setCustomPreviewHtml(null) }} style={{ padding: '2px 7px', fontSize: '0.7rem', color: '#b91c1c', borderColor: '#fca5a5' }}>
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div data-preview-section="payment">
+                    <label>Bank Name</label>
+                    <input value={cuBank} onChange={e => setCuBank(e.target.value)} />
+                  </div>
+                  <div data-preview-section="payment">
+                    <label>Bank Account Number</label>
+                    <input value={cuAc} onChange={e => setCuAc(e.target.value)} />
+                  </div>
+                  <div data-preview-section="payment">
+                    <label>Bank IFSC Code</label>
+                    <input value={cuIfsc} onChange={e => setCuIfsc(e.target.value)} />
+                  </div>
+                  </>
+                  )}
+                </div>))}
+                {renderMixerStep('branding', (<>
                 {/* Branding: Logo, Company Seal, and Signature */}
                 {!hiddenSections.branding && (
                 <div className="cu-brand-section" data-preview-section="seller" style={{
@@ -2568,275 +3036,8 @@ export default function TemplateMixer({
                 </div>
                 )}
 
-                <div className="cuG">
-                  <div data-preview-section="seller">
-                    <label>Business Name</label>
-                    <input value={cuBiz} onChange={e => setCuBiz(e.target.value)} />
-                  </div>
-                  <div data-preview-section="seller">
-                    <label>City &amp; Address</label>
-                    <input value={cuCity} onChange={e => setCuCity(e.target.value)} />
-                  </div>
-                  <div data-preview-section="seller">
-                    <label>Seller GSTIN</label>
-                    <input value={cuGstin} onChange={e => setCuGstin(e.target.value)} />
-                  </div>
-                  <div data-preview-section="seller">
-                    <label>Authorized Signatory</label>
-                    <input value={cuSign} onChange={e => setCuSign(e.target.value)} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Select saved customer</label>
-                    <select value={selectedMixerCustomerId} onChange={event => handleMixerSelectCustomer(event.target.value)}>
-                      <option value="">Choose a customer or enter details manually</option>
-                      {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name || customer.companyName || 'Customer'}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}
-                    </select>
-                    <small className="invoice-payment-status-help">Selecting a customer fills their saved details below.</small>
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer Name</label>
-                    <input value={cuClient} onChange={e => { setCuCustomerId(''); setCuClient(e.target.value); }} />
-                  </div>
-                  {!hiddenSections.customerDetails && (
-                  <>
-                  <div data-preview-section="customer" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Customer Address, GSTIN &amp; Contact</span>
-                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('customerDetails', true)}>
-                      <Icon name="x" size={13} /> Remove
-                    </button>
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer Address</label>
-                    <input value={cuCcity} onChange={e => { setCuCustomerId(''); setCuCcity(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer GSTIN</label>
-                    <input value={cuCg} onChange={e => { setCuCustomerId(''); setCuCg(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Place of Supply (State)</label>
-                    <input value={cuPos} onChange={e => { setCuCustomerId(''); setCuPos(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer Phone</label>
-                    <input type="tel" value={cuClientPhone} onChange={e => { setCuCustomerId(''); setCuClientPhone(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer Email</label>
-                    <input type="email" value={cuClientEmail} onChange={e => { setCuCustomerId(''); setCuClientEmail(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Customer Pincode</label>
-                    <input value={cuClientPincode} onChange={e => { setCuCustomerId(''); setCuClientPincode(e.target.value); }} />
-                  </div>
-                  </>
-                  )}
-                  <div data-preview-section="document">
-                    <label>Invoice / Quote Number</label>
-                    <input value={cuNo} onChange={e => setCuNo(e.target.value)} />
-                  </div>
-                  <div data-preview-section="document">
-                    <label>{cuDocType === 'quote' ? 'Quotation Date' : 'Invoice Date'}</label>
-                    <input type="date" value={cuDate} onChange={e => setCuDate(e.target.value)} />
-                  </div>
-                  <div data-preview-section="document">
-                    <label>{cuDocType === 'invoice' ? 'Payment Due Date' : 'Valid Until'}</label>
-                    <input type="date" value={cuDue} onChange={e => { setCuDue(e.target.value); setCustomPreviewHtml(null); }} />
-                  </div>
-                  <div data-preview-section="document">
-                    <label>PO / Reference</label>
-                    <input value={cuExtras.po} onChange={e => setCuExtras(prev => ({ ...prev, po: e.target.value }))} />
-                  </div>
-                  {cuIndustryMeta.length > 0 && <>
-                    <div style={{ gridColumn: '1 / -1' }}><strong>Industry details</strong></div>
-                    {cuIndustryMeta.map(([label, value], index) => (
-                      <label key={`${label}-${index}`} data-preview-section="document">
-                        {label}
-                        <input value={value} onChange={e => setCuIndustryMeta(prev => prev.map((entry, i) => i === index ? [entry[0], e.target.value] : entry))} />
-                      </label>
-                    ))}
-                  </>}
-                  {cuIndustryParty.label && <>
-                    <div style={{ gridColumn: '1 / -1' }}><strong>{cuIndustryParty.label}</strong></div>
-                    {Object.entries({ name: 'Name', address: 'Address', gstin: 'GSTIN', state: 'State' }).map(([key, label]) => (
-                      <label key={key} data-preview-section="customer">
-                        {cuIndustryParty.label} {label}
-                        <input value={cuIndustryParty[key] || ''} onChange={e => setCuIndustryParty(prev => ({ ...prev, [key]: e.target.value }))} />
-                      </label>
-                    ))}
-                  </>}
-                  {Object.entries(templateExtraLabels).filter(([key]) => cuExtras[key] || invoiceToEdit?.templateStyle?.[key] || (key === 'ship' && baseStyle.ship && !cuIndustryParty.label)).map(([key, label]) => (
-                    <label key={key} data-preview-section="document">
-                      {label}
-                      <input value={cuExtras[key] || ''} onChange={e => setCuExtras(prev => ({ ...prev, [key]: e.target.value }))} />
-                    </label>
-                  ))}
-                  {cuDocType === 'invoice' && <>
-                    <div data-preview-section="payment">
-                      <label>Payment Status</label>
-                      <div className={`invoice-payment-status status-${mixerPaymentStatus.toLowerCase().replace(/\s+/g, '-')}`} aria-live="polite">{mixerPaymentStatus}</div>
-                      <small className="invoice-payment-status-help">Unpaid, Partially paid, Paid, or Overdue is calculated automatically.</small>
-                    </div>
-                    <div data-preview-section="payment">
-                      <label>Payment received now (₹)</label>
-                      <input type="number" min="0" max={mixerBalanceDue + (Number(cuPaymentAmount) || 0)} step="0.01" value={cuPaymentAmount} placeholder="Leave blank if unpaid" onChange={event => { setCuPaymentAmount(event.target.value); setCustomPreviewHtml(null); }} />
-                      <small className="invoice-payment-status-help">Balance due after this payment: <strong>{formatINR(mixerBalanceDue)}</strong>. This payment is added to the invoice history when saved.</small>
-                    </div>
-                    <div data-preview-section="payment">
-                      <label>Payment date</label>
-                      <input type="date" value={cuPaymentDate} onChange={event => setCuPaymentDate(event.target.value)} />
-                    </div>
-                    <div data-preview-section="payment">
-                      <label>Payment method</label>
-                      <select value={cuPaymentMethod} onChange={event => setCuPaymentMethod(event.target.value)}>
-                        <option>Bank Transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option><option>Card</option><option>Other</option>
-                      </select>
-                    </div>
-                  </>}
-                  <div data-preview-section="totals">
-                    <label>Discount (%)</label>
-                    <input type="number" min="0" max="100" step="0.01" value={cuDiscount} onChange={e => setCuDiscount(e.target.value)} />
-                  </div>
-                  <div data-preview-section="totals">
-                    <label>Advance line on template (₹)</label>
-                    <input
-                      type="number"
-                      placeholder="0"
-                      value={cuAdv}
-                      onChange={e => { setCuAdv(parseFloat(e.target.value) || 0); setCustomPreviewHtml(null); }}
-                    />
-                    <small className="invoice-payment-status-help">Design line only; record actual payments above.</small>
-                  </div>
-                  {!hiddenSections.bankUpi && (
-                  <>
-                  <div data-preview-section="payment" style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>Bank &amp; UPI Payment Details</span>
-                    <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('bankUpi', true)}>
-                      <Icon name="x" size={13} /> Remove
-                    </button>
-                  </div>
-                  <div data-preview-section="payment">
-                    <label>UPI ID</label>
-                    <input value={cuUpi} onChange={e => setCuUpi(e.target.value)} />
-                  </div>
-                  <div data-preview-section="payment" style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-                    {[
-                      { id: 'cuModalUpiQrUpload', label: 'UPI Payment QR', value: upiQrUrl, setValue: setUpiQrUrl, isReview: false },
-                      { id: 'cuModalReviewQrUpload', label: 'Rate Us QR', value: reviewQrUrl, setValue: setReviewQrUrl, isReview: true }
-                    ].map(qrField => (
-                      <div key={qrField.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }}>
-                        <label style={{ display: 'block', marginBottom: 7, fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>{qrField.label}</label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                          {qrField.value ? (
-                            <img src={qrField.value} alt={`${qrField.label} preview`} style={{ width: 52, height: 52, objectFit: 'contain', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6 }} />
-                          ) : (
-                            <small style={{ flex: 1, color: '#64748b', fontSize: '0.72rem' }}>No custom QR uploaded</small>
-                          )}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                            <label htmlFor={qrField.id} style={{ cursor: 'pointer', color: '#0284c7', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <Icon name={qrField.value ? 'image' : 'upload'} size={14} />
-                              {qrField.value ? 'Replace image' : 'Upload image'}
-                            </label>
-                            <input id={qrField.id} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => handleQrUpload(e, qrField.setValue, qrField.isReview)} />
-                            {qrField.value && (
-                              <button type="button" className="chip" onClick={() => { qrField.setValue(null); setCustomPreviewHtml(null) }} style={{ padding: '2px 7px', fontSize: '0.7rem', color: '#b91c1c', borderColor: '#fca5a5' }}>
-                                Remove
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div data-preview-section="payment">
-                    <label>Bank Name</label>
-                    <input value={cuBank} onChange={e => setCuBank(e.target.value)} />
-                  </div>
-                  <div data-preview-section="payment">
-                    <label>Bank Account Number</label>
-                    <input value={cuAc} onChange={e => setCuAc(e.target.value)} />
-                  </div>
-                  <div data-preview-section="payment">
-                    <label>Bank IFSC Code</label>
-                    <input value={cuIfsc} onChange={e => setCuIfsc(e.target.value)} />
-                  </div>
-                  </>
-                  )}
-                </div>
-
-                <label data-preview-section="totals" style={{ margin: '14px 0 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={cuInter}
-                    onChange={e => setCuInter(e.target.checked)}
-                  />
-                  Customer is in another state (charge IGST instead of CGST + SGST)
-                </label>
-
-                <h4 style={{ margin: '18px 0 10px' }}>Line Items</h4>
-                {cuItems.map((item, idx) => (
-                  <div key={idx} className="cuR cu-item-card" data-preview-section="items" data-preview-item-index={idx}>
-                    <div className="cu-item-fields">
-                      {products.length > 0 && (
-                        <label className="cu-item-wide">Saved product or service
-                          <select value={item.productId || ''} onChange={event => handleMixerSelectProduct(idx, event.target.value)}>
-                            <option value="">Enter manually</option>
-                            {products.map(product => <option key={product.id} value={product.id}>{product.name || product.description || 'Catalog item'}{product.itemType ? ' · ' + product.itemType : ''}</option>)}
-                          </select>
-                        </label>
-                      )}
-                      <label>Item type
-                        <select value={item.itemType || (isMixerProductLine(item) ? 'product' : 'service')} onChange={event => {
-                          const itemType = event.target.value
-                          setCuItems(prev => prev.map((entry, i) => i === idx ? { ...entry, itemType, productId: '', qty: itemType === 'service' ? 1 : entry.qty, unit: itemType === 'service' ? 'job' : 'nos' } : entry))
-                        }}>
-                          <option value="product">Product</option><option value="service">Service</option>
-                        </select>
-                      </label>
-                      <label className="cu-item-wide">Item description
-                        <input value={item.desc || ''} onChange={e => updateMixerItem(idx, 'desc', e.target.value)} />
-                      </label>
-                      <label className="cu-item-wide">Additional description
-                        <input value={item.sub || ''} onChange={e => updateMixerItem(idx, 'sub', e.target.value)} />
-                      </label>
-                      <label>HSN / SAC
-                        <input value={item.hsn || ''} onChange={e => updateMixerItem(idx, 'hsn', e.target.value)} />
-                      </label>
-                      <label>Unit
-                        <input value={item.unit || ''} onChange={e => updateMixerItem(idx, 'unit', e.target.value)} />
-                      </label>
-                      {(isMixerProductLine(item) || Number(item.qty) !== 1 || /^(hrs?|hours?|months?|nights?|days?|sessions?|plates?|trips?|tests?)$/i.test(item.unit || '')) && (
-                        <label>{isMixerProductLine(item) ? 'Quantity' : 'Billed units'}
-                          <input type="number" min="0" step="any" value={item.qty ?? 1} onChange={e => updateMixerItem(idx, 'qty', e.target.value)} />
-                        </label>
-                      )}
-                      <label>Rate (₹)
-                        <input type="number" min="0" step="0.01" value={item.rate ?? 0} onChange={e => updateMixerItem(idx, 'rate', e.target.value)} />
-                      </label>
-                      <label>GST (%)
-                        <input type="number" min="0" max="100" step="0.01" value={item.gst ?? 18} onChange={e => updateMixerItem(idx, 'gst', e.target.value)} />
-                      </label>
-                    </div>
-                    <button
-                      type="button"
-                      className="chip"
-                      title="Remove item"
-                      aria-label="Remove item"
-                      onClick={() => setCuItems(prev => prev.filter((_, i) => i !== idx))}
-                    >
-                      <Icon name="x" size={14} /> Remove item
-                    </button>
-                  </div>
-                ))}
-
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={() => setCuItems(prev => [...prev, { itemType: 'service', desc: '', sub: '', hsn: '', qty: 1, rate: 0, gst: 18, unit: 'job' }])}
-                >
-                  + Add Item
-                </button>
-
+                </>))}
+                {renderMixerStep('notes', (<>
                 {!hiddenSections.notesTerms && (
                 <div data-preview-section="payment" style={{ marginTop: 16 }}>
                   <div className="card-title-row" style={{ marginBottom: 6 }}>
@@ -2854,6 +3055,7 @@ export default function TemplateMixer({
                   <textarea rows={3} value={cuTerms} onChange={e => setCuTerms(e.target.value)} />
                 </div>
                 )}
+                </>))}
                   </div>
                   <aside className="cuBd-live-preview" aria-label="Live invoice preview">
                     <div className="cuBd-live-preview-heading">Live preview · updates as you type</div>

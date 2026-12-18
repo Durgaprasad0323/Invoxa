@@ -2621,6 +2621,15 @@
   box-sizing: border-box;
 }
 
+#cuModal .mixer-form-step {
+  margin-bottom: 10px;
+}
+
+#cuModal .mixer-step-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .cuBd-form-fields {
   overflow: auto;
   padding: 2px 8px 12px 2px;
