@@ -77,6 +77,7 @@ export default function TemplateMixer({
   const starterDetailsRef = useRef(initialDetails)
   const industryMetaDrafts = useRef(new Map())
   const industryPartyDrafts = useRef(new Map())
+  const industryContentDrafts = useRef(new Map())
   const initialNamedPalette = initialIndObj?.pal
     ? Object.entries(PAL_FAM).flatMap(([family, palettes]) => palettes.map(palette => ({ family, palette }))).find(({ palette }) => palette[0] === initialIndObj.pal)
     : null
@@ -452,6 +453,7 @@ export default function TemplateMixer({
         setCuIndustryParty(next.party)
         industryMetaDrafts.current.clear()
         industryPartyDrafts.current.clear()
+        industryContentDrafts.current.clear()
       }
       if (sourceChanged) {
         setUpiQrUrl(businessProfile.upiQrUrl || null)
@@ -929,6 +931,7 @@ export default function TemplateMixer({
       if (resetDetails) {
         industryMetaDrafts.current.delete(indId)
         industryPartyDrafts.current.delete(indId)
+        industryContentDrafts.current.delete(indId)
         setCuIndustryMeta(next.meta)
         setCuIndustryParty(next.party)
       } else if (indId !== currentIndustryId) {
@@ -939,6 +942,12 @@ export default function TemplateMixer({
       }
       if (resetDetails || !invoiceToEdit) {
         applyStarterFields(next, starterDetailsRef.current, resetDetails, Boolean(cuCustomerId) && !resetDetails)
+        if (!resetDetails && indId !== currentIndustryId) {
+          industryContentDrafts.current.set(currentIndustryId, { items: cuItems, notes: cuNotes })
+          const draft = industryContentDrafts.current.get(indId)
+          setCuItems(draft?.items || next.items)
+          setCuNotes(draft?.notes ?? next.notes)
+        }
         starterDetailsRef.current = next
       }
       if (resetDetails) {
