@@ -113,7 +113,7 @@ export default function InvoiceEditor({
 
   // Always keep Split View as default
   const viewMode = 'split'
-  const [openSections, setOpenSections] = useState({})
+  const [openSections, setOpenSections] = useState({ document: true, customer: true, items: true })
   const toggleSectionOpen = (key) => {
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
   }
@@ -389,7 +389,7 @@ export default function InvoiceEditor({
         itemType: product.itemType || (product.trackInventory ? 'product' : 'service'),
         description: product.name || product.description || '',
         hsnSac: product.hsnSac || product.hsn || '',
-        unit: product.unit || updated.items[index].unit || '',
+        unit: product.unit || updated.items[index].unit || 'Pcs',
         rate: Number(product.rate ?? product.price ?? 0),
         taxRate: Number(product.taxRate ?? 18),
         quantity: (product.itemType || (product.trackInventory ? 'product' : 'service')) === 'product'
@@ -408,11 +408,12 @@ export default function InvoiceEditor({
         ...(updated.items || []),
         {
           id: 'item_' + Date.now(),
-          description: 'New Service or Product',
+          description: '',
           itemType: 'service',
-          hsnSac: '998314',
+          hsnSac: '',
+          unit: 'Pcs',
           quantity: 1,
-          rate: 1000,
+          rate: 0,
           taxRate: 18
         }
       ]
@@ -1288,24 +1289,29 @@ export default function InvoiceEditor({
                             onChange={(e) => handleItemChange(index, 'description', e.target.value)}
                             placeholder="Item description"
                           />
-                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
-                            <div className="item-industry-subgrid">
-                              <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={(e) => handleItemChange(index, 'batchNo', e.target.value)} />
-                              <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={(e) => handleItemChange(index, 'expiryDate', e.target.value)} />
-                              <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={(e) => handleItemChange(index, 'mrp', e.target.value)} />
-                            </div>
-                          )}
-                          {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
-                            <div className="item-industry-subgrid">
-                              <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={(e) => handleItemChange(index, 'purity', e.target.value)} />
-                              <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={(e) => handleItemChange(index, 'grossWeight', e.target.value)} />
-                              <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={(e) => handleItemChange(index, 'makingCharges', e.target.value)} />
-                            </div>
-                          )}
-                          {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
-                            <div className="item-industry-subgrid single">
-                              <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={(e) => handleItemChange(index, 'itemSpec', e.target.value)} />
-                            </div>
+                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp || item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges || ['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                            <details className="invoice-item-extra-details">
+                              <summary>Optional item details</summary>
+                              {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
+                                <div className="item-industry-subgrid">
+                                  <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={(e) => handleItemChange(index, 'batchNo', e.target.value)} />
+                                  <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={(e) => handleItemChange(index, 'expiryDate', e.target.value)} />
+                                  <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={(e) => handleItemChange(index, 'mrp', e.target.value)} />
+                                </div>
+                              )}
+                              {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
+                                <div className="item-industry-subgrid">
+                                  <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={(e) => handleItemChange(index, 'purity', e.target.value)} />
+                                  <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={(e) => handleItemChange(index, 'grossWeight', e.target.value)} />
+                                  <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={(e) => handleItemChange(index, 'makingCharges', e.target.value)} />
+                                </div>
+                              )}
+                              {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                                <div className="item-industry-subgrid single">
+                                  <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={(e) => handleItemChange(index, 'itemSpec', e.target.value)} />
+                                </div>
+                              )}
+                            </details>
                           )}
                         </td>
                         <td>
@@ -1323,6 +1329,7 @@ export default function InvoiceEditor({
                             value={item.quantity}
                             onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
                           /> : <span aria-label="Service quantity fixed at one">—</span>}
+                          {isProductInvoiceLine(item) && <small className="invoice-item-unit">{item.unit || 'Pcs'}</small>}
                         </td>}
                         <td>
                           <input

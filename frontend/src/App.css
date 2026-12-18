@@ -1379,6 +1379,26 @@ button {
   margin-bottom: 6px;
 }
 
+.editor-items-table .invoice-item-unit {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.editor-items-table .invoice-item-extra-details {
+  margin-top: 7px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.editor-items-table .invoice-item-extra-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 .editor-items-table input:focus,
 .editor-items-table select:focus {
   border-color: var(--color-primary);

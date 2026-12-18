@@ -312,12 +312,12 @@ export default function App() {
         ...(prefill.seller || {})
       },
       client: {
-        name: 'Cash / Walk-in Customer',
+        name: '',
         gstin: '',
-        address: 'Commercial Plaza, MG Road',
-        city: 'Mumbai',
-        state: 'Maharashtra',
-        pincode: '400001',
+        address: '',
+        city: '',
+        state: '',
+        pincode: '',
         phone: '',
         email: '',
         ...(prefill.client || {})
@@ -325,18 +325,18 @@ export default function App() {
       items: (prefill.items && prefill.items.length > 0) ? prefill.items : [
         {
           id: `item_${Date.now()}`,
-          description: 'Consulting & Professional Services',
+          description: '',
           itemType: 'service',
-          hsnSac: '998314',
+          hsnSac: '',
           quantity: 1,
-          rate: 5000,
+          rate: 0,
           taxRate: 18,
-          unit: 'nos'
+          unit: 'Pcs'
         }
       ],
       discountRate: prefill.discountRate || 0,
-      notes: prefill.notes || 'Thank you for your business. Please make payments before due date.',
-      terms: prefill.terms || 'Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.',
+      notes: prefill.notes || '',
+      terms: prefill.terms || '',
       paymentDetails: {
         bankName: businessProfile.bankName || '',
         accountNumber: businessProfile.accountNumber || '',
@@ -531,7 +531,7 @@ export default function App() {
           ...seller
         },
         client: {
-          name: 'Cash / Walk-in Customer',
+          name: '',
           gstin: '',
           address: '',
           city: '',
@@ -552,12 +552,12 @@ export default function App() {
         },
         items: items.length ? items : [{
           id: `item_${Date.now()}`,
-          description: 'Service or product',
-          hsnSac: '998314',
+          description: '',
+          hsnSac: '',
           quantity: 1,
           rate: 0,
           taxRate: 18,
-          unit: 'nos'
+          unit: 'Pcs'
         }],
         payments: Array.isArray(inv?.payments) ? inv.payments : []
       })
