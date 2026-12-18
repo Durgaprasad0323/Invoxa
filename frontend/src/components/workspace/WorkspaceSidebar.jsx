@@ -139,17 +139,6 @@ export default function WorkspaceSidebar({
           )}
         </div>
 
-        {/* Purchases */}
-        <div
-          className={`nav-item ${activeTab === 'purchases' ? 'active' : ''}`}
-          onClick={() => handleNav('purchases')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="shoppingCart" /></span>
-            <span className="nav-label">Purchases</span>
-          </div>
-        </div>
-
         {/* Products */}
         <div
           className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
@@ -157,29 +146,7 @@ export default function WorkspaceSidebar({
         >
           <div className="nav-item-left">
             <span className="nav-icon"><Icon name="package" /></span>
-            <span className="nav-label">Products</span>
-          </div>
-        </div>
-
-        {/* Expenses */}
-        <div
-          className={`nav-item ${activeTab === 'expenses' ? 'active' : ''}`}
-          onClick={() => handleNav('expenses')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="chartDown" /></span>
-            <span className="nav-label">Expenses</span>
-          </div>
-        </div>
-
-        {/* Inventory */}
-        <div
-          className={`nav-item ${activeTab === 'inventory' ? 'active' : ''}`}
-          onClick={() => handleNav('inventory')}
-        >
-          <div className="nav-item-left">
-            <span className="nav-icon"><Icon name="boxes" /></span>
-            <span className="nav-label">Inventory</span>
+            <span className="nav-label">Products &amp; Services</span>
           </div>
         </div>
 
