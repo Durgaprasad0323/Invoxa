@@ -39,6 +39,22 @@ export default function App() {
   const [workspaceTab, setWorkspaceTab] = useState('invoices')
   const [editorOrigin, setEditorOrigin] = useState(null)
 
+  // Warm the hosted API while users browse so the first sign-in does not pay
+  // the full idle-instance startup delay.
+  useEffect(() => {
+    if (import.meta.env.DEV) return undefined
+    const wake = () => {
+      if (document.visibilityState === 'visible') api.wakeServer().catch(() => {})
+    }
+    wake()
+    const intervalId = window.setInterval(wake, 10 * 60 * 1000)
+    document.addEventListener('visibilitychange', wake)
+    return () => {
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', wake)
+    }
+  }, [])
+
   const historyReadyRef = useRef(false)
   const isPoppingHistoryRef = useRef(false)
 

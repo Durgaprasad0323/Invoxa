@@ -54,6 +54,7 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+  wakeServer: () => request('/health', { method: 'GET' }),
   // Auth
   login: (email, password) => request('/auth/login', {
     method: 'POST',
