@@ -630,6 +630,10 @@ export function fmtOf(t) {
   if (t.ship && String(t.ship).trim()) {
     parties = [parties[0], { h: "Ship to", n: t.client || "Delivery Address", a: String(t.ship).trim(), s: t.cstate || "" }];
   }
+  if (t.industryParty && (t.industryParty.name || t.industryParty.address)) {
+    const p = t.industryParty;
+    parties = [parties[0], { h: p.label || "Additional party", n: p.name || "", a: p.address || "", g: p.gstin || "", s: p.state || "" }];
+  }
 
   const docTitle = t.docType
     ? (isQuotation ? 'Quotation' : 'Tax Invoice')
@@ -650,6 +654,7 @@ export function fmtOf(t) {
     ...(t.checkOutDate ? [["Check-out", t.checkOutDate]] : []),
     ...(t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
     ...(t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
+    ...(Array.isArray(t.industryMeta) ? t.industryMeta.filter(([label, value]) => label && value) : []),
     ["Reverse charge", "No"]
   ];
 

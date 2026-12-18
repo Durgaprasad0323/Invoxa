@@ -682,6 +682,28 @@
   grid-column: 1/-1;
 }
 
+.cuR.cu-item-card {
+  display: block;
+  padding: 12px;
+  border: 1px solid #dde1ea;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.cu-item-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+}
+
+.cu-item-fields .cu-item-wide {
+  grid-column: 1 / -1;
+}
+
+.cu-item-card > .chip {
+  margin-top: 10px;
+}
+
 #cuInv {
   max-width: 820px;
   margin: 0 auto;
