@@ -18,16 +18,8 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
   const [actionError, setActionError] = useState('')
   const [saving, setSaving] = useState(false)
   const [addingStarter, setAddingStarter] = useState('')
-  const [selectedIndustryId, setSelectedIndustryId] = useState(() => {
-    try { return businessProfile.industryId || localStorage.getItem('invoxa_selected_industry') || '' } catch { return businessProfile.industryId || '' }
-  })
   const industryName = String(businessProfile.industry || businessProfile.businessType || '').toLowerCase()
-  const industryStarter = INDUSTRY_STARTERS.find(starter => starter.id === selectedIndustryId) || INDUSTRY_STARTERS.find(starter => industryName && (starter.id.toLowerCase() === industryName || starter.name.toLowerCase().includes(industryName) || industryName.includes(starter.name.toLowerCase())))
-  const selectIndustry = event => {
-    const id = event.target.value
-    setSelectedIndustryId(id)
-    try { if (id) localStorage.setItem('invoxa_selected_industry', id); else localStorage.removeItem('invoxa_selected_industry') } catch {}
-  }
+  const industryStarter = INDUSTRY_STARTERS.find(starter => industryName && (starter.id.toLowerCase() === industryName || starter.name.toLowerCase().includes(industryName) || industryName.includes(starter.name.toLowerCase())))
   const starterItems = (industryStarter?.sampleItems || []).filter(item => !products.some(product => product.name?.trim().toLowerCase() === item.description?.trim().toLowerCase()))
   const addStarterItem = async item => {
     setAddingStarter(item.description)
@@ -132,16 +124,11 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
         <div className="tab-filters" role="group" aria-label="Filter catalog items">{['All', 'Products', 'Services'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div>
         <span className="purchases-count">{visible.length} {visible.length === 1 ? 'item' : 'items'}</span>
       </div>
-      <section className="industry-product-suggestions" aria-label="Industry item suggestions">
-        <label htmlFor="catalog-industry">Choose your business industry</label>
-        <select id="catalog-industry" value={industryStarter?.id || selectedIndustryId} onChange={selectIndustry}>
-          <option value="">Select an industry to see starter items</option>
-          {INDUSTRY_STARTERS.map(starter => <option key={starter.id} value={starter.id}>{starter.name}</option>)}
-        </select>
-        {industryStarter && <><h4>Suggested for {industryStarter.name}</h4>
+      {industryStarter && starterItems.length > 0 && <section className="industry-product-suggestions" aria-label="Suggested items for your industry">
+        <h4>Suggested for {industryStarter.name}</h4>
         <p>Add relevant starter items to your catalog. You can edit them or add your own items anytime.</p>
-        <div>{starterItems.length ? starterItems.map(item => <article key={item.description}><span><strong>{item.description}</strong><small>HSN/SAC {item.hsnSac || '—'} · GST {item.taxRate ?? industryStarter.defaultTax}% · ₹{Number(item.rate || 0).toLocaleString('en-IN')}</small></span><button type="button" disabled={Boolean(addingStarter)} onClick={() => addStarterItem(item)}>{addingStarter === item.description ? 'Adding…' : 'Add to catalog'}</button></article>) : <p>All starter items are already in your catalog.</p>}</div></>}
-      </section>
+        <div>{starterItems.map(item => <article key={item.description}><span><strong>{item.description}</strong><small>HSN/SAC {item.hsnSac || '—'} · GST {item.taxRate ?? industryStarter.defaultTax}% · ₹{Number(item.rate || 0).toLocaleString('en-IN')}</small></span><button type="button" disabled={Boolean(addingStarter)} onClick={() => addStarterItem(item)}>{addingStarter === item.description ? 'Adding…' : 'Add to catalog'}</button></article>)}</div>
+      </section>}
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
 
       <div className="swipe-table-wrap purchases-table-wrap">
