@@ -7,6 +7,7 @@ import { INDUSTRY_STARTERS } from '../../utils/industryTemplatesData'
 import { INDUSTRY_PROFILES, buildItemSubtitle, resolveProductIndustry } from '../../utils/industryProfiles'
 
 const blankProduct = () => ({ name: '', itemType: 'product', industry: 'standard', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0, batchNo: '', expiryDate: '', mrp: '', purity: '', grossWeight: '', makingCharges: '', itemSpec: '' })
+const COMMON_UNITS = ['Pcs', 'Nos', 'Kg', 'Gram', 'Litre', 'Meter', 'Box', 'Pack', 'Set', 'Hour', 'Day', 'Month', 'Session', 'Trip', 'Job', 'Service', 'Custom']
 const productRate = product => Number(product.rate ?? product.price ?? 0)
 const getItemType = product => product.itemType || (product.trackInventory ? 'product' : 'service')
 
@@ -178,12 +179,12 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
                   industry: nextIndustry,
                   category: profile ? profile.category : current.category,
                   itemType: nextIndustry === 'services' ? 'service' : current.itemType,
-                  unit: nextIndustry === 'services' ? 'Hour' : nextIndustry === 'jewellery' ? 'Gram' : nextIndustry === 'wholesale' ? 'Box' : current.unit
+                  unit: nextIndustry === 'services' ? 'Hour' : nextIndustry === 'jewellery' ? 'Pcs' : nextIndustry === 'wholesale' ? 'Box' : current.unit
                 }))
               }}>{INDUSTRY_PROFILES.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
               <label className="purchase-field">SKU / code<input value={form.sku} onChange={event => setForm(current => ({ ...current, sku: event.target.value }))} /></label>
               <label className="purchase-field">HSN / SAC<input value={form.hsnSac} onChange={event => setForm(current => ({ ...current, hsnSac: event.target.value }))} /></label>
-              <label className="purchase-field">Unit<input value={form.unit} onChange={event => setForm(current => ({ ...current, unit: event.target.value }))} placeholder="Pcs, kg, hour" /></label>
+              <label className="purchase-field">Unit (billing measure){form.industry === 'jewellery' && <small>Use Qty for pieces sold; enter the jewellery weight separately in Weight (g).</small>}<select value={COMMON_UNITS.includes(form.unit) ? form.unit : 'Custom'} onChange={event => setForm(current => ({ ...current, unit: event.target.value === 'Custom' ? (COMMON_UNITS.includes(current.unit) ? '' : current.unit) : event.target.value }))}><option value="Pcs">Piece (Pcs)</option><option value="Nos">Number (Nos)</option><option value="Kg">Kilogram (Kg)</option><option value="Gram">Gram (g)</option><option value="Litre">Litre (L)</option><option value="Meter">Meter (m)</option><option value="Box">Box</option><option value="Pack">Pack</option><option value="Set">Set</option><option value="Hour">Hour</option><option value="Day">Day</option><option value="Month">Month</option><option value="Session">Session</option><option value="Trip">Trip</option><option value="Job">Job</option><option value="Service">Service</option><option value="Custom">Custom unit…</option></select>{(!COMMON_UNITS.includes(form.unit) || form.unit === '') && <input aria-label="Custom unit" value={form.unit} onChange={event => setForm(current => ({ ...current, unit: event.target.value }))} placeholder="Type a unit, e.g. pallet" />}</label>
               <label className="purchase-field">Selling price (₹) *<input type="number" min="0" step="0.01" required value={form.rate} onChange={event => setForm(current => ({ ...current, rate: event.target.value }))} /></label>
               <label className="purchase-field">GST rate<select value={form.taxRate} onChange={event => setForm(current => ({ ...current, taxRate: event.target.value }))}>{[0, 3, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
               {form.itemType === 'product' && <label className="purchase-field purchase-stock-toggle"><span><input type="checkbox" checked={Boolean(form.trackInventory)} onChange={event => setForm(current => ({ ...current, trackInventory: event.target.checked }))} /> Track stock for this product</span></label>}
