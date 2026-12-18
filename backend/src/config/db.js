@@ -242,6 +242,32 @@ class Database {
     }
   }
 
+  async persistDirectoryEntries(kind, records) {
+    if (!['customers', 'products'].includes(kind)) throw new Error('Unknown directory.')
+    if (process.env.NODE_ENV === 'production' && !this.isMongoConnected && !process.env.INVOXA_DATA_FILE) {
+      throw new Error('Persistent directory storage is not configured.')
+    }
+    const Model = kind === 'customers' ? CustomerModel : ProductModel
+    if (this.isMongoConnected) {
+      try {
+        await Model.insertMany(records, { ordered: true })
+      } catch (error) {
+        try {
+          await Model.deleteMany({ id: { $in: records.map(record => record.id) } })
+        } catch (rollbackError) {
+          console.error('Directory batch rollback failed:', rollbackError.message)
+        }
+        throw error
+      }
+    }
+    const previous = this.data[kind] || []
+    this.data[kind] = [...records, ...previous]
+    if (!this.saveLocal() && !this.isMongoConnected) {
+      this.data[kind] = previous
+      throw new Error('Could not write the directory to persistent storage.')
+    }
+  }
+
   async persistInvoice(invoice) {
     return this.persistInvoiceBundle(invoice, [])
   }

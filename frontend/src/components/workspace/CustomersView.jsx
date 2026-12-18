@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { calculateInvoiceTotals, formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
+import BulkDirectoryModal from './BulkDirectoryModal'
 
 const blankCustomer = () => ({ name: '', phone: '', email: '', gstin: '', city: '', state: '', pincode: '', address: '', creditPeriod: 'Due on receipt' })
 const clean = value => String(value || '').trim().toLowerCase()
@@ -35,7 +36,8 @@ const getInvoiceAmounts = invoice => {
   }
 }
 
-export default function CustomersView({ customers = [], invoices = [], onAddCustomer, onUpdateCustomer, onDeleteCustomer, onBillCustomer, searchQuery = '' }) {
+export default function CustomersView({ customers = [], invoices = [], onAddCustomer, onBulkAdd, onUpdateCustomer, onDeleteCustomer, onBillCustomer, searchQuery = '' }) {
+  const [bulkMode, setBulkMode] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(blankCustomer)
@@ -110,6 +112,7 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
 
   return (
     <div className="workspace-view-container customers-page">
+      {bulkMode && <BulkDirectoryModal kind="customers" existing={customers} initialMode={bulkMode} onClose={() => setBulkMode(null)} onImport={onBulkAdd} />}
       <div className="customers-directory-bar">
         <div className="cdb-left">
           <span className="cdb-eyebrow">Client Directory</span>
@@ -121,7 +124,11 @@ export default function CustomersView({ customers = [], invoices = [], onAddCust
           <div className="cdb-kpi"><span>Total Billed</span><strong>{formatINR(totalSales)}</strong></div>
           <div className="cdb-kpi due"><span>Receivable</span><strong>{formatINR(totalOutstanding)}</strong></div>
         </div>
-        <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button>
+        <div className="directory-entry-actions">
+          <button type="button" onClick={() => setBulkMode('manual')}>Bulk add</button>
+          <button type="button" onClick={() => setBulkMode('file')}>Import</button>
+          <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Customer</button>
+        </div>
       </div>
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
       <div className="purchases-toolbar"><div className="tab-filters" role="group" aria-label="Filter customers">{['All customers', 'With balance', 'Clear balance'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div><span className="purchases-count">{visible.length} {visible.length === 1 ? 'customer' : 'customers'}</span></div>

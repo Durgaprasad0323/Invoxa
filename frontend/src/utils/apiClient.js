@@ -151,6 +151,10 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(cust)
   }),
+  bulkCreateCustomers: records => request('/customers/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ records })
+  }),
   updateCustomer: (id, cust) => request(`/customers/${id}`, {
     method: 'PUT',
     body: JSON.stringify(cust)
@@ -164,6 +168,10 @@ export const api = {
   createProduct: (prod) => request('/products', {
     method: 'POST',
     body: JSON.stringify(prod)
+  }),
+  bulkCreateProducts: records => request('/products/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ records })
   }),
   updateProduct: (id, prod) => request(`/products/${id}`, {
     method: 'PUT',

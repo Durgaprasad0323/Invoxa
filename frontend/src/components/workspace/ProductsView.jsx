@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
+import BulkDirectoryModal from './BulkDirectoryModal'
 import { INDUSTRY_STARTERS } from '../../utils/industryTemplatesData'
 import { INDUSTRY_PROFILES, buildItemSubtitle, resolveProductIndustry } from '../../utils/industryProfiles'
 
@@ -11,7 +12,8 @@ const COMMON_UNITS = ['Pcs', 'Nos', 'Kg', 'Gram', 'Litre', 'Meter', 'Box', 'Pack
 const productRate = product => Number(product.rate ?? product.price ?? 0)
 const getItemType = product => product.itemType || (product.trackInventory ? 'product' : 'service')
 
-export default function ProductsView({ products = [], onAddProduct, onUpdateProduct, onDeleteProduct, searchQuery = '', businessProfile = {} }) {
+export default function ProductsView({ products = [], onAddProduct, onBulkAdd, onUpdateProduct, onDeleteProduct, searchQuery = '', businessProfile = {} }) {
+  const [bulkMode, setBulkMode] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(blankProduct)
@@ -100,6 +102,7 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
 
   return (
     <div className="workspace-view-container catalog-page">
+      {bulkMode && <BulkDirectoryModal kind="products" existing={products} initialMode={bulkMode} onClose={() => setBulkMode(null)} onImport={onBulkAdd} />}
       <div className="catalog-banner">
         <div className="catalog-banner-left">
           <h3>Products &amp; Services</h3>
@@ -118,7 +121,11 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
             <span>Stock Value</span>
             <strong>{formatINR(stockValue)}</strong>
           </div>
-          <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Item</button>
+          <div className="directory-entry-actions">
+            <button type="button" onClick={() => setBulkMode('manual')}>Bulk add</button>
+            <button type="button" onClick={() => setBulkMode('file')}>Import</button>
+            <button type="button" className="btn-primary-action" onClick={openNew}>+ Add Item</button>
+          </div>
         </div>
       </div>
 

@@ -385,6 +385,48 @@ export default function AppWorkspace({
     return savedProduct
   }
 
+  const handleBulkDirectoryAdd = async (kind, records, onProgress) => {
+    let processed = 0
+    let created = 0
+    let skipped = 0
+    try {
+      while (processed < records.length) {
+        const batch = records.slice(processed, processed + 250)
+        let saved
+        let batchSkipped = 0
+        if (localStorage.getItem('invoxa_token')) {
+          const response = kind === 'customers'
+            ? await api.bulkCreateCustomers(batch)
+            : await api.bulkCreateProducts(batch)
+          if (!Array.isArray(response.records)) throw new Error('The server did not return the saved records.')
+          saved = response.records
+          batchSkipped = (response.skipped || []).length
+        } else {
+          saved = batch.map(record => ({
+            ...record,
+            id: (kind === 'customers' ? 'cust_' : 'prod_') + (globalThis.crypto?.randomUUID?.() || Date.now() + '_' + Math.random().toString(36).slice(2)),
+            createdAt: new Date().toISOString()
+          }))
+        }
+        if (kind === 'customers') {
+          setCustomers(previous => [...saved, ...previous])
+        } else {
+          const normalized = saved.map(normalizeProduct)
+          setProducts(previous => [...normalized, ...previous])
+        }
+        processed += batch.length
+        created += saved.length
+        skipped += batchSkipped
+        onProgress?.({ processed, created, skipped })
+      }
+      return { created, skipped }
+    } catch (error) {
+      error.processed = processed
+      error.created = created
+      throw error
+    }
+  }
+
   const handleUpdateProduct = async (id, changes) => {
     const current = products.find(product => product.id === id)
     const updated = normalizeProduct({ ...current, ...changes })
@@ -678,6 +720,7 @@ export default function AppWorkspace({
             <ProductsView
               products={products}
               onAddProduct={handleAddProduct}
+              onBulkAdd={(records, progress) => handleBulkDirectoryAdd('products', records, progress)}
               onUpdateProduct={handleUpdateProduct}
               onDeleteProduct={handleDeleteProduct}
               searchQuery={searchQuery}
@@ -762,6 +805,7 @@ export default function AppWorkspace({
               customers={customers}
               invoices={invoices}
               onAddCustomer={handleAddCustomer}
+              onBulkAdd={(records, progress) => handleBulkDirectoryAdd('customers', records, progress)}
               onUpdateCustomer={handleUpdateCustomer}
               onDeleteCustomer={handleDeleteCustomer}
               onBillCustomer={handleBillCustomer}
