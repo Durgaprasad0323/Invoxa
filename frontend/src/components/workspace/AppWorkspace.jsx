@@ -681,6 +681,7 @@ export default function AppWorkspace({
               onUpdateProduct={handleUpdateProduct}
               onDeleteProduct={handleDeleteProduct}
               searchQuery={searchQuery}
+              businessProfile={businessProfile}
             />
           )}
 

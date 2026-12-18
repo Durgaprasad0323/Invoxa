@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 import { formatINR } from '../../utils/calculations'
 import Icon from '../ui/Icon'
 import ActionMenu from '../ui/ActionMenu'
+import { INDUSTRY_STARTERS } from '../../utils/industryTemplatesData'
 
 const blankProduct = () => ({ name: '', itemType: 'product', sku: '', category: 'General', hsnSac: '', unit: 'Pcs', rate: '', buyPrice: '', taxRate: 18, trackInventory: false, stock: 0, minStock: 0 })
 const productRate = product => Number(product.rate ?? product.price ?? 0)
 const getItemType = product => product.itemType || (product.trackInventory ? 'product' : 'service')
 
-export default function ProductsView({ products = [], onAddProduct, onUpdateProduct, onDeleteProduct, searchQuery = '' }) {
+export default function ProductsView({ products = [], onAddProduct, onUpdateProduct, onDeleteProduct, searchQuery = '', businessProfile = {} }) {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(blankProduct)
@@ -16,6 +17,16 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [addingStarter, setAddingStarter] = useState('')
+  const industryName = String(businessProfile.industry || businessProfile.businessType || '').toLowerCase()
+  const industryStarter = INDUSTRY_STARTERS.find(starter => industryName && (starter.id.toLowerCase() === industryName || starter.name.toLowerCase().includes(industryName) || industryName.includes(starter.name.toLowerCase())))
+  const starterItems = (industryStarter?.sampleItems || []).filter(item => !products.some(product => product.name?.trim().toLowerCase() === item.description?.trim().toLowerCase()))
+  const addStarterItem = async item => {
+    setAddingStarter(item.description)
+    try {
+      await onAddProduct?.({ id: `prod_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: item.description, itemType: 'product', sku: '', category: industryStarter?.tag || 'General', hsnSac: item.hsnSac || '', unit: 'Pcs', rate: Number(item.rate) || 0, price: Number(item.rate) || 0, buyPrice: 0, taxRate: Number(item.taxRate ?? industryStarter?.defaultTax ?? 0), stock: 0, minStock: 0, trackInventory: false })
+    } finally { setAddingStarter('') }
+  }
   const stockProducts = products.filter(product => product.trackInventory)
   const stockValue = stockProducts.reduce((sum, product) => sum + (Number(product.stock) || 0) * (Number(product.buyPrice) || 0), 0)
   const visible = useMemo(() => {
@@ -113,6 +124,11 @@ export default function ProductsView({ products = [], onAddProduct, onUpdateProd
         <div className="tab-filters" role="group" aria-label="Filter catalog items">{['All', 'Products', 'Services'].map(value => <button type="button" key={value} className={`filter-btn ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{value}</button>)}</div>
         <span className="purchases-count">{visible.length} {visible.length === 1 ? 'item' : 'items'}</span>
       </div>
+      {industryStarter && starterItems.length > 0 && <section className="industry-product-suggestions" aria-label="Suggested items for your industry">
+        <h4>Suggested for {industryStarter.name}</h4>
+        <p>Add relevant starter items to your catalog. You can edit them or add your own items anytime.</p>
+        <div>{starterItems.map(item => <article key={item.description}><span><strong>{item.description}</strong><small>HSN/SAC {item.hsnSac || '—'} · GST {item.taxRate ?? industryStarter.defaultTax}% · ₹{Number(item.rate || 0).toLocaleString('en-IN')}</small></span><button type="button" disabled={Boolean(addingStarter)} onClick={() => addStarterItem(item)}>{addingStarter === item.description ? 'Adding…' : 'Add to catalog'}</button></article>)}</div>
+      </section>}
       {actionError && <p className="purchase-form-error" role="alert">{actionError}</p>}
 
       <div className="swipe-table-wrap purchases-table-wrap">
