@@ -34,8 +34,9 @@ import '../templateEngine.css'
 
 const getCustomizerItems = (style) => fmtOf(style).rows.map(row => ({
   desc: row.desc || 'Item',
-  hsn: row.hsn || '998314',
-  qty: row.qty || 1,
+  hsn: row.hsn || '',
+  qty: row.qty ?? 1,
+  sub: row.sub || '',
   rate: row.rate || 0,
   unit: row.unit || 'nos',
   gst: row.gst !== undefined ? row.gst : (style.gst || 18)
@@ -169,6 +170,7 @@ export default function TemplateMixer({
       ? initialStyleObj.notes.join('\n')
       : (initialStyleObj.notes || 'Payment due within 15 days.\nSubject to local jurisdiction.')
   )
+  const [cuTerms, setCuTerms] = useState(invoiceToEdit?.terms || '')
   const [pdfGenerating, setPdfGenerating] = useState(false)
   const [saveSuccessToast, setSaveSuccessToast] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -220,6 +222,15 @@ export default function TemplateMixer({
         itemType,
         desc: product.name || product.description || '',
         hsn: product.hsnSac || product.hsn || '',
+        sub: buildItemSubtitle(product),
+        industry: product.industry || 'standard',
+        batchNo: product.batchNo || '',
+        expiryDate: product.expiryDate || '',
+        mrp: product.mrp || '',
+        purity: product.purity || '',
+        grossWeight: product.grossWeight || '',
+        makingCharges: product.makingCharges || '',
+        itemSpec: product.itemSpec || '',
         unit: product.unit || item.unit || 'nos',
         rate: Number(product.rate ?? product.price ?? 0),
         gst: Number(product.taxRate ?? 18),
@@ -273,13 +284,13 @@ export default function TemplateMixer({
       }
       setCuDocType(['quotation', 'estimate'].includes(inv.docType) ? 'quote' : (inv.docType || 'invoice'))
 
-      const bizName = inv.seller?.name || s.biz || ''
-      const bizCity = [inv.seller?.address, inv.seller?.city, inv.seller?.state].filter(Boolean).join(', ') || s.city || ''
-      const bizGstin = inv.seller?.gstin || s.gstin || ''
-      const bizSign = inv.seller?.authorizedSignatory || s.sign || ''
-      const clientName = inv.client?.name || s.client || ''
-      const clientCity = [inv.client?.address, inv.client?.city, inv.client?.state].filter(Boolean).join(', ') || s.ccity || ''
-      const clientGstin = inv.client?.gstin || s.cg || ''
+      const bizName = inv.seller?.name ?? s.biz ?? ''
+      const bizCity = inv.seller ? [inv.seller.address, inv.seller.city, inv.seller.state].filter(Boolean).join(', ') : (s.city || '')
+      const bizGstin = inv.seller?.gstin ?? s.gstin ?? ''
+      const bizSign = inv.seller?.authorizedSignatory ?? s.sign ?? ''
+      const clientName = inv.client?.name ?? s.client ?? ''
+      const clientCity = inv.client ? [inv.client.address, inv.client.city, inv.client.state].filter(Boolean).join(', ') : (s.ccity || '')
+      const clientGstin = inv.client?.gstin ?? s.cg ?? ''
 
       setCuBiz(bizName)
       setCuCity(bizCity)
@@ -296,10 +307,10 @@ export default function TemplateMixer({
       if (inv.invoiceDate) setCuDate(inv.invoiceDate)
       if (inv.dueDate || inv.validUntil) setCuDue(inv.dueDate || inv.validUntil)
 
-      const bankName = inv.paymentDetails?.bankName || (businessProfile.bankName !== undefined ? businessProfile.bankName : s.bank?.[0] || '')
-      const acNum = inv.paymentDetails?.accountNumber || (businessProfile.accountNumber !== undefined ? businessProfile.accountNumber : s.bank?.[1] || '')
-      const ifscCode = inv.paymentDetails?.ifsc || (businessProfile.ifsc !== undefined ? businessProfile.ifsc : s.bank?.[2] || '')
-      const upi = inv.paymentDetails?.upiId || (businessProfile.upiId !== undefined ? businessProfile.upiId : s.upi || '')
+      const bankName = inv.paymentDetails?.bankName ?? businessProfile.bankName ?? s.bank?.[0] ?? ''
+      const acNum = inv.paymentDetails?.accountNumber ?? businessProfile.accountNumber ?? s.bank?.[1] ?? ''
+      const ifscCode = inv.paymentDetails?.ifsc ?? businessProfile.ifsc ?? s.bank?.[2] ?? ''
+      const upi = inv.paymentDetails?.upiId ?? businessProfile.upiId ?? s.upi ?? ''
 
       setCuBank(bankName)
       setCuAc(acNum)
@@ -316,13 +327,21 @@ export default function TemplateMixer({
         setCuItems(inv.items.map(it => ({
           productId: it.productId || '',
           itemType: it.itemType || (products.find(product => String(product.id) === String(it.productId))?.itemType || (products.find(product => String(product.id) === String(it.productId))?.trackInventory ? 'product' : 'service')),
-          desc: it.description || it.name || 'Item',
+          desc: it.description ?? it.name ?? '',
           sub: buildItemSubtitle(it),
-          hsn: it.hsnSac || it.hsn || '998314',
-          qty: it.quantity || it.qty || 1,
-          rate: it.rate || 0,
+          industry: it.industry || 'standard',
+          batchNo: it.batchNo || '',
+          expiryDate: it.expiryDate || '',
+          mrp: it.mrp || '',
+          purity: it.purity || '',
+          grossWeight: it.grossWeight || '',
+          makingCharges: it.makingCharges || '',
+          itemSpec: it.itemSpec || '',
+          hsn: it.hsnSac ?? it.hsn ?? '',
+          qty: it.quantity ?? it.qty ?? 1,
+          rate: it.rate ?? 0,
           unit: it.unit || 'nos',
-          gst: it.taxRate || 18
+          gst: it.taxRate ?? 18
         })))
       } else if (s.items && s.items.length > 0) {
         setCuItems(getCustomizerItems(s))
@@ -345,13 +364,13 @@ export default function TemplateMixer({
         setCuAdv(0)
       }
 
-      if (inv.renderedHtml && inv.renderedHtmlVersion >= INVOICE_RENDER_VERSION) {
+      const isQuote = ['quote', 'quotation', 'estimate'].includes(inv.docType)
+      if (inv.renderedHtml && inv.renderedHtmlVersion >= INVOICE_RENDER_VERSION && (!isQuote || /\bquotation\b/i.test(inv.renderedHtml))) {
         setCustomPreviewHtml(inv.renderedHtml)
       }
 
-      if (inv.notes !== undefined) {
-        setCuNotes(Array.isArray(inv.notes) ? inv.notes.join('\n') : (inv.notes || ''))
-      }
+      setCuNotes(Array.isArray(inv.notes) ? inv.notes.join('\n') : (inv.notes || ''))
+      setCuTerms(inv.terms || '')
       setHiddenSections(inv.hiddenSections || {})
 
       if (bizName) {
@@ -362,6 +381,7 @@ export default function TemplateMixer({
       setCuClientPhone('')
       setCuClientEmail('')
       setCuClientPincode('')
+      setCuTerms('')
       setCuBank(businessProfile.bankName ?? initialStyleObj.bank?.[0] ?? '')
       setCuAc(businessProfile.accountNumber ?? initialStyleObj.bank?.[1] ?? '')
       setCuIfsc(businessProfile.ifsc ?? initialStyleObj.bank?.[2] ?? '')
@@ -459,7 +479,8 @@ export default function TemplateMixer({
     cuUpi,
     cuAdv,
     cuItems: JSON.parse(JSON.stringify(cuItems)),
-    cuNotes
+    cuNotes,
+    cuTerms
   })
 
   const historyRef = useRef([getSnapshot()])
@@ -535,6 +556,7 @@ export default function TemplateMixer({
     if (snap.cuAdv !== undefined) setCuAdv(snap.cuAdv)
     setCuItems(JSON.parse(JSON.stringify(snap.cuItems)))
     setCuNotes(snap.cuNotes)
+    setCuTerms(snap.cuTerms || '')
   }
 
   // Auto-record snapshot to history stack with debouncing so typing never lags or loses focus
@@ -566,7 +588,7 @@ export default function TemplateMixer({
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
     festiveOcc, verifiedSeal, cuDocType, cuBiz, cuCity, cuGstin, cuSign,
     cuClient, cuCustomerId, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
-    cuAc, cuIfsc, cuUpi, cuAdv, cuItems, cuNotes
+    cuAc, cuIfsc, cuUpi, cuAdv, cuItems, cuNotes, cuTerms
   ])
 
   const handleUndo = () => {
@@ -603,7 +625,7 @@ export default function TemplateMixer({
   const handleResetToStarter = () => {
     const p = INDUSTRIES.find(x => x.id === currentIndustryId) || INDUSTRIES[0]
     if (p) {
-      handleApplyIndustry(p.id)
+      handleApplyIndustry(p.id, true)
     } else if (initialDraftSnapshotRef.current) {
       applySnapshot(initialDraftSnapshotRef.current)
       pushHistory(initialDraftSnapshotRef.current)
@@ -647,24 +669,29 @@ export default function TemplateMixer({
   const currentStyle = {
     ...baseStyle,
     ...(industryStarterHasBeenApplied ? {} : safeTplStyle),
-    isCustomInvoice: userHasCustomBiz,
+    isCustomInvoice: true,
     docType: cuDocType,
-    biz: cuBiz && cuBiz.trim() ? cuBiz.trim() : (invoiceToEdit?.seller?.name || baseStyle.biz),
-    city: cuCity && cuCity.trim() ? cuCity.trim() : ([invoiceToEdit?.seller?.address, invoiceToEdit?.seller?.city, invoiceToEdit?.seller?.state].filter(Boolean).join(', ') || (invoiceToEdit ? '' : baseStyle.city)),
-    gstin: cuGstin && cuGstin.trim() ? cuGstin.trim() : (invoiceToEdit ? (invoiceToEdit.seller?.gstin || '') : baseStyle.gstin),
-    sign: cuSign && cuSign.trim() ? cuSign.trim() : (invoiceToEdit ? (invoiceToEdit.seller?.authorizedSignatory || invoiceToEdit.seller?.name || 'Authorised Signatory') : baseStyle.sign),
-    client: cuClient && cuClient.trim() ? cuClient.trim() : (invoiceToEdit?.client?.name || baseStyle.client),
-    ccity: hiddenSections.customerDetails ? '' : (cuCcity && cuCcity.trim() ? cuCcity.trim() : ([invoiceToEdit?.client?.address, invoiceToEdit?.client?.city, invoiceToEdit?.client?.state].filter(Boolean).join(', ') || (invoiceToEdit ? '' : baseStyle.ccity))),
-    cstate: String(cuPos || invoiceToEdit?.client?.state || '').replace(/\s*\(\d+\)\s*$/, ''),
-    clientPhone: hiddenSections.customerDetails ? '' : (cuClientPhone || invoiceToEdit?.client?.phone || ''),
-    clientEmail: hiddenSections.customerDetails ? '' : (cuClientEmail || invoiceToEdit?.client?.email || ''),
-    cg: hiddenSections.customerDetails ? '' : (cuCg && cuCg.trim() ? cuCg.trim() : (invoiceToEdit ? (invoiceToEdit.client?.gstin || '') : baseStyle.cg)),
-    pos: cuPos && cuPos.trim() ? cuPos.trim() : (invoiceToEdit?.templateStyle?.pos || baseStyle.pos),
+    biz: cuBiz.trim(),
+    city: cuCity.trim(),
+    gstin: cuGstin.trim(),
+    sign: cuSign.trim(),
+    phone: invoiceToEdit?.seller?.phone ?? businessProfile.phone ?? '',
+    email: invoiceToEdit?.seller?.email ?? businessProfile.email ?? '',
+    ids: (invoiceToEdit?.seller?.pan || businessProfile.pan) ? `PAN ${invoiceToEdit?.seller?.pan || businessProfile.pan}` : '',
+    client: cuClient.trim(),
+    ccity: hiddenSections.customerDetails ? '' : cuCcity.trim(),
+    clientPincode: hiddenSections.customerDetails ? '' : cuClientPincode.trim(),
+    cstate: hiddenSections.customerDetails ? '' : String(cuPos || '').replace(/\s*\(\d+\)\s*$/, ''),
+    clientPhone: hiddenSections.customerDetails ? '' : cuClientPhone.trim(),
+    clientEmail: hiddenSections.customerDetails ? '' : cuClientEmail.trim(),
+    cg: hiddenSections.customerDetails ? '' : cuCg.trim(),
+    pos: cuPos.trim(),
     intra: !cuInter,
-    invoiceNumber: cuNo && cuNo.trim() ? cuNo.trim() : (invoiceToEdit?.invoiceNumber || `INV-2026-${String(100 + (baseStyle.id ? baseStyle.id.length * 17 : 34) + (layout ? layout.length * 7 : 28)).padStart(4, '0')}`),
-    invoiceDate: cuDate || invoiceToEdit?.invoiceDate,
-    dueDate: cuDue || invoiceToEdit?.dueDate,
-    po: industryStarterHasBeenApplied ? (invoiceToEdit ? (invoiceToEdit.poNumber || '') : baseStyle.po) : (invoiceToEdit?.poNumber || invoiceToEdit?.templateStyle?.po || (invoiceToEdit ? '' : baseStyle.po)),
+    invoiceNumber: cuNo.trim(),
+    invoiceDate: cuDate,
+    dueDate: cuDue,
+    disc: Number(invoiceToEdit?.discountRate) || 0,
+    po: invoiceToEdit?.poNumber || '',
     ship: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.shipTo || '') : '',
     eway: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.ewayBillNo || '') : '',
     veh: invoiceToEdit?.industryType && invoiceToEdit.industryType !== 'standard' ? (invoiceToEdit.industryDetails?.vehicleNo || '') : '',
@@ -678,42 +705,41 @@ export default function TemplateMixer({
     itemSubtitles: (cuItems || []).map(it => it.sub || ''),
     adv: cuAdv !== undefined ? parseFloat(cuAdv) : (invoiceToEdit?.templateStyle?.adv !== undefined ? invoiceToEdit.templateStyle.adv : (invoiceToEdit?.advancePaid !== undefined ? invoiceToEdit.advancePaid : baseStyle.adv)),
     board: industryStarterHasBeenApplied ? baseStyle.board : (invoiceToEdit?.templateStyle?.board || baseStyle.board),
-    notes: cuNotes ? cuNotes.split('\n').filter(Boolean) : (invoiceToEdit?.notes ? (Array.isArray(invoiceToEdit.notes) ? invoiceToEdit.notes : invoiceToEdit.notes.split('\n')) : (invoiceToEdit ? [] : baseStyle.notes)),
+    notes: cuNotes.split('\n').filter(Boolean),
+    terms: cuTerms,
     logoImg: hiddenSections.branding ? null : logoImgUrl,
     sig: hiddenSections.branding ? 'none' : sigType,
     sigImg: hiddenSections.branding ? null : sigImgData,
     seal: hiddenSections.branding ? false : verifiedSeal,
     hideSignature: Boolean(hiddenSections.branding),
     hideNotes: Boolean(hiddenSections.notesTerms),
-    upi: cuUpi || invoiceToEdit?.paymentDetails?.upiId || (businessProfile.upiId !== undefined ? businessProfile.upiId : baseStyle.upi || ''),
-    showUpiDetails: !hiddenSections.bankUpi && Boolean(cuUpi || invoiceToEdit?.paymentDetails?.upiId || upiQrUrl),
+    upi: cuUpi,
+    showUpiDetails: !hiddenSections.bankUpi && Boolean(cuUpi || upiQrUrl),
     showBankDetails: !hiddenSections.bankUpi && Boolean(cuBank || cuAc || cuIfsc || invoiceToEdit?.paymentDetails?.branch || businessProfile.branch),
     bank: [
-      cuBank || invoiceToEdit?.paymentDetails?.bankName || (businessProfile.bankName !== undefined ? businessProfile.bankName : baseStyle.bank?.[0] || ''),
-      cuAc || invoiceToEdit?.paymentDetails?.accountNumber || (businessProfile.accountNumber !== undefined ? businessProfile.accountNumber : baseStyle.bank?.[1] || ''),
-      cuIfsc || invoiceToEdit?.paymentDetails?.ifsc || (businessProfile.ifsc !== undefined ? businessProfile.ifsc : baseStyle.bank?.[2] || ''),
+      cuBank,
+      cuAc,
+      cuIfsc,
       invoiceToEdit?.paymentDetails?.branch || (businessProfile.branch !== undefined ? businessProfile.branch : baseStyle.bank?.[3] || '')
     ],
     qrImg: upiQrUrl,
     reviewQrImg: reviewQrUrl,
-    items: (cuItems && cuItems.length > 0)
-      ? cuItems.map(it => [
+    items: cuItems.map(it => [
           it.desc,
-          it.hsn || '998314',
-          isMixerProductLine(it) ? parseFloat(it.qty) || 1 : 1,
+          it.hsn || '',
+          parseFloat(it.qty ?? 1) || 0,
           parseFloat(it.rate) || 0,
           it.unit || 'nos',
           it.gst !== undefined ? parseFloat(it.gst) : (baseStyle.gst || 18)
-        ])
-      : (industryStarterHasBeenApplied ? baseStyle.items : (invoiceToEdit?.templateStyle?.items || baseStyle.items)),
-    gst: (cuItems && cuItems[0]?.gst) || (industryStarterHasBeenApplied ? baseStyle.gst : invoiceToEdit?.templateStyle?.gst) || baseStyle.gst || 18
+        ]),
+    gst: cuItems[0]?.gst ?? baseStyle.gst ?? 18
   }
   const selectedMixerCustomerId = cuCustomerId
 
   const mixerInvoiceItems = fmtOf(currentStyle).rows.map((item, index) => ({
     id: `mixer_preview_${index}`,
     description: item.desc || 'Item',
-    quantity: isMixerProductLine(cuItems[index] || {}) ? parseFloat(item.qty) || 1 : 1,
+    quantity: parseFloat(item.qty ?? 1) || 0,
     rate: parseFloat(item.rate) || 0,
     taxRate: Number.isFinite(Number(item.gst !== undefined ? item.gst : currentStyle.gst)) ? Number(item.gst !== undefined ? item.gst : currentStyle.gst) : 18
   }))
@@ -770,7 +796,7 @@ export default function TemplateMixer({
   }
 
   // Apply Industry Starter & Sync All Fields to Match
-  const handleApplyIndustry = (indId) => {
+  const handleApplyIndustry = (indId, resetDetails = false) => {
     const p = INDUSTRIES.find(x => x.id === indId)
     if (!p) return
     const s = STYLES.find(x => x.id === p.s) || STYLES[0]
@@ -792,13 +818,15 @@ export default function TemplateMixer({
     setFooterMsgType(p.msg || 'none')
     setFooterCustomMsg('')
     setQrStyle(p.qr || 'classic')
-    setStampStyle(p.stamp || 'brand')
-    setSigType(s.sig || 'script')
-    setSigImgData(null)
+    if (resetDetails) {
+      setStampStyle(p.stamp || 'brand')
+      setSigType(s.sig || 'script')
+      setSigImgData(null)
+    }
     setDetailLevel(p.lvl || '1')
     setInvoiceCopy('0')
     setTextSize('1')
-    setVerifiedSeal(true)
+    if (resetDetails) setVerifiedSeal(true)
     setFestiveOcc(p.occ || s.occ || 'none')
     setSelectedLang(p.lang || s.lang || 'en')
     setFontPairIdx(fontPairIndex >= 0 ? String(fontPairIndex) : '')
@@ -812,13 +840,17 @@ export default function TemplateMixer({
     if (inlineEditRef.current) inlineEditRef.current.innerHTML = ''
     setBaseStarterName(p.name + ' starter')
 
-    // Synchronize customizer state with the selected industry starter
-    if (s) {
+    // Changing a design keeps the details entered in Fill Details. Reset only on request.
+    if (s && resetDetails) {
       setCuBiz(s.biz || '')
       setCuCity(s.city || '')
       setCuGstin(s.gstin || '')
       setCuSign(s.sign || '')
       setCuClient(s.client || '')
+      setCuCustomerId('')
+      setCuClientPhone('')
+      setCuClientEmail('')
+      setCuClientPincode('')
       setCuCcity(s.ccity || '')
       setCuCg(s.cg || '')
       setCuPos(s.pos || 'Maharashtra (27)')
@@ -830,7 +862,8 @@ export default function TemplateMixer({
       setCuAdv(s.adv !== undefined ? s.adv : 0)
       setCuItems(getCustomizerItems(s))
       setCuNotes(Array.isArray(s.notes) ? s.notes.join('\n') : (s.notes || 'Payment due within 15 days.'))
-      const generatedNo = `INV-2026-${String(100 + (s.id ? s.id.length * 17 : 34) + (p.l ? p.l.length * 7 : 28)).padStart(4, '0')}`
+      setCuTerms('')
+      const generatedNo = `${cuDocType === 'quote' ? 'QT' : 'INV'}-2026-${String(100 + (s.id ? s.id.length * 17 : 34) + (p.l ? p.l.length * 7 : 28)).padStart(4, '0')}`
       setCuNo(generatedNo)
     }
   }
@@ -1055,8 +1088,8 @@ export default function TemplateMixer({
   const buildInvoiceFromCurrentMixer = () => {
     const s = currentStyle
 
-    const parseCityState = (str, defaultState = 'Maharashtra') => {
-      if (!str) return { address: 'Commercial Plaza', city: 'Mumbai', state: defaultState }
+    const parseCityState = str => {
+      if (!str) return { address: '', city: '', state: '' }
       const parts = str.split(',').map(p => p.trim()).filter(Boolean)
       if (parts.length >= 3) {
         return {
@@ -1066,42 +1099,45 @@ export default function TemplateMixer({
         }
       } else if (parts.length === 2) {
         return {
-          address: str,
-          city: parts[0],
+          address: parts[0],
+          city: '',
           state: parts[1]
         }
       }
-      return { address: str, city: str, state: defaultState }
+      return { address: str, city: '', state: '' }
     }
 
-    const sellerGeo = parseCityState(s.city, 'Maharashtra')
-    const clientGeo = parseCityState(s.ccity, 'Maharashtra')
+    const sellerGeo = parseCityState(s.city)
+    const clientGeo = parseCityState(s.ccity)
 
     const items = fmtOf(s).rows.map((it, idx) => ({
       id: `item_mix_${Date.now()}_${idx}`,
       productId: cuItems[idx]?.productId || undefined,
       itemType: cuItems[idx]?.itemType || 'service',
-      description: it.desc || 'Item',
-      hsnSac: it.hsn || '998314',
-      quantity: isMixerProductLine(cuItems[idx] || {}) ? parseFloat(it.qty) || 1 : 1,
+      description: it.desc || '',
+      hsnSac: it.hsn || '',
+      quantity: parseFloat(it.qty ?? 1) || 0,
       rate: parseFloat(it.rate) || 0,
       taxRate: Number.isFinite(Number(it.gst !== undefined ? it.gst : s.gst))
         ? Number(it.gst !== undefined ? it.gst : s.gst)
         : 18,
-      unit: it.unit || 'nos'
+      unit: it.unit || 'nos',
+      sub: cuItems[idx]?.sub || it.sub || '',
+      industry: cuItems[idx]?.industry || 'standard',
+      batchNo: cuItems[idx]?.batchNo || '',
+      expiryDate: cuItems[idx]?.expiryDate || '',
+      mrp: cuItems[idx]?.mrp || '',
+      purity: cuItems[idx]?.purity || '',
+      grossWeight: cuItems[idx]?.grossWeight || '',
+      makingCharges: cuItems[idx]?.makingCharges || '',
+      itemSpec: cuItems[idx]?.itemSpec || ''
     }))
 
-    const invGstin = s.gstin || '27AABCI1234F1Z5'
-    const invNumber = s.invoiceNumber || `INV-2026-${String(Math.floor(Math.random() * 900) + 100)}`
-    const actualItems = items.length > 0 ? items : [{
-      id: `item_def_${Date.now()}`,
-      description: 'Professional Services',
-      hsnSac: '998314',
-      quantity: 1,
-      rate: 25000,
-      taxRate: 18,
-      unit: 'job'
-    }]
+    const invGstin = s.gstin || ''
+    const invNumber = s.invoiceNumber || ''
+    if (!invNumber) throw new Error('Enter a document number before saving.')
+    if (!items.length) throw new Error('Add at least one item before saving.')
+    const actualItems = items
     const payments = [...(paymentInvoice?.payments || [])]
     const paymentTotals = calculateInvoiceTotals({ items: actualItems, discountRate: s.disc || 0 })
     const paymentDue = Math.max(0, paymentTotals.grandTotal - Math.min(paymentTotals.grandTotal, Number(paymentInvoice?.customerCreditApplied) || 0))
@@ -1151,31 +1187,31 @@ export default function TemplateMixer({
       paperTexture: paperFinish || 'white',
       stampActive: stampStyle || 'brand',
       seller: {
-        name: s.biz || 'Your Business',
+        name: s.biz || '',
         gstin: invGstin,
-        pan: (invGstin.length >= 10 ? invGstin.substring(2, 12) : 'AABCI1234F'),
+        pan: invoiceToEdit?.seller?.pan || businessProfile.pan || (invGstin.length >= 12 ? invGstin.substring(2, 12) : ''),
         address: sellerGeo.address,
         city: sellerGeo.city,
         state: sellerGeo.state,
-        pincode: '400001',
-        phone: s.phone || '+91 98200 12345',
-        email: s.email || `billing@${(s.biz || 'company').toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
-        authorizedSignatory: s.sign || s.biz
+        pincode: invoiceToEdit?.seller?.pincode || businessProfile.pincode || '',
+        phone: s.phone || '',
+        email: s.email || '',
+        authorizedSignatory: s.sign || ''
       },
       client: {
-        name: s.client || 'Valued Customer',
+        name: s.client || '',
         gstin: s.cg || '',
         address: clientGeo.address,
         city: clientGeo.city,
         state: String(cuPos || clientGeo.state).replace(/\s*\(\d+\)\s*$/, ''),
         pincode: cuClientPincode || '',
-        phone: cuClientPhone || invoiceToEdit?.client?.phone || '',
-        email: cuClientEmail || invoiceToEdit?.client?.email || ''
+        phone: cuClientPhone || '',
+        email: cuClientEmail || ''
       },
       items: actualItems,
       discountRate: s.disc || 0,
-      notes: Array.isArray(s.notes) ? s.notes.join('\n') : (s.notes || 'Thank you for your business. Please make payments before the due date.'),
-      terms: 'Payment due within 15 days of invoice date. 18% p.a. interest applicable on late payments.',
+      notes: Array.isArray(s.notes) ? s.notes.join('\n') : (s.notes || ''),
+      terms: cuTerms,
       paymentDetails: {
         bankName: s.bank?.[0] || '',
         accountNumber: s.bank?.[1] || '',
@@ -1247,8 +1283,8 @@ export default function TemplateMixer({
     paperFinish, paperColor, fontPairIdx, selectedLang, tableStyle, colRenames, stampStyle,
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
     festiveOcc, verifiedSeal, cuDocType, cuBiz, cuCity, cuGstin, cuSign,
-    cuClient, cuCcity, cuCg, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
-    cuAc, cuIfsc, cuUpi, cuAdv, cuItems, cuNotes
+    cuClient, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
+    cuAc, cuIfsc, cuUpi, cuAdv, cuItems, cuNotes, cuTerms
   ])
 
   // Generate Current Rendered HTML
@@ -2685,7 +2721,7 @@ export default function TemplateMixer({
                 {!hiddenSections.notesTerms && (
                 <div data-preview-section="payment" style={{ marginTop: 16 }}>
                   <div className="card-title-row" style={{ marginBottom: 6 }}>
-                    <label style={{ margin: 0 }}>Terms &amp; Notes</label>
+                    <label style={{ margin: 0 }}>Notes &amp; Terms</label>
                     <button type="button" className="section-remove-btn" onClick={() => toggleMixerSection('notesTerms', true)}>
                       <Icon name="x" size={13} /> Remove
                     </button>
@@ -2695,6 +2731,8 @@ export default function TemplateMixer({
                     value={cuNotes}
                     onChange={e => setCuNotes(e.target.value)}
                   />
+                  <label>Terms</label>
+                  <textarea rows={3} value={cuTerms} onChange={e => setCuTerms(e.target.value)} />
                 </div>
                 )}
                   </div>

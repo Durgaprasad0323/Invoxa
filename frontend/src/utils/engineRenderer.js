@@ -572,38 +572,44 @@ export const phoneOf = t => {
 /* Calculation engine */
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 
+const isQuotationDocument = t => ['quote', 'quotation', 'estimate'].includes(t?.docType);
+
 export function fmtOf(t) {
   const baseF = (t && t.id && FORMATS[t.id]) ? FORMATS[t.id] : {};
+  const isDocument = Boolean(t?.docType || t?.isCustomInvoice);
+  const isQuotation = isQuotationDocument(t);
 
   // Build rows dynamically from t.items if provided so edits in Fill Details reflect live
   let rows = [];
   const isCustomBiz = t.isCustomInvoice || (t.biz && t.biz !== "Iyer & Associates" && t.biz !== "Sharma Interiors");
   if (t && t.items && t.items.length > 0) {
     rows = t.items.map((i, idx) => ({
-      desc: i[0] || i.description || i.name || "Item",
-      sub: (t.itemSubtitles && t.itemSubtitles[idx]) || i[6] || i.sub || (isCustomBiz ? "" : (baseF.rows && baseF.rows[idx] && (baseF.rows[idx].desc === (i[0] || i.description) || !i.description) ? baseF.rows[idx].sub : (baseF.rows && baseF.rows[idx]?.sub))),
-      hsn: i[1] || i.hsnSac || i.hsn || "998314",
-      qty: parseFloat(i[2] || i.quantity || i.qty || 1),
-      rate: parseFloat(i[3] || i.rate || 0),
-      unit: i[4] || i.unit || "nos",
-      gst: parseFloat(i[5] !== undefined ? i[5] : (t.gst || 18)),
+      desc: i[0] ?? i.description ?? i.name ?? (isDocument ? "" : "Item"),
+      sub: t.itemSubtitles?.[idx] ?? i[6] ?? i.sub ?? (isDocument || isCustomBiz ? "" : (baseF.rows?.[idx]?.sub || "")),
+      hsn: i[1] ?? i.hsnSac ?? i.hsn ?? (isDocument ? "" : "998314"),
+      qty: parseFloat(i[2] ?? i.quantity ?? i.qty ?? 1) || 0,
+      rate: parseFloat(i[3] ?? i.rate ?? 0) || 0,
+      unit: i[4] ?? i.unit ?? "nos",
+      gst: parseFloat(i[5] !== undefined ? i[5] : (t.gst ?? 18)) || 0,
       disc: parseFloat(t.disc || 0)
     }));
-  } else if (baseF.rows) {
+  } else if (baseF.rows && !isDocument) {
     rows = baseF.rows;
   }
 
   // Update customer / party details dynamically from t.client so customer edits reflect live
+  const pin = String(t.clientPincode || "").trim();
+  const buyerAddress = [t.ccity, pin && !String(t.ccity || "").includes(pin) ? pin : ""].filter(Boolean).join(", ");
   const customBuyer = {
-    h: "Billed to",
+    h: isQuotation ? "Prepared for" : "Billed to",
     n: t.client || "Customer",
-    a: t.ccity || "",
+    a: buyerAddress,
     g: t.cg || "",
     s: t.cstate || "",
     phone: t.clientPhone || "",
     email: t.clientEmail || ""
   };
-  let parties = isCustomBiz
+  let parties = isDocument || isCustomBiz
     ? [customBuyer]
     : baseF.parties
       ? baseF.parties.map((p, idx) => idx === 0 ? {
@@ -625,14 +631,14 @@ export function fmtOf(t) {
   }
 
   const docTitle = t.docType
-    ? (['quote', 'quotation', 'estimate'].includes(t.docType) ? 'Quotation' : 'Tax Invoice')
+    ? (isQuotation ? 'Quotation' : 'Tax Invoice')
     : (baseF.doc || "Tax Invoice");
 
   const defaultMeta = [
-    ["Invoice No", t.invoiceNumber || "INV-001"],
-    ["Invoice Date", t.invoiceDate || "18 Nov 2026"],
-    ["Due Date", t.dueDate || "03 Dec 2026"],
-    ["Place of supply", t.pos || "Maharashtra (27)"],
+    [isQuotation ? "Quotation No" : "Invoice No", t.invoiceNumber || (isDocument ? "" : "INV-001")],
+    [isQuotation ? "Quotation Date" : "Invoice Date", t.invoiceDate || (isDocument ? "" : "18 Nov 2026")],
+    [isQuotation ? "Valid Until" : "Due Date", t.dueDate || (isDocument ? "" : "03 Dec 2026")],
+    ["Place of supply", t.pos || (isDocument ? "" : "Maharashtra (27)")],
     ...(t.po ? [["PO / Ref", t.po]] : []),
     ...(t.eway ? [["E-Way Bill", t.eway]] : []),
     ...(t.veh ? [["Vehicle / LR", t.veh]] : []),
@@ -646,7 +652,7 @@ export function fmtOf(t) {
     ["Reverse charge", "No"]
   ];
 
-  const meta = isCustomBiz
+  const meta = isDocument || isCustomBiz
     ? defaultMeta
     : (baseF.meta || defaultMeta).map(m => {
         if (m[0] === "Place of supply" && t.pos) return [m[0], t.pos];
@@ -672,21 +678,24 @@ export function fmtOf(t) {
       : docTitle,
     parties,
     meta,
-    cols: baseF.cols || [["desc", "Item"], ["hsn", "HSN/SAC", 0, 1], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["amt", "Amount", "r"]],
+    ...(isDocument ? { rcm: Boolean(t.rcm), less: t.less || [] } : {}),
+    cols: isDocument
+      ? [["desc", "Item"], ["hsn", "HSN/SAC"], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["gst", "GST", "r"], ["amt", "Amount", "r"]]
+      : (baseF.cols || [["desc", "Item"], ["hsn", "HSN/SAC", 0, 1], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["amt", "Amount", "r"]]),
     rows,
     adv: t.adv !== undefined ? parseFloat(t.adv) : baseF.adv,
     advLbl: t.advLbl || baseF.advLbl,
-    notes: (t.notes && t.notes.length) ? (Array.isArray(t.notes) ? t.notes : t.notes.split('\n')) : (isCustomBiz ? [] : (baseF.notes || []))
+    notes: t.notes !== undefined ? (Array.isArray(t.notes) ? t.notes : String(t.notes || '').split('\n').filter(Boolean)) : (isCustomBiz || isDocument ? [] : (baseF.notes || []))
   };
 }
 
 export function calc(t, status, payment = {}) {
   const F = fmtOf(t);
   const lines = F.rows.map(r => {
-    const gross = r.amt != null ? r.amt : (r.qty || 1) * r.rate;
+    const gross = r.amt != null ? r.amt : (r.qty ?? 1) * r.rate;
     const d = r.disc ? gross * r.disc / 100 : 0;
     const net = gross - d;
-    return { ...r, qty: r.qty || 1, unit: r.unit || "", gst: r.gst || 0, gross, dsc: d, net, tax: net * (r.gst || 0) / 100 };
+    return { ...r, qty: r.qty ?? 1, unit: r.unit || "", gst: r.gst || 0, gross, dsc: d, net, tax: (t.docType ? gross : net) * (r.gst || 0) / 100 };
   });
   const gross = sum(lines, l => l.gross), disc = sum(lines, l => l.dsc), taxable = sum(lines, l => l.net), tax = sum(lines, l => l.tax);
   const rates = [...new Set(lines.map(l => l.gst))].sort((a, b) => a - b);
@@ -695,7 +704,7 @@ export function calc(t, status, payment = {}) {
   lines.forEach(l => { const k = l.hsn + "|" + l.gst; hm[k] = hm[k] || { hsn: l.hsn, gst: l.gst, taxable: 0, tax: 0 }; hm[k].taxable += l.net; hm[k].tax += l.tax; });
   const rcm = !!F.rcm, inv = rcm ? taxable : taxable + tax, total = Math.round(inv), ro = total - inv;
   const less = (F.less || []).map(x => ({ label: x.label, amt: x.pct ? Math.round(taxable * x.pct / 100) : x.amt }));
-  const adv = F.adv != null ? F.adv : (t.adv || 0), bal = total - sum(less, x => x.amt) - adv;
+  const adv = isQuotationDocument(t) ? 0 : (F.adv != null ? F.adv : (t.adv || 0)), bal = total - sum(less, x => x.amt) - adv;
   const hasExplicitPayment = payment.paidAmount !== undefined && Number.isFinite(Number(payment.paidAmount));
   const paidPart = hasExplicitPayment
     ? Math.min(Math.max(0, Number(payment.paidAmount) || 0), Math.max(0, bal))
@@ -709,12 +718,12 @@ export function calc(t, status, payment = {}) {
 
 const MONEYK = ["rate", "mrp", "gold", "making"];
 export function cell(k, l, lvl) {
-  if (k === "desc") return `${l.desc}${lvl && l.sub ? `<small>${l.sub}</small>` : ""}`;
-  if (k === "qty") return `${l.qty.toLocaleString("en-IN")}${lvl && l.unit ? " " + l.unit : ""}`;
+  if (k === "desc") return `${l.desc}${l.sub ? `<small>${l.sub}</small>` : ""}`;
+  if (k === "qty") return `${l.qty.toLocaleString("en-IN")}${l.unit ? " " + l.unit : ""}`;
   if (k === "amt") return fmt(l.net);
   if (k === "disc") return l.disc ? l.disc + "%" : "—";
   if (k === "gst") return l.gst + "%";
-  if (MONEYK.includes(k)) return l[k] ? fmt(l[k]) : "—";
+  if (MONEYK.includes(k)) return l[k] != null ? fmt(l[k]) : "—";
   return l[k] ?? "—";
 }
 
@@ -735,6 +744,7 @@ export function resolve(t, o = {}) {
 /* A4 Page Renderer */
 export function renderA4(t, o = {}) {
   const R = resolve(t, o), { L, pal } = R, lvl = +(o.lvl ?? 1), st = o.status || "sent", c = calc(t, st, o), F = c.F;
+  const isQuotation = isQuotationDocument(t);
   const no = t.invoiceNumber || ("INV/26-27/" + String(100 + (t.id ? t.id.length * 17 : 34) + (o.l ? o.l.length * 7 : 28)).padStart(4, "0"));
   const artK = o.art ?? t.art, A = art(artK, (t.id || "inv") + (o.l || "band") + (o.v || 0), pal.acc, pal.acc2);
   const fz = [2.3, 2.0, 1.82][lvl] * (+o.size || 1);
@@ -744,14 +754,17 @@ export function renderA4(t, o = {}) {
   const W = isCustomBiz ? "" : (F.web || "");
   const contact = [t.phone || (isCustomBiz ? "" : phoneOf(t)), t.email || (W ? "accounts@" + W : ""), W].filter(Boolean).join(" · ");
   const customIds = t.ids || (t.pan ? "PAN " + t.pan : (isCustomBiz ? "" : F.ids));
-  const head = `<div class="hd"><div class="lg${logoImg ? " img" : ""}">${lgInner}</div><div><div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${t.city || ""}${lvl ? "<br>GSTIN " + (t.gstin || "N/A") : ""}${lvl && customIds ? "<br>" + customIds : ""}${lvl && contact ? "<br>" + contact : ""}</div></div></div>`;
+  const sellerInfo = [t.city, t.gstin ? `GSTIN ${t.gstin}` : "", customIds, contact].filter(Boolean).join("<br>");
+  const head = `<div class="hd"><div class="lg${logoImg ? " img" : ""}">${lgInner}</div><div><div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${sellerInfo}</div></div></div>`;
   const docL = F.doc || "Tax Invoice";
   const copyLbl = F.goods ? COPY_S[0] : COPY_G[0];
-  const title = `<div class="tt"><div class="lb">${st === "draft" ? "Draft · " : ""}${docL}</div>${lvl ? `<div class="copy">${copyLbl}</div>` : ""}<div class="no">${no}</div><div class="sm">${t.invoiceDate || "04 Nov 2026"} · Due ${t.dueDate || "19 Nov 2026"}</div>${lvl === 2 && F.irn ? `<div class="irn">IRN 7c1e…a94f · Ack 1126 2700 4471</div>` : ""}</div>`;
+  const title = `<div class="tt"><div class="lb">${st === "draft" ? "Draft · " : ""}${docL}</div>${lvl ? `<div class="copy">${copyLbl}</div>` : ""}<div class="no">${no}</div><div class="sm">${t.invoiceDate || ""}${t.dueDate ? ` · ${isQuotation ? "Valid until" : "Due"} ${t.dueDate}` : ""}</div>${lvl === 2 && F.irn && !t.docType ? `<div class="irn">IRN 7c1e…a94f · Ack 1126 2700 4471</div>` : ""}</div>`;
   const ps = lvl ? F.parties : F.parties.slice(0, 1);
-  const party = (p, i) => `<div class="bt"><div class="lb">${i === 0 && R.lang !== "en" && LOC[R.lang] ? L("bill") : p.h}</div><b>${p.n}</b><div class="sm">${p.a || ""}${p.g ? "<br>GSTIN " + p.g : ""}${lvl === 2 && p.s ? "<br>State: " + p.s : ""}${p.phone ? "<br>Phone " + p.phone : ""}${p.email ? "<br>Email " + p.email : ""}</div></div>`;
+  const party = (p, i) => `<div class="bt"><div class="lb">${i === 0 && !isQuotation && R.lang !== "en" && LOC[R.lang] ? L("bill") : p.h}</div><b>${p.n}</b><div class="sm">${p.a || ""}${p.g ? "<br>GSTIN " + p.g : ""}${p.s && !String(p.a || "").toLowerCase().includes(String(p.s).toLowerCase()) ? "<br>State: " + p.s : ""}${p.phone ? "<br>Phone " + p.phone : ""}${p.email ? "<br>Email " + p.email : ""}</div></div>`;
   const partiesFrom = k => ps.slice(k).map((p, i) => party(p, i + k)).join("");
-  const due = `<div class="du"><div class="lb">${st === "paid" ? "Paid in full" : L("due")}</div><div class="big">${fmt(st === "paid" ? c.total : c.due)}</div><div class="sm">${st === "paid" ? "16 Nov 2026 · UPI" : st === "overdue" ? "was due 23 Oct · 12 days late" : "by " + (t.dueDate || "19 Nov 2026")}</div></div>`;
+  const due = isQuotation
+    ? `<div class="du"><div class="lb">Quotation total</div><div class="big">${fmt(c.total)}</div>${t.dueDate ? `<div class="sm">Valid until ${t.dueDate}</div>` : ""}</div>`
+    : `<div class="du"><div class="lb">${st === "paid" ? "Paid in full" : L("due")}</div><div class="big">${fmt(st === "paid" ? c.total : c.due)}</div><div class="sm">${st === "paid" ? "Paid" : t.dueDate ? `By ${t.dueDate}` : ""}</div></div>`;
   const userC = o.cols || {}, MAPK = { desc: "item", qty: "qty", rate: "rate", amt: "amt" }, hasDisc = c.lines.some(l => l.disc);
   const cols = F.cols.filter(cd => (cd[3] || 0) <= lvl && !(cd[0] === "disc" && !hasDisc));
   const hdr = cd => { const m = MAPK[cd[0]]; return (m && userC[m]) || (m && LOC[R.lang] && LOC[R.lang][m]) || cd[1]; };
@@ -768,15 +781,16 @@ export function renderA4(t, o = {}) {
     : (paymentQrValue ? `<div class="payment-qr-box">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : "");
   const pay = t.showUpiDetails === false || !paymentQrMarkup ? "" : `<div class="py">${paymentQrMarkup}<div><b>${EN.pay}</b>${t.upi ? `<div class="sm">${t.upi}</div>` : ""}</div></div>`;
   const detailMeta = (o.l || "band") === "receipt"
-    ? F.meta.filter(([label]) => !/^(invoice\s*(no|number)|invoice\s*date|due\s*date)$/i.test(String(label || "").trim()))
+    ? F.meta.filter(([label]) => !/^(invoice\s*(no|number|date)|quotation\s*(no|number|date)|due\s*date|valid\s*until)$/i.test(String(label || "").trim()))
     : F.meta;
-  const includeDueDate = (o.l || "band") !== "receipt" && !detailMeta.some(([label]) => /^due\s*date$/i.test(String(label || "").trim()));
-  const details = `<div class="dt">${detailMeta.map(m => `<div><span>${m[0]}</span>${m[1]}</div>`).join("")}${includeDueDate ? `<div><span>Due date</span>${t.dueDate || "19 Nov 2026"}</div>` : ""}${lvl === 2 ? `<div><span>Supply type</span>${t.intra !== false ? "Intra-state" : "Inter-state"}</div>` : ""}</div>`;
+  const includeDueDate = (o.l || "band") !== "receipt" && t.dueDate && !detailMeta.some(([label]) => /^(due\s*date|valid\s*until)$/i.test(String(label || "").trim()));
+  const details = `<div class="dt">${detailMeta.map(m => `<div><span>${m[0]}</span>${m[1]}</div>`).join("")}${includeDueDate ? `<div><span>${isQuotation ? "Valid until" : "Due date"}</span>${t.dueDate}</div>` : ""}${lvl === 2 ? `<div><span>Supply type</span>${t.intra !== false ? "Intra-state" : "Inter-state"}</div>` : ""}</div>`;
   const hsnT = (lvl && F.hsnSum) || lvl === 2 ? `<div class="hsnw"><div class="lb">HSN / SAC summary</div><table class="hsnt"><thead><tr><th>HSN/SAC</th><th class="r">Taxable</th><th class="r">Rate</th>${t.intra !== false ? '<th class="r">CGST</th><th class="r">SGST</th>' : '<th class="r">IGST</th>'}<th class="r">Total tax</th></tr></thead><tbody>${c.hsn.map(h => `<tr><td>${h.hsn}</td><td class="r num">${fmt2(h.taxable)}</td><td class="r num">${h.gst}%</td>${t.intra !== false ? `<td class="r num">${fmt2(h.tax / 2)}</td><td class="r num">${fmt2(h.tax / 2)}</td>` : `<td class="r num">${fmt2(h.tax)}</td>`}<td class="r num">${fmt2(h.tax)}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const notes = (F.notes && F.notes.length ? F.notes : ["Payment due within 15 days. Interest at 18% p.a. on late payment."]).map(n => `<li>${n}</li>`).join("");
-  const bankBlock = t.showBankDetails === false ? "" : `<div><b>Bank details</b>${t.bank ? t.bank[0] : "HDFC Bank"} · A/c ${t.bank ? t.bank[1] : "50200012345678"}<br>IFSC ${t.bank ? t.bank[2] : "HDFC0001234"}${t.bank?.[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`;
+  const noteList = [...(F.notes || []), ...String(t.terms || "").split("\n").filter(Boolean)];
+  const notes = noteList.map(n => `<li>${n}</li>`).join("");
+  const bankBlock = t.showBankDetails === false || (t.docType && !t.bank?.some(Boolean)) ? "" : `<div><b>Bank details</b>${t.bank ? t.bank[0] : "HDFC Bank"}${t.bank?.[1] ? ` · A/c ${t.bank[1]}` : ""}${t.bank?.[2] ? `<br>IFSC ${t.bank[2]}` : ""}${t.bank?.[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`;
   const receiptPayment = bankBlock || pay ? `<div class="receipt-payment">${bankBlock}${pay}</div>` : "";
-  const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}${t.hideNotes ? "" : `<div><b>Declarations</b><ul class="nl">${notes}<li>Subject to ${(t.city ? t.city.split(",")[0] : "Jurisdiction")} jurisdiction. E.&amp;O.E.</li></ul></div>`}</div>`;
+  const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}${t.hideNotes || !notes ? "" : `<div><b>Notes &amp; terms</b><ul class="nl">${notes}</ul></div>`}</div>`;
   const sigKind = t.hideSignature ? "none" : (o.sig || t.sig || "script");
   const signatureImage = t.hideSignature ? null : (o.sigImg || t.sigImg);
   const sigEl = sigKind === "none" ? "" : sigKind === "drawn" && signatureImage ? `<img class="sigimg" src="${signatureImage}" alt="Signature">` : `<div class="sig">${t.sign || "Authorised Signatory"}</div>`;
@@ -794,10 +808,10 @@ export function renderA4(t, o = {}) {
   const message = mt === "none" || mt === "review"
     ? reviewMessage
     : `${mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`}${reviewQrCustom ? reviewMessage : ""}`;
-  const seal = !t.hideSignature && o.seal !== false ? `<span class="seal">✓ Verified</span><span>Scan the QR to check this invoice is genuine.</span>` : "";
+  const seal = !t.hideSignature && o.seal !== false ? `<span class="seal">✓ Verified</span><span>Scan the QR to check this ${isQuotation ? "quotation" : "invoice"} is genuine.</span>` : "";
   const strip = `<div class="st">${seal}<span>${lvl ? `${t.gstin ? `GSTIN ${t.gstin} · ` : ""}Reverse charge: ${c.rcm ? "Yes" : "No"} · ` : ""}${L("thanks")}${lvl ? ` · ${W ? W + " · " : ""}${F.social ? F.social + " · " : ""}Page 1 of 1` : ""}</span></div>`;
   const order = (o.blocks || Object.keys(BLOCKS).map(k => ({ k, on: true }))).filter(b => b.on !== false);
-  const show = k => !((k === "details" || k === "terms") && !lvl) && !(k === "hsn" && !hsnT) && !(k === "refs" && !refsHtml);
+  const show = k => !((k === "details" || k === "terms") && !lvl && !t.docType) && !(k === "hsn" && !hsnT) && !(k === "refs" && !refsHtml);
   const flow = (mode, wrap = x => x) => order.filter(b => show(b.k)).map(b => {
     const k = b.k; let h = "";
     if (k === "parties") {
@@ -823,13 +837,13 @@ export function renderA4(t, o = {}) {
     case "band": body = `<div class="band ${A ? "hasart" : ""}">${A}${head}${title}</div><div class="pd col">${flow({})}${strip}</div>`; break;
     case "sidebar": body = `<div class="lay"><div class="sb ${A ? "hasart" : ""}">${A}${head}${party(ps[0], 0)}${due}${pay}</div><div class="main pd col">${title}${flow({ noParties: true, noQr: true })}${strip}</div></div>`; break;
     case "classic": body = `${strip0 || '<div class="topline"></div>'}<div class="pd col"><div class="row">${head}${title}</div>${flow({ boxes: true })}${strip}</div>`; break;
-    case "minimal": body = `${strip0}<div class="pd col"><div class="row"><div><div class="topnm">${t.biz}</div><div class="bar"></div>${lvl ? `<div class="sm" style="margin-top:.5em">GSTIN ${t.gstin}${F.ids ? "<br>" + F.ids : ""}</div>` : ""}</div>${title}</div>${due}${flow({ noDue: true })}${strip}</div>`; break;
+    case "minimal": body = `${strip0}<div class="pd col"><div class="row"><div><div class="topnm">${t.biz}</div><div class="bar"></div><div class="sm" style="margin-top:.5em">${sellerInfo}</div></div>${title}</div>${due}${flow({ noDue: true })}${strip}</div>`; break;
     case "hero": body = `<div class="pd col"><div class="row">${head}${title}</div><div class="herocard ${A ? "hasart" : ""}">${A}${due}${t.showUpiDetails === false ? "" : '<div class="paybtn">Pay by UPI →</div>'}</div>${flow({ noDue: true })}${strip}</div>`; break;
-    case "split": body = `<div class="splt"><div class="artp ${A ? "hasart" : ""}">${A}<div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${t.city}${lvl && F.ids ? "<br>" + F.ids : ""}</div></div><div class="pd">${title}${due}</div></div><div class="pd col">${flow({ noDue: true })}${strip}</div>`; break;
+    case "split": body = `<div class="splt"><div class="artp ${A ? "hasart" : ""}">${A}<div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${sellerInfo}</div></div><div class="pd">${title}${due}</div></div><div class="pd col">${flow({ noDue: true })}${strip}</div>`; break;
     case "receipt": body = `<div class="rc">${strip0}${head}${title}${flow({ receipt: true })}${(!lvl || !order.some(b => b.k === "terms" && b.on !== false)) && (bankBlock || pay) ? receiptPayment : ""}${strip}</div>`; break;
-    case "editorial": body = `${strip0}<div class="pd col"><div class="row"><div class="ed">Invoice</div>${title}</div>${head}${flow({})}${strip}</div>`; break;
+    case "editorial": body = `${strip0}<div class="pd col"><div class="row"><div class="ed">${docL}</div>${title}</div>${head}${flow({})}${strip}</div>`; break;
     case "cards": body = `<div class="pd col"><div class="cd row">${head}${title}</div>${flow({ cards: true }, cardWrap)}${strip}</div>`; break;
-    case "frame": body = `<div class="fwrap ${A ? "hasart" : ""}">${A}<div class="fr"><div class="pd col"><div class="ctr">${head}<div class="orn">✦ ✦ ✦</div></div>${flow({})}${strip}</div></div></div>`; break;
+    case "frame": body = `<div class="fwrap ${A ? "hasart" : ""}">${A}<div class="fr"><div class="pd col"><div class="ctr">${head}<div class="orn">✦ ✦ ✦</div>${title}</div>${flow({})}${strip}</div></div></div>`; break;
     default: body = `<div class="band ${A ? "hasart" : ""}">${A}${head}${title}</div><div class="pd col">${flow({})}${strip}</div>`; break;
   }
   const rib = st === "overdue" ? `<div class="rib od"><span>Overdue by 12 days</span><span>Please pay ${fmt(c.due)} today</span></div>` : st === "part" ? `<div class="rib pp"><span>${fmt(c.paidPart)} paid</span><span class="bar"><i></i></span><span>${fmt(c.due)} left</span></div>` : "";
@@ -839,9 +853,10 @@ export function renderA4(t, o = {}) {
 /* Phone format */
 export function renderPhone(t, o = {}) {
   const R = resolve(t, o), { L, pal } = R, st = o.status || "sent", c = calc(t, st, o), F = c.F;
+  const isQuotation = isQuotationDocument(t);
   const A = art(o.art ?? t.art, (t.id || "inv") + "ph" + (o.v || 0), pal.acc, pal.acc2);
   const rib = st === "overdue" ? `<div class="rib od">Overdue by 12 days</div>` : st === "part" ? `<div class="rib pp">${fmt(c.paidPart)} paid · ${fmt(c.due)} left</div>` : "";
-  const lines = c.lines.map((l, index) => `<div class="ln${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><span>${l.desc}<small>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}` : (l.sub || l.nw || "")}</small></span><span>${fmt(l.net)}</span></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="ln${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><span>${l.desc}<small>${l.qty.toLocaleString("en-IN")} ${l.unit} × ${fmt(l.rate)}${l.hsn ? ` · HSN/SAC ${l.hsn}` : ""} · GST ${l.gst}%</small>${l.sub ? `<small>${l.sub}</small>` : ""}</span><span>${fmt(l.net)}</span></div>`).join("");
   const mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQr = o.qrImg || t.qrImg || t.upiQrUrl;
@@ -853,8 +868,11 @@ export function renderPhone(t, o = {}) {
     ? `<img class="ph-logo" src="${businessLogo}" alt="${t.biz} logo" />`
     : `<span class="ph-logo ph-logo-text">${t.logo || (t.biz || "IN").slice(0, 2).toUpperCase()}</span>`;
   const buyer = F.parties?.[0] || {};
-  const customerDetails = `<div class="sec"><b>Billed to</b><strong>${buyer.n || t.client || "Customer"}</strong>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.s ? `<span>${buyer.s}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div>`;
-  const referenceDetails = `<div class="sec"><div class="ln"><span>Invoice no.</span><strong>${t.invoiceNumber || "INV-001"}</strong></div><div class="ln"><span>Invoice date</span><span>${t.invoiceDate || ""}</span></div>${t.gstin ? `<div class="ln"><span>Seller GSTIN</span><span>${t.gstin}</span></div>` : ""}</div>`;
+  const customerDetails = `<div class="sec"><b>${buyer.h || (isQuotation ? "Prepared for" : "Billed to")}</b><strong>${buyer.n || t.client || "Customer"}</strong>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.s ? `<span>${buyer.s}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div>`;
+  const referenceDetails = `<div class="sec">${F.meta.filter(([, value]) => value).map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}</div>`;
+  const bankDetails = t.showBankDetails === false ? [] : [ ["Bank", t.bank?.[0]], ["Account", t.bank?.[1]], ["IFSC", t.bank?.[2]], ["Branch", t.bank?.[3]] ].filter(([, value]) => value);
+  const notes = t.hideNotes ? [] : [...(F.notes || []), ...String(t.terms || "").split("\n").filter(Boolean)];
+  const extraDetails = `${bankDetails.length ? `<div class="sec"><b>Bank details</b>${bankDetails.map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}</div>` : ""}${notes.length ? `<div class="sec"><b>Notes &amp; terms</b>${notes.map(note => `<span>${note}</span>`).join("")}</div>` : ""}`;
   const reviewMarkup = reviewQrCustom
     ? `<div class="msgp phone-review-qr"><img src="${reviewQrCustom}" alt="Rate us QR"/><span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
     : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
@@ -862,21 +880,22 @@ export function renderPhone(t, o = {}) {
   const sigKind = o.sig || t.sig || "script";
   const signatureImage = o.sigImg || t.sigImg;
   const phoneSignature = sigKind === "none" ? "" : `<div class="sec phone-signature"><span>For ${t.biz || "Business"}</span>${sigKind === "drawn" && signatureImage ? `<img src="${signatureImage}" alt="Authorized signature"/>` : `<strong>${t.sign || "Authorized Signatory"}</strong>`}<small>Authorized signatory</small></div>`;
-  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><div class="ph-brand">${logoMarkup}<div><strong>${t.biz}</strong><span class="sm">${F.doc}</span></div></div><span class="sm">${st === "paid" ? "Paid in full" : L("due")} · ${st === "overdue" ? "was due " + (t.dueDate || "") : (t.dueDate || "")}</span><span class="big">${fmt(st === "paid" ? c.total : c.due)}</span><span class="sm">${words(st === "paid" ? c.total : c.due)}</span></div></div>
+  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><div class="ph-brand">${logoMarkup}<div><strong>${t.biz}</strong><span class="sm">${F.doc}</span></div></div>${t.city ? `<span class="sm">${t.city}</span>` : ""}${t.phone ? `<span class="sm">${t.phone}</span>` : ""}${t.email ? `<span class="sm">${t.email}</span>` : ""}<span class="sm">${isQuotation ? "Quotation total · Valid until" : st === "paid" ? "Paid in full" : L("due")} · ${t.dueDate || ""}</span><span class="big">${fmt(isQuotation || st === "paid" ? c.total : c.due)}</span><span class="sm">${words(isQuotation || st === "paid" ? c.total : c.due)}</span></div></div>
   ${referenceDetails}${customerDetails}
   <div class="sec">${lines}<div class="ln"><span>GST${c.rcm ? " · paid by you under RCM" : ""}</span><span>${fmt(c.tax)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>−${fmt(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>${c.advLbl}</span><span>−${fmt(c.adv)}</span></div>` : ""}</div>
-  ${t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid in full</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
+  ${isQuotation || t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid in full</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
   ${paymentQrMarkup ? `<div class="sec" style="display:grid;justify-items:center;gap:6px"><span>Scan to pay via UPI</span>${paymentQrMarkup}${t.upi ? `<strong>${t.upi}</strong>` : ""}</div>` : ""}
-  ${reviewMarkup}${footerMessage}${phoneSignature}
-  <div class="sec" style="border:0">${o.seal !== false ? `<span class="seal">✓ Verified invoice · tap to check</span>` : ""}<div class="alt" style="justify-content:space-between"><span>Download PDF</span><span>GST details ›</span></div>${F.refs ? `<div class="alt"><span>View design board ›</span></div>` : ""}${F.web || F.social ? `<div class="alt"><span>${[F.web, F.social].filter(Boolean).join(" · ")}</span></div>` : ""}</div>
+  ${extraDetails}${reviewMarkup}${footerMessage}${phoneSignature}
+  <div class="sec" style="border:0">${o.seal !== false ? `<span class="seal">✓ Verified ${isQuotation ? "quotation" : "invoice"} · tap to check</span>` : ""}<div class="alt" style="justify-content:space-between"><span>Download PDF</span><span>GST details ›</span></div>${F.refs ? `<div class="alt"><span>View design board ›</span></div>` : ""}${F.web || F.social ? `<div class="alt"><span>${[F.web, F.social].filter(Boolean).join(" · ")}</span></div>` : ""}</div>
   ${festBar(o.occ ?? t.occ, t)}${st === "paid" ? `<div class="stamp">PAID</div>` : ""}</div>`;
 }
 
 /* Thermal 80mm format */
 export function renderThermal(t, o = {}) {
   const st = o.status || "sent", c = calc(t, st, o), F = c.F, occ = o.occ ?? t.occ, mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
+  const isQuotation = isQuotationDocument(t);
   const n2 = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div><div class="ln"><span>${l.rate ? `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}` : (l.nw || "")}</span><span>${n2(l.net)}</span></div></div>`).join("");
+  const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div>${l.sub ? `<div>${l.sub}</div>` : ""}<div class="ln"><span>${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}</span><span>${n2(l.net)}</span></div><div>${l.hsn ? `HSN/SAC ${l.hsn} · ` : ""}GST ${l.gst}%</div></div>`).join("");
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
   const thermalPaymentQr = t.showUpiDetails === false ? "" : qrCustom
     ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />`
@@ -889,9 +908,13 @@ export function renderThermal(t, o = {}) {
   const sigKind = o.sig || t.sig || "script";
   const sigImg = o.sigImg || t.sigImg;
   const thermalSignature = sigKind === "none" ? "" : `<div class="th-signature"><div>For ${t.biz}</div>${sigKind === "drawn" && sigImg ? `<img src="${sigImg}" alt="Authorized signature" />` : `<strong>${t.sign || "Authorized Signatory"}</strong>`}<small>Authorized signatory</small></div>`;
-  return `<div class="th">${thermalLogo}<div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div><div class="c">GSTIN ${t.gstin || "N/A"}</div>${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div><div class="ln"><span>${t.invoiceNumber || "INV-001"}</span><span>${t.invoiceDate || "04-11-2026"}</span></div><div class="th-buyer"><b>To: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
-  <div class="ln"><span>Taxable</span><span>${n2(c.taxable)}</span></div>${c.byRate.filter(b => b.r > 0).map(b => `<div class="ln"><span>${t.intra !== false ? "CGST+SGST" : "IGST"} ${b.r}%${c.rcm ? " RCM" : ""}</span><span>${n2(b.tax)}</span></div>`).join("")}<div class="ln big"><span>TOTAL</span><span>${fmt(c.total)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>-${n2(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>Advance</span><span>-${c.adv.toLocaleString("en-IN")}</span></div>` : ""}<div class="ln b"><span>${st === "paid" ? "PAID" : "DUE"}</span><span>${fmt(st === "paid" ? c.total : c.due)}</span></div><div class="dl"></div>
-  ${thermalPaymentQr ? `<div class="c">Scan to pay by UPI</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you, visit again</div></div>`;
+  const bankDetails = t.showBankDetails === false ? [] : [["Bank", t.bank?.[0]], ["Account", t.bank?.[1]], ["IFSC", t.bank?.[2]], ["Branch", t.bank?.[3]]].filter(([, value]) => value);
+  const notes = t.hideNotes ? [] : [...(F.notes || []), ...String(t.terms || "").split("\n").filter(Boolean)];
+  const extraDetails = `${bankDetails.length ? `<div class="dl"></div><div class="b">Bank details</div>${bankDetails.map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}` : ""}${notes.length ? `<div class="dl"></div><div class="b">Notes &amp; terms</div>${notes.map(note => `<div>${note}</div>`).join("")}` : ""}`;
+  const references = F.meta.filter(([, value]) => value).map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("");
+  return `<div class="th">${thermalLogo}<div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div>${t.gstin ? `<div class="c">GSTIN ${t.gstin}</div>` : ""}${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div>${references}<div class="th-buyer"><b>${isQuotation ? "Prepared for" : "To"}: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
+  <div class="ln"><span>Taxable</span><span>${n2(c.taxable)}</span></div>${c.byRate.filter(b => b.r > 0).map(b => `<div class="ln"><span>${t.intra !== false ? "CGST+SGST" : "IGST"} ${b.r}%${c.rcm ? " RCM" : ""}</span><span>${n2(b.tax)}</span></div>`).join("")}<div class="ln big"><span>TOTAL</span><span>${fmt(c.total)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>-${n2(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>Advance</span><span>-${c.adv.toLocaleString("en-IN")}</span></div>` : ""}${isQuotation ? "" : `<div class="ln b"><span>${st === "paid" ? "PAID" : "DUE"}</span><span>${fmt(st === "paid" ? c.total : c.due)}</span></div>`}<div class="dl"></div>
+  ${thermalPaymentQr ? `<div class="c">Scan to pay by UPI</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${extraDetails}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you</div></div>`;
 }
 
 export const render = (t, o = {}) => {
@@ -933,10 +956,10 @@ export function invoxaInvoiceToEngineTemplate(inv) {
   const showUpiDetails = !hidden.bankUpi && Boolean(payment.upiId || seller.upiId || payment.upiQrUrl || inv.upiQrUrl);
   const showBankDetails = !hidden.bankUpi && Boolean(payment.bankName || payment.accountNumber || payment.ifsc || payment.branch);
   const items = (inv.items || []).map(item => [
-    item.description || item.name || "Item",
-    item.hsnSac || item.hsn || "998314",
-    parseFloat(item.quantity || item.qty || 1),
-    parseFloat(item.rate || 0),
+    item.description ?? item.name ?? "",
+    item.hsnSac ?? item.hsn ?? "",
+    parseFloat(item.quantity ?? item.qty ?? 1) || 0,
+    parseFloat(item.rate ?? 0) || 0,
     item.unit || "nos",
     parseFloat(item.taxRate !== undefined ? item.taxRate : 18)
   ]);
@@ -953,8 +976,8 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     return parts.join(' · ') || item.sub || '';
   });
   const indDetails = inv.industryType && inv.industryType !== 'standard' ? (inv.industryDetails || {}) : {};
-  const sellerState = seller.state || tpl.state || "Maharashtra";
-  const clientState = client.state || tpl.cstate || sellerState;
+  const sellerState = seller.state || "";
+  const clientState = client.state || "";
   const intra = sellerState.toLowerCase() === clientState.toLowerCase();
   const posCode = getGstStateCode(clientState, client.gstin);
 
@@ -986,7 +1009,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     docType: inv.docType === 'quotation' ? 'quote' : (inv.docType || 'invoice'),
     showUpiDetails,
     showBankDetails,
-    biz: seller.name || tpl.biz || "Krishna Enterprises",
+    biz: seller.name || "Your Business",
     logo: (seller.name ? seller.name.slice(0, 2) : (tpl.logo || "KR")).toUpperCase(),
     logoImg: hidden.branding ? null : (inv.logoImgUrl || inv.logoImg || tpl.logoImg || null),
     stamp: hidden.branding ? "off" : (inv.stampStyle !== undefined ? inv.stampStyle : (tpl.stamp || "brand")),
@@ -1000,8 +1023,8 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     hideSignature: Boolean(hidden.branding),
     hideNotes: Boolean(hidden.notesTerms),
     ids: seller.pan ? "PAN " + seller.pan : "",
-    city: [seller.address, seller.city, seller.state].filter(Boolean).join(", ") || tpl.city || "",
-    gstin: seller.gstin || tpl.gstin || "",
+    city: [seller.address, seller.city, seller.state, seller.pincode].filter(Boolean).join(", "),
+    gstin: seller.gstin || "",
     pos: posCode ? `${clientState} (${posCode})` : clientState,
     fd: tpl.fd || "Fraunces",
     fb: tpl.fb || "Manrope",
@@ -1011,18 +1034,20 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     acc2: INVOICE_THEME_PALETTES[inv.theme]?.acc2 || tpl.acc2 || (inv.layout === 'classic' || inv.layout === 'receipt' ? '#475569' : '#3FA79B'),
     soft: INVOICE_THEME_PALETTES[inv.theme]?.soft || tpl.soft || (inv.layout === 'classic' || inv.layout === 'receipt' ? '#F8FAFC' : '#E6F2F0'),
     art: inv.artStyle || tpl.art || (inv.layout === 'classic' || inv.layout === 'receipt' || inv.layout === 'thermal' ? 'none' : 'waves'),
-    client: client.name || tpl.client || "Customer",
-    ccity: hidden.customerDetails ? "" : ([client.address, client.city, client.state].filter(Boolean).join(", ") || tpl.ccity || ""),
-    cstate: clientState,
-    cg: hidden.customerDetails ? "" : (client.gstin || tpl.cg || ""),
+    client: client.name || "Customer",
+    ccity: hidden.customerDetails ? "" : [client.address, client.city, client.state].filter(Boolean).join(", "),
+    clientPincode: hidden.customerDetails ? "" : (client.pincode || ""),
+    cstate: hidden.customerDetails ? "" : clientState,
+    cg: hidden.customerDetails ? "" : (client.gstin || ""),
     clientPhone: hidden.customerDetails ? "" : (client.phone || ""),
     clientEmail: hidden.customerDetails ? "" : (client.email || ""),
-    gst: inv.items && inv.items[0] ? (inv.items[0].taxRate || 18) : (tpl.gst || 18),
+    gst: inv.items && inv.items[0] ? (inv.items[0].taxRate ?? 18) : (tpl.gst ?? 18),
+    disc: Number(inv.discountRate) || 0,
     intra: typeof inv.isInterState === 'boolean' ? !inv.isInterState : intra,
     invoiceNumber: inv.invoiceNumber || inv.quoteNumber || tpl.invoiceNumber || "INV-2026-001",
     invoiceDate: inv.invoiceDate || inv.quoteDate || tpl.invoiceDate || new Date().toISOString().split('T')[0],
     dueDate: inv.dueDate || inv.validUntil || tpl.dueDate || new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-    po: inv.poNumber || tpl.po || "",
+    po: inv.poNumber || "",
     ship: indDetails.shipTo || "",
     eway: indDetails.ewayBillNo || "",
     veh: indDetails.vehicleNo || "",
@@ -1034,19 +1059,19 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     guestCount: indDetails.guestCount || "",
     hallmarkNote: indDetails.hallmarkNote || "",
     itemSubtitles,
-    notes: inv.notes ? (Array.isArray(inv.notes) ? inv.notes : String(inv.notes).split('\n').filter(Boolean)) : (isCustomBiz ? undefined : tpl.notes),
-    terms: inv.terms || (isCustomBiz ? undefined : tpl.terms),
+    notes: Array.isArray(inv.notes) ? inv.notes : String(inv.notes || '').split('\n').filter(Boolean),
+    terms: inv.terms || "",
     adv: parseFloat(Number(inv.customerCreditApplied) > 0 ? inv.customerCreditApplied : (tpl.adv !== undefined ? tpl.adv : (inv.advancePaid || 0))),
     advLbl: Number(inv.customerCreditApplied) > 0 ? "Customer credit applied" : (tpl.advLbl || "Advance received"),
     board: tpl.board,
     site: tpl.site,
     stage: tpl.stage,
-    items: items.length ? items : (tpl.items || [["Professional Services", "998314", 1, 1000, "nos", 18]]),
+    items,
     sign: seller.authorizedSignatory || seller.name || tpl.sign || "Authorized Signatory",
     upi: payment.upiId || seller.upiId || "",
     bank: [payment.bankName || "", payment.accountNumber || "", payment.ifsc || "", payment.branch || ""],
-    phone: seller.phone || tpl.phone || "",
-    email: seller.email || tpl.email || ""
+    phone: seller.phone || "",
+    email: seller.email || ""
   };
 }
 

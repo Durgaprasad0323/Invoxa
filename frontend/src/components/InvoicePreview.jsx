@@ -75,7 +75,9 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   // Render modern HTML based on layout
   const renderEngineHtml = () => {
     // If invoice was saved with pre-baked HTML, only use it when NOT in the live editor
-    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
+    const isQuotation = ['quote', 'quotation', 'estimate'].includes(invoice.docType)
+    const hasQuotationTitle = !isQuotation || /\bquotation\b/i.test(invoice.renderedHtml || '')
+    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
       return invoice.renderedHtml
     }
 
