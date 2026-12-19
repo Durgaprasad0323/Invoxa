@@ -88,142 +88,22 @@
 
 .tm-template-thumbnail {
   display: flex;
-  height: 258px;
+  height: 320px;
   align-items: flex-start;
   justify-content: center;
   overflow: hidden;
-  padding: 16px 20px 0;
+  padding: 14px 16px 0;
+  box-sizing: border-box;
   background:
     radial-gradient(circle at 90% 12%, var(--template-accent-soft), transparent 33%),
     linear-gradient(135deg, #f7f8fb, #eef1f6);
 }
 
-.tm-template-paper {
-  display: flex;
-  width: min(100%, 300px);
-  min-height: 310px;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px 18px;
-  border: 1px solid #e5e7eb;
-  border-top: 5px solid var(--template-accent);
-  border-radius: 4px 4px 0 0;
-  background: #fff;
-  box-shadow: 0 5px 16px rgba(15, 23, 42, .12);
-  transform: translateY(0);
-}
-
-.tm-template-paper-heading,
-.tm-template-paper-brand,
-.tm-template-paper-row,
-.tm-template-paper-total,
-.tm-template-paper-table-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tm-template-paper-brand {
-  min-width: 0;
-  justify-content: flex-start;
-}
-
-.tm-template-paper-brand > span:last-child {
-  display: grid;
-  min-width: 0;
-}
-
-.tm-template-paper-logo {
-  display: grid;
-  width: 24px;
-  height: 24px;
+.tm-template-rendered-invoice {
+  display: block;
+  width: min(100%, 340px);
   flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--template-accent);
-  color: #fff;
-  font-size: 8px;
-  font-weight: 800;
-}
-
-.tm-template-paper-brand b {
-  overflow: hidden;
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tm-template-paper-brand small,
-.tm-template-paper-customer small {
-  color: #7b8494;
-  font-size: 6px;
-}
-
-.tm-template-paper-doc {
-  color: var(--template-accent);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .08em;
-}
-
-.tm-template-paper-customer {
-  display: grid;
-  gap: 3px;
-  margin: 7px 0;
-  padding: 8px;
-  border-radius: 4px;
-  background: var(--template-accent-soft);
-}
-
-.tm-template-paper-customer b {
-  font-size: 8px;
-}
-
-.tm-template-paper-table-head {
-  padding: 5px 0;
-  border-bottom: 1px solid var(--template-accent);
-  color: #566174;
-  font-size: 6px;
-  font-weight: 800;
-  letter-spacing: .04em;
-}
-
-.tm-template-paper-row {
-  min-width: 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #edf0f4;
-  color: #445065;
-  font-size: 7px;
-}
-
-.tm-template-paper-row span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tm-template-paper-row span:last-child {
-  flex: 0 0 auto;
-}
-
-.tm-template-paper-total {
-  margin-top: 3px;
-  color: #4b5563;
-  font-size: 7px;
-}
-
-.tm-template-paper-total b {
-  color: var(--template-accent);
-  font-size: 10px;
-}
-
-.tm-template-paper-footer {
-  width: 55%;
-  height: 3px;
-  margin-top: 10px;
-  background: var(--template-accent-secondary);
-  opacity: .65;
+  pointer-events: none;
 }
 
 .tm-template-gallery-card-info {
@@ -317,11 +197,7 @@
   }
 
   .tm-template-thumbnail {
-    height: 238px;
-  }
-
-  .tm-template-paper {
-    width: min(100%, 320px);
+    height: 300px;
   }
 
   .tm-back-to-gallery {
@@ -2952,6 +2828,19 @@
 }
 
 /* Keep the template form and live document together; phone uses a vertical split. */
+#cuModal.cu-modal-has-split {
+  align-items: stretch;
+}
+
+#cuModal.cu-modal-has-split .cuBox {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
 #cuModal.cu-modal-has-split .cuBd-form {
   min-height: 0;
   overflow: hidden;

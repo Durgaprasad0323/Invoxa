@@ -32,7 +32,6 @@ import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { buildItemSubtitle, INDUSTRY_DETAIL_FIELDS, filterIndustryMeta, isIndustryDetailFieldActive, isIndustryMetaVisible } from '../utils/industryProfiles'
 import { emptyIndustryParty, emptyTemplateExtras, getTemplateStarterDetails, joinTemplateAddress, splitTemplateAddress, templateIndustryProfile } from '../utils/templateStarterDetails'
-import { buildExampleTemplatePreview } from '../utils/invoicePreviewExamples'
 import { INDUSTRY_PROFILES } from '../utils/industryProfiles'
 import BillingUnitSelect from './BillingUnitSelect'
 import '../templateEngine.css'
@@ -81,6 +80,30 @@ const mixerSteps = [
   { key: 'branding', title: 'Branding, Seal & Sign', icon: 'image', optional: 'branding' },
   { key: 'notes', title: 'Notes & Terms', icon: 'fileText', optional: 'notesTerms' }
 ]
+const renderIndustryTemplateExample = (industry, style) => {
+  const namedPalette = industry.pal
+    ? Object.values(PAL_FAM).flatMap(palettes => palettes).find(palette => palette[0] === industry.pal)
+    : null
+  const fontPairIndex = industry.fp
+    ? FONTPAIRS.findIndex(fontPair => fontPair.fd === industry.fp[0] && fontPair.fb === industry.fp[1])
+    : -1
+  return sanitizeInvoiceHtml(render(
+    { ...style, industryId: industry.id, industryType: templateIndustryProfile(industry.id) },
+    {
+      l: industry.l || 'band', out: 'a4', lvl: industry.lvl || '1', size: 1,
+      pal: namedPalette ? palFrom(namedPalette[1], namedPalette[2]) : null,
+      fp: fontPairIndex >= 0 ? String(fontPairIndex) : '',
+      lang: industry.lang || style.lang || 'en', tb: industry.tb || 'clean',
+      cols: industry.cols || {}, stamp: industry.stamp ?? style.stamp ?? 'brand',
+      sig: style.sig || 'script', sigImg: style.sigImg || null,
+      qr: industry.qr || style.qr || 'classic', qrImg: style.qrImg || null,
+      reviewQrImg: style.reviewQrImg || null,
+      msg: industry.msg || style.msg || 'none', art: industry.art || style.art || 'none',
+      occ: industry.occ || style.occ || 'none', seal: true, status: 'sent',
+      showUpiQrPlaceholder: true, showReviewQrPlaceholder: true
+    }
+  ))
+}
 function MixerFormStep({ step, number, expanded, onToggle, onContinue, continueLabel, children }) {
   return (
     <section id={'mixer-fill-' + step.key} className="form-card accordion-card mixer-form-step" data-preview-section={step.key === 'branding' ? 'seller' : step.key === 'notes' ? 'payment' : step.key}>
@@ -1495,6 +1518,8 @@ export default function TemplateMixer({
     const itemError = getMixerItemError()
     if (itemError) {
       setFillStepError(itemError)
+      setExamplesEnabled(false)
+      setShowTemplatePreview(false)
       setModalOpen(true)
       goToMixerStep('items')
       return
@@ -1552,8 +1577,19 @@ export default function TemplateMixer({
   ])
 
   // Generate Current Rendered HTML
+  const examplePreviewStyle = {
+    ...baseStyle,
+    industryId: currentIndustryId,
+    industryType: cuIndustryType,
+    showUpiDetails: !hiddenSections.bankUpi,
+    showBankDetails: !hiddenSections.bankUpi,
+    bank: hiddenSections.bankUpi ? [] : baseStyle.bank,
+    upi: hiddenSections.bankUpi ? '' : baseStyle.upi,
+    hideNotes: Boolean(hiddenSections.notesTerms),
+    hideSignature: Boolean(hiddenSections.branding)
+  }
   const livePreviewHtml = sanitizeInvoiceHtml(render(
-    examplesEnabled ? buildExampleTemplatePreview(currentStyle, Boolean(hiddenSections.bankUpi)) : currentStyle,
+    examplesEnabled ? examplePreviewStyle : currentStyle,
     {
       ...renderOptions,
       showUpiQrPlaceholder: !hiddenSections.bankUpi,
@@ -1577,8 +1613,7 @@ export default function TemplateMixer({
           {INDUSTRIES.map((industry) => {
             const style = STYLES.find(item => item.id === industry.s) || STYLES[0]
             const layoutName = LAYOUTS.find(([id]) => id === industry.l)?.[1] || 'Classic'
-            const rows = fmtOf(style).rows.slice(0, 3)
-            const total = rows.reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.rate) || 0), 0)
+            const templateHtml = renderIndustryTemplateExample(industry, style)
             return (
               <button
                 key={industry.id}
@@ -1591,32 +1626,12 @@ export default function TemplateMixer({
                   setShowTemplatePreview(true)
                 }}
                 style={{
-                  '--template-accent': style.acc || '#15865a',
-                  '--template-accent-soft': style.soft || '#e8f5ef',
-                  '--template-accent-secondary': style.acc2 || '#62b7a0'
+                  '--template-accent-soft': style.soft || '#e8f5ef'
                 }}
               >
-                <span className="tm-template-thumbnail" aria-hidden="true">
-                  <span className="tm-template-paper">
-                    <span className="tm-template-paper-heading">
-                      <span className="tm-template-paper-brand">
-                        <span className="tm-template-paper-logo">{style.logo || 'IN'}</span>
-                        <span><b>{style.biz}</b><small>{style.city}</small></span>
-                      </span>
-                      <span className="tm-template-paper-doc">INVOICE</span>
-                    </span>
-                    <span className="tm-template-paper-customer"><small>BILL TO</small><b>{style.client}</b></span>
-                    <span className="tm-template-paper-table-head"><span>ITEM DESCRIPTION</span><span>AMOUNT</span></span>
-                    {rows.map((row, index) => (
-                      <span className="tm-template-paper-row" key={`${industry.id}-${index}`}>
-                        <span>{row.desc}</span>
-                        <span>{formatINR((Number(row.qty) || 0) * (Number(row.rate) || 0))}</span>
-                      </span>
-                    ))}
-                    <span className="tm-template-paper-total"><span>TOTAL</span><b>{formatINR(total)}</b></span>
-                    <span className="tm-template-paper-footer" />
-                  </span>
-                </span>
+                <div className="tm-template-thumbnail" aria-hidden="true">
+                  <div className="inv tm-template-rendered-invoice" dangerouslySetInnerHTML={{ __html: templateHtml }} />
+                </div>
                 <span className="tm-template-gallery-card-info">
                   <span><b>{industry.name.split('/')[0].trim()}</b><small>{style.name} · {layoutName}</small></span>
                   <span className="tm-template-gallery-open">Open <Icon name="arrowUpRight" size={16} /></span>
