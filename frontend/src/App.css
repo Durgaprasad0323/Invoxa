@@ -10048,3 +10048,36 @@ body {
   }
   .editor-wrapper .save-toast-banner { flex: 0 0 auto; }
 }
+
+/* Keep the entire invoice visible in the preview pane, with an optional width view. */
+.standard-preview-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.editor-wrapper .preview-sticky-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-wrapper .standard-preview-heading,
+.editor-wrapper .preview-sticky-wrap > .invoice-preview-example-caption { flex: 0 0 auto; }
+.fitted-preview-viewport {
+  overflow: auto;
+  min-width: 0;
+  height: min(75dvh, 800px);
+  scrollbar-width: thin;
+}
+.fitted-preview-space { position: relative; margin-inline: auto; }
+.fitted-preview-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  box-sizing: border-box;
+  padding: 5px;
+}
+@media (min-width: 961px) {
+  .editor-wrapper .editor-layout.mode-split .preview-panel { overflow: hidden; }
+  .editor-wrapper .editor-layout.mode-split .preview-sticky-wrap { height: 100%; }
+  .editor-wrapper .fitted-preview-viewport { flex: 1 1 auto; height: auto; min-height: 0; }
+}
+
+.fitted-preview-viewport[data-fit-page="true"] { overflow: hidden; }

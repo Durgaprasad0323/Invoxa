@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import InvoicePreview from './InvoicePreview'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
@@ -39,6 +39,48 @@ const getInvoicePaymentSummary = (invoice, additionalPayment = 0) => {
   const today = localDateValue()
   const status = grandTotal <= 0.009 ? 'Unpaid' : balance <= 0.009 ? 'Paid' : invoice.dueDate && invoice.dueDate < today ? 'Overdue' : paid > 0 ? 'Partially paid' : 'Unpaid'
   return { grandTotal, credit, amountDue, paid, balance, status }
+}
+
+// Scale the preview to the available space without changing the printable document.
+function FittedInvoicePreview({ children, fitPage }) {
+  const viewportRef = useRef(null)
+  const contentRef = useRef(null)
+  const [size, setSize] = useState({ width: 0, height: 0, contentHeight: 0 })
+  const paperWidth = Math.min(size.width || 750, 750)
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const content = contentRef.current
+    if (!viewport || !content) return
+    const measure = () => {
+      const next = { width: viewport.clientWidth, height: viewport.clientHeight, contentHeight: content.offsetHeight }
+      setSize(previous => previous.width === next.width && previous.height === next.height &&
+        previous.contentHeight === next.contentHeight ? previous : next)
+    }
+    measure()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    observer?.observe(viewport)
+    observer?.observe(content)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [paperWidth])
+
+  const scale = fitPage && size.height && size.contentHeight
+    ? Math.min(1, size.height / size.contentHeight)
+    : 1
+
+  return (
+    <div className="fitted-preview-viewport" data-fit-page={fitPage} ref={viewportRef}>
+      <div className="fitted-preview-space" style={{ width: paperWidth * scale, height: size.contentHeight ? size.contentHeight * scale : undefined }}>
+        <div ref={contentRef} className="fitted-preview-content" style={{ width: paperWidth, transform: `scale(${scale})` }}>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function InvoiceEditor({
@@ -83,6 +125,7 @@ export default function InvoiceEditor({
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
   const [showExamples, setShowExamples] = useState(showPreviewExamples)
+  const [fitPreviewPage, setFitPreviewPage] = useState(true)
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
 
@@ -2109,13 +2152,19 @@ export default function InvoiceEditor({
             <div className="preview-sticky-wrap">
               <div className="standard-preview-heading">
                 <span>{showExamples ? 'Example invoice preview' : 'Live invoice preview'}</span>
-                {!initialInvoice?.id && (
-                  <button type="button" className="standard-preview-toggle" onClick={() => setShowExamples(value => !value)}>
-                    {showExamples ? 'My details' : 'Show example'}
+                <div className="standard-preview-actions">
+                  <button type="button" className="standard-preview-toggle" aria-pressed={fitPreviewPage} onClick={() => setFitPreviewPage(value => !value)}>
+                    {fitPreviewPage ? 'Fit width' : 'Fit page'}
                   </button>
-                )}
+                  {!initialInvoice?.id && (
+                    <button type="button" className="standard-preview-toggle" onClick={() => setShowExamples(value => !value)}>
+                      {showExamples ? 'My details' : 'Show example'}
+                    </button>
+                  )}
+                </div>
               </div>
               {showExamples && <div className="invoice-preview-example-caption">Sample values appear in the preview only. Enter your own details in the form.</div>}
+              <FittedInvoicePreview fitPage={fitPreviewPage}>
               <InvoicePreview
                 invoice={displayPreview}
                 highlightSection={activePreviewHighlight.section}
@@ -2128,6 +2177,7 @@ export default function InvoiceEditor({
                 onLayoutChange={handlePreviewLayoutChange}
                 onThemeChange={handleThemeChange}
               />
+              </FittedInvoicePreview>
             </div>
           </div>
         )}
