@@ -158,7 +158,7 @@ export default function TemplateMixer({
     ? FONTPAIRS.findIndex(fontPair => fontPair.fd === initialIndObj.fp[0] && fontPair.fb === initialIndObj.fp[1])
     : -1
 
-  const [activeTab, setActiveTab] = useState('start')
+  const [activeTab, setActiveTab] = useState('')
   const [showTemplateGallery, setShowTemplateGallery] = useState(() => !invoiceToEdit)
   const [showTemplatePreview, setShowTemplatePreview] = useState(false)
   const [mobileMixerTab, setMobileMixerTab] = useState('controls') // 'controls' | 'stage'
@@ -214,7 +214,7 @@ export default function TemplateMixer({
   const [baseStarterName, setBaseStarterName] = useState(`${initialIndObj.name.split('/')[0].trim()} starter`)
   
   // Customizer Modal State - keep closed until user explicitly clicks Fill Details
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(() => Boolean(invoiceToEdit))
   const [fillStep, setFillStep] = useState('items')
   const [fillStepError, setFillStepError] = useState('')
   const [cuDocType, setCuDocType] = useState('invoice')
@@ -866,6 +866,23 @@ export default function TemplateMixer({
     cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms,
     cuSellerAddress, cuSellerContact, cuBranch, cuClientAddress, cuIndustryType, cuCreditApplied
   ])
+
+  const latestSnapshotRef = useRef(null)
+  latestSnapshotRef.current = getSnapshot()
+
+  // Start history from the selected template or loaded invoice when the editor opens.
+  useEffect(() => {
+    if (!modalOpen) return
+    const timer = setTimeout(() => {
+      const draft = latestSnapshotRef.current
+      initialDraftSnapshotRef.current = draft
+      historyRef.current = [draft]
+      historyIndexRef.current = 0
+      setCanUndo(false)
+      setCanRedo(false)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [modalOpen, invoiceToEditId])
 
   const handleUndo = () => {
     if (historyIndexRef.current > 0) {
@@ -1742,172 +1759,16 @@ export default function TemplateMixer({
     }
   ))
 
-  if (showTemplateGallery && !invoiceToEdit) {
-    return (
-      <div className="template-mixer-view template-gallery-view">
-        <header className="tm-gallery-header">
-          <div>
-            <span className="label">INVOICE DESIGNS</span>
-            <h1>Choose a template</h1>
-            <p className="muted">Open a design to see its invoice preview, then fill in your details.</p>
-          </div>
-          <span className="tm-gallery-count">{INDUSTRIES.length} templates</span>
-        </header>
-
-        <div className="tm-template-gallery-grid">
-          {INDUSTRIES.map((industry) => {
-            const style = STYLES.find(item => item.id === industry.s) || STYLES[0]
-            const layoutName = LAYOUTS.find(([id]) => id === industry.l)?.[1] || 'Classic'
-            const templateHtml = renderIndustryTemplateExample(industry, style)
-            return (
-              <button
-                key={industry.id}
-                type="button"
-                className="tm-template-gallery-card"
-                onClick={() => {
-                  handleApplyIndustry(industry.id, true)
-                  loadSelectedTemplateDetails(industry.id)
-                  setExamplesEnabled(false)
-                  setShowTemplateGallery(false)
-                  setShowTemplatePreview(true)
-                }}
-                style={{
-                  '--template-accent-soft': style.soft || '#e8f5ef'
-                }}
-              >
-                <div className="tm-template-thumbnail" aria-hidden="true">
-                  <div className="inv tm-template-rendered-invoice" dangerouslySetInnerHTML={{ __html: templateHtml }} />
-                </div>
-                <span className="tm-template-gallery-card-info">
-                  <span><b>{industry.name.split('/')[0].trim()}</b><small>{style.name} · {layoutName}</small></span>
-                  <span className="tm-template-gallery-open">Open <Icon name="arrowUpRight" size={16} /></span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className={`template-mixer-view${showTemplatePreview ? ' template-preview-mode' : ''}`} onFocusCapture={handleTemplatePreviewFocus}>
-      {/* Toast Notification Banner */}
-      {saveSuccessToast && (
-        <div style={{
-          position: 'sticky',
-          top: 10,
-          zIndex: 9999,
-          background: saveSuccessToast.tone === 'error'
-            ? 'linear-gradient(135deg, #b91c1c, #dc2626)'
-            : saveSuccessToast.tone === 'warning'
-            ? 'linear-gradient(135deg, #b45309, #d97706)'
-            : saveSuccessToast.tone === 'info'
-              ? 'linear-gradient(135deg, #334155, #475569)'
-              : 'linear-gradient(135deg, #090B1A, #4F46E5)',
-          color: '#ffffff',
-          padding: '12px 18px',
-          borderRadius: 10,
-          marginBottom: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          boxShadow: saveSuccessToast.tone === 'error'
-            ? '0 6px 20px rgba(185,28,28,0.25)'
-            : saveSuccessToast.tone === 'info'
-              ? '0 6px 20px rgba(51,65,85,0.25)'
-              : '0 6px 20px rgba(21,134,90,0.3)',
-          animation: 'slideDown 0.3s ease-out'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Icon name={saveSuccessToast.kind === 'notice' ? 'refresh' : saveSuccessToast.tone === 'error' ? 'info' : 'checkCircle'} size={20} />
-            <div>
-              <strong style={{ display: 'block', fontSize: '0.95rem' }}>
-                {saveSuccessToast.kind === 'notice' ? saveSuccessToast.title : saveSuccessToast.tone === 'error' ? 'Save failed' : saveSuccessToast.tone === 'warning' ? 'Saved in this browser' : `${saveSuccessToast.docType === 'quote' ? 'Quotation' : 'Invoice'} saved`}
-              </strong>
-              <span style={{ fontSize: '0.85rem', opacity: 0.95 }}>{saveSuccessToast.message || ''}</span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {onNavigateToInvoices && saveSuccessToast.kind !== 'notice' && saveSuccessToast.tone !== 'error' && (
-              <button
-                type="button"
-                onClick={() => onNavigateToInvoices(saveSuccessToast.docType)}
-                style={{
-                  background: '#ffffff',
-                  color: '#4F46E5',
-                  border: 'none',
-                  padding: '6px 14px',
-                  borderRadius: 6,
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-                }}
-              >
-                View in {saveSuccessToast.docType === 'quote' ? 'Quotations' : 'Invoices'} <Icon name="arrowUpRight" size={14} />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSaveSuccessToast(null)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#ffffff',
-                fontSize: '1.1rem',
-                cursor: 'pointer',
-                padding: '0 4px',
-                opacity: 0.8
-              }}
-            >
-              <Icon name="x" size={16} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Compact Mixer Header */}
-      <div className="tm-head tm-head-compact">
-        <div className="tm-head-row">
-          {onNavigateToInvoices && (
-            <button
-              type="button"
-              className="back-link-btn"
-              onClick={() => onNavigateToInvoices(cuDocType)}
-              title="Back"
-              aria-label="Back"
-            >
-              <Icon name="arrowLeft" size={16} />
-            </button>
-          )}
-          <div>
-            <h1>{showTemplatePreview ? 'Template Preview' : 'Templates'}</h1>
-            <p className="muted">{showTemplatePreview ? 'Review this invoice design before entering your details.' : 'Preview the selected design, then fill in your invoice details.'}</p>
-          </div>
-          {!invoiceToEdit && (
-            <button
-              type="button"
-              className="chip tm-back-to-gallery"
-              onClick={() => { setShowTemplatePreview(false); setShowTemplateGallery(true) }}
-            >
-              <Icon name="layout" size={15} /> All templates
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Main Mixer Layout: Left Controls + Right Live Stage */}
-      <div className="mixer">
-        {/* Left Side: Tabbed Controls Panel */}
-        <div className="ctrl">
+  const designControls = (
+    <div className="template-mixer-view mixer-design-controls">
+        <div className="ctrl mixer-design-ctrl">
           <div className="tabs">
-            {['start', 'basics', 'colour', 'type', 'arrange', 'brand', 'smart'].map((tabKey) => (
+            {['start', 'basics', 'colour', 'type', 'arrange', 'brand'].map((tabKey) => (
               <button
                 key={tabKey}
                 className="tab"
                 aria-selected={activeTab === tabKey}
-                onClick={() => setActiveTab(tabKey)}
+                onClick={() => setActiveTab(activeTab === tabKey ? '' : tabKey)}
               >
                 {tabKey.charAt(0).toUpperCase() + tabKey.slice(1)}
               </button>
@@ -2356,7 +2217,7 @@ export default function TemplateMixer({
           )}
 
           {/* TAB 7: Smart (Generative Art, Status, Festive banner, Seal) */}
-          {activeTab === 'smart' && (
+          {activeTab === 'brand' && (
             <div className="panel">
               <div className="grp">
                 <div className="glabel">
@@ -2437,210 +2298,200 @@ export default function TemplateMixer({
             </div>
           )}
         </div>
+    </div>
+  )
 
-        {/* Right Side: Live Stage & Interactive Preview */}
-        <div className="stage">
-          {/* Editing Mode Banner */}
-          {invoiceToEdit && (
-            <div style={{
-              width: '100%',
-              background: '#eff6ff',
-              border: '1.5px solid #93c5fd',
-              color: '#1e40af',
-              padding: '10px 16px',
-              borderRadius: 10,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              boxShadow: '0 2px 6px rgba(37,99,235,0.08)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Icon name="edit" size={16} />
-                <div>
-                  <strong style={{ display: 'block', fontSize: '0.92rem' }}>Editing Saved Invoice:</strong>
-                  <span style={{ fontSize: '0.84rem', color: '#3b82f6' }}>
-                    {cuNo || invoiceToEdit.invoiceNumber} — {cuBiz || invoiceToEdit.seller?.name}
-                  </span>
+  const returnToTemplateGallery = () => {
+    setModalOpen(false)
+    setActiveTab('')
+    setShowTemplatePreview(false)
+    setShowTemplateGallery(true)
+    if (invoiceToEdit) onClearEditInvoice?.()
+  }
+
+  useEffect(() => {
+    if (invoiceToEditId) {
+      setShowTemplateGallery(false)
+      setModalOpen(true)
+    }
+  }, [invoiceToEditId])
+
+  if (showTemplateGallery && !invoiceToEdit) {
+    return (
+      <div className="template-mixer-view template-gallery-view">
+        <header className="tm-gallery-header">
+          <div>
+            <span className="label">INVOICE DESIGNS</span>
+            <h1>Choose a template</h1>
+            <p className="muted">Open a design to see its invoice preview, then fill in your details.</p>
+          </div>
+          <span className="tm-gallery-count">{INDUSTRIES.length} templates</span>
+        </header>
+
+        <div className="tm-template-gallery-grid">
+          {INDUSTRIES.map((industry) => {
+            const style = STYLES.find(item => item.id === industry.s) || STYLES[0]
+            const layoutName = LAYOUTS.find(([id]) => id === industry.l)?.[1] || 'Classic'
+            const templateHtml = renderIndustryTemplateExample(industry, style)
+            return (
+              <button
+                key={industry.id}
+                type="button"
+                className="tm-template-gallery-card"
+                onClick={() => {
+                  handleApplyIndustry(industry.id, true)
+                  loadSelectedTemplateDetails(industry.id)
+                  setExamplesEnabled(false)
+                  setShowTemplateGallery(false)
+                  setShowTemplatePreview(false)
+                  setActiveTab('')
+                  setModalOpen(true)
+                }}
+                style={{
+                  '--template-accent-soft': style.soft || '#e8f5ef'
+                }}
+              >
+                <div className="tm-template-thumbnail" aria-hidden="true">
+                  <div className="inv tm-template-rendered-invoice" dangerouslySetInnerHTML={{ __html: templateHtml }} />
                 </div>
-              </div>
-              {onClearEditInvoice && (
-                <button
-                  type="button"
-                  onClick={onClearEditInvoice}
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #bfdbfe',
-                    color: '#2563eb',
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.8rem',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                  }}
-                >
-                  <Icon name="x" size={14} /> Exit Edit
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Active Starter Bar with Undo / Redo / Revert Controls */}
-          <div className="basebar" style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px' }}>
-            <div className="bn" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="label" style={{ fontWeight: 600, color: '#64748b' }}>Active Starter:</span>
-              <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{baseStarterName}</span>
-            </div>
-            <div className="bb" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ display: 'inline-flex', gap: 6, background: '#f8fafc', border: '1px solid #e2e8f0', padding: '4px 6px', borderRadius: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="chip tm-icon-chip"
-                  onClick={handleUndo}
-                  disabled={!canUndo}
-                  title="Undo last change"
-                  aria-label="Undo last change"
-                  style={{ padding: '4px 9px', fontSize: '12px', fontWeight: 600 }}
-                >
-                  <Icon name="undo" size={14} />
-                  <span className="tm-chip-label">Undo</span>
-                </button>
-                <button
-                  type="button"
-                  className="chip tm-icon-chip"
-                  onClick={handleRedo}
-                  disabled={!canRedo}
-                  title="Redo change"
-                  aria-label="Redo change"
-                  style={{ padding: '4px 9px', fontSize: '12px', fontWeight: 600 }}
-                >
-                  <Icon name="redo" size={14} />
-                  <span className="tm-chip-label">Redo</span>
-                </button>
-                <button
-                  type="button"
-                  className="chip tm-icon-chip"
-                  onClick={handleRevertToDraft}
-                  title="Revert back to initial draft"
-                  aria-label="Revert back to initial draft"
-                  style={{ color: '#dc2626', fontWeight: 600, padding: '4px 9px', fontSize: '12px' }}
-                >
-                  <Icon name="clock" size={14} />
-                  <span className="tm-chip-label">Revert</span>
-                </button>
-                <button
-                  type="button"
-                  className="chip tm-icon-chip"
-                  onClick={handleResetToStarter}
-                  title="Reset layout and design back to starter defaults"
-                  aria-label="Reset to starter defaults"
-                  style={{ color: '#0284c7', fontWeight: 600, padding: '4px 9px', fontSize: '12px' }}
-                >
-                  <Icon name="refresh" size={14} />
-                  <span className="tm-chip-label">Reset</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Action Steps Bar */}
-          <div id="actBar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className="chip" onClick={() => { setExamplesEnabled(false); setShowTemplatePreview(false); setModalOpen(true) }} title="Fill invoice details">
-              <Icon name="edit" size={15} /> Fill Details
-            </button>
-            {showTemplatePreview ? (
-              <button type="button" className="chip cuPri" onClick={() => setShowTemplatePreview(false)} title="Customize this template">
-                <Icon name="settings" size={15} /> Customize Design
+                <span className="tm-template-gallery-card-info">
+                  <span><b>{industry.name.split('/')[0].trim()}</b><small>{style.name} · {layoutName}</small></span>
+                  <span className="tm-template-gallery-open">Open <Icon name="arrowUpRight" size={16} /></span>
+                </span>
               </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="chip cuPri"
-                  onClick={handleDownloadPdf}
-                  disabled={pdfGenerating}
-                  title="Download PDF"
-                >
-                  <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
-                  {pdfGenerating ? 'PDF…' : 'PDF'}
-                </button>
-                <button
-                  type="button"
-                  className="chip mixer-inline-save"
-                  onClick={handleSaveInvoice}
-                  disabled={isSaving}
-                  style={{
-                    background: '#4F46E5',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: isSaving ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    boxShadow: '0 2px 8px rgba(79,70,229,0.28)'
-                  }}
-                  title="Save this invoice to your list of invoices"
-                >
-                  <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-                  {isSaving ? 'Saving…' : 'Save'}
-                </button>
-              </>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`template-mixer-view${showTemplatePreview ? ' template-preview-mode' : ''}`} onFocusCapture={handleTemplatePreviewFocus}>
+      {/* Toast Notification Banner */}
+      {saveSuccessToast && (
+        <div style={{
+          position: 'sticky',
+          top: 10,
+          zIndex: 9999,
+          background: saveSuccessToast.tone === 'error'
+            ? 'linear-gradient(135deg, #b91c1c, #dc2626)'
+            : saveSuccessToast.tone === 'warning'
+            ? 'linear-gradient(135deg, #b45309, #d97706)'
+            : saveSuccessToast.tone === 'info'
+              ? 'linear-gradient(135deg, #334155, #475569)'
+              : 'linear-gradient(135deg, #090B1A, #4F46E5)',
+          color: '#ffffff',
+          padding: '12px 18px',
+          borderRadius: 10,
+          marginBottom: 16,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          boxShadow: saveSuccessToast.tone === 'error'
+            ? '0 6px 20px rgba(185,28,28,0.25)'
+            : saveSuccessToast.tone === 'info'
+              ? '0 6px 20px rgba(51,65,85,0.25)'
+              : '0 6px 20px rgba(21,134,90,0.3)',
+          animation: 'slideDown 0.3s ease-out'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Icon name={saveSuccessToast.kind === 'notice' ? 'refresh' : saveSuccessToast.tone === 'error' ? 'info' : 'checkCircle'} size={20} />
+            <div>
+              <strong style={{ display: 'block', fontSize: '0.95rem' }}>
+                {saveSuccessToast.kind === 'notice' ? saveSuccessToast.title : saveSuccessToast.tone === 'error' ? 'Save failed' : saveSuccessToast.tone === 'warning' ? 'Saved in this browser' : `${saveSuccessToast.docType === 'quote' ? 'Quotation' : 'Invoice'} saved`}
+              </strong>
+              <span style={{ fontSize: '0.85rem', opacity: 0.95 }}>{saveSuccessToast.message || ''}</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {onNavigateToInvoices && saveSuccessToast.kind !== 'notice' && saveSuccessToast.tone !== 'error' && (
+              <button
+                type="button"
+                onClick={() => onNavigateToInvoices(saveSuccessToast.docType)}
+                style={{
+                  background: '#ffffff',
+                  color: '#4F46E5',
+                  border: 'none',
+                  padding: '6px 14px',
+                  borderRadius: 6,
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+                }}
+              >
+                View in {saveSuccessToast.docType === 'quote' ? 'Quotations' : 'Invoices'} <Icon name="arrowUpRight" size={14} />
+              </button>
             )}
+            <button
+              type="button"
+              onClick={() => setSaveSuccessToast(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#ffffff',
+                fontSize: '1.1rem',
+                cursor: 'pointer',
+                padding: '0 4px',
+                opacity: 0.8
+              }}
+            >
+              <Icon name="x" size={16} />
+            </button>
           </div>
+        </div>
+      )}
 
-          {/* Live Rendered Invoice */}
-          {examplesEnabled && <div className="invoice-preview-example-caption">Examples appear in the preview only. Enter your own details in Fill Details.</div>}
-          <div className="template-mixer-invoice-frame">
-            <div
-              ref={stageRef}
-              className="inv"
-              data-preview-highlight={activePreviewHighlight.section || undefined}
-              data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
-              dangerouslySetInnerHTML={{ __html: livePreviewHtml }}
-            />
+      {/* Compact Mixer Header */}
+      <div className="tm-head tm-head-compact">
+        <div className="tm-head-row">
+          {onNavigateToInvoices && (
+            <button
+              type="button"
+              className="back-link-btn"
+              onClick={() => onNavigateToInvoices(cuDocType)}
+              title="Back"
+              aria-label="Back"
+            >
+              <Icon name="arrowLeft" size={16} />
+            </button>
+          )}
+          <div>
+            <h1>{showTemplatePreview ? 'Template Preview' : 'Templates'}</h1>
+            <p className="muted">{showTemplatePreview ? 'Review this invoice design before entering your details.' : 'Preview the selected design, then fill in your invoice details.'}</p>
           </div>
-
+          {!invoiceToEdit && (
+            <button
+              type="button"
+              className="chip tm-back-to-gallery"
+              onClick={() => { setShowTemplatePreview(false); setShowTemplateGallery(true) }}
+            >
+              <Icon name="layout" size={15} /> All templates
+            </button>
+          )}
         </div>
       </div>
 
       {/* Interactive Customizer Modal (cuModal) */}
       {modalOpen && createPortal((
-        <div id="cuModal" className="cu-modal-has-split" role="dialog" aria-modal="true">
+        <div id="cuModal" className="cu-modal-has-split" role="dialog" aria-modal="true" aria-label="Fill template details">
           <div className="cuBox">
-            <div className="cuHd">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="chip cu-back-btn"
-                  onClick={() => setModalOpen(false)}
-                  style={{
-                    background: '#f1f5f9',
-                    color: '#0f172a',
-                    fontWeight: 700,
-                    border: '1px solid #cbd5e1',
-                    padding: '5px 12px',
-                    fontSize: '13px'
-                  }}
-                  title="Back to Templates"
-                >
-                  <Icon name="arrowLeft" size={15} />
-                  Back to Templates
+            <div className="cuHd mixer-editor-header">
+              <div className="mixer-editor-header-start">
+                <button type="button" className="chip mixer-editor-icon" onClick={returnToTemplateGallery} title="Back to templates" aria-label="Back to templates">
+                  <Icon name="arrowLeft" size={18} />
                 </button>
-                <b style={{ fontSize: '0.95rem' }}>Fill Details</b>
               </div>
-
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={() => setModalOpen(false)}
-                  title="Close modal"
-                  style={{ fontWeight: 700, padding: '4px 8px', fontSize: '13px' }}
-                >
-                  <Icon name="x" size={16} />
+              <div className="mixer-editor-history" aria-label="Edit history">
+                <button type="button" className="chip mixer-editor-icon" onClick={handleUndo} disabled={!canUndo} title="Undo" aria-label="Undo">
+                  <Icon name="undo" size={17} />
+                </button>
+                <button type="button" className="chip mixer-editor-icon" onClick={handleRedo} disabled={!canRedo} title="Redo" aria-label="Redo">
+                  <Icon name="redo" size={17} />
+                </button>
+                <button type="button" className="chip mixer-editor-icon" onClick={handleRevertToDraft} title="Revert to draft" aria-label="Revert to draft">
+                  <Icon name="refresh" size={17} />
                 </button>
               </div>
             </div>
@@ -2649,6 +2500,19 @@ export default function TemplateMixer({
             <div className="cuBd cuBd-form" key="cu-modal-step-1">
                 <div className="cuBd-form-layout">
                 <div className="cuBd-form-fields">
+                  {designControls}
+                  {saveSuccessToast && (
+                    <div className="mixer-editor-notice" role="status">
+                      {saveSuccessToast.title && <strong>{saveSuccessToast.title} · </strong>}
+                      {saveSuccessToast.message}
+                      {!saveSuccessToast.kind && saveSuccessToast.tone !== 'error' && onNavigateToInvoices && (
+                        <button type="button" className="chip" onClick={() => { setModalOpen(false); onNavigateToInvoices(saveSuccessToast.docType) }}>
+                          View {saveSuccessToast.docType === 'quote' ? 'quotations' : 'invoices'}
+                        </button>
+                      )}
+                      <button type="button" className="chip" onClick={() => setSaveSuccessToast(null)} aria-label="Dismiss message"><Icon name="x" size={14} /></button>
+                    </div>
+                  )}
                   {!invoiceToEdit && <p className="invoice-payment-status-help">This template starts with editable example details and items. Replace the sample customer, business, tax and payment details with your own before saving.</p>}
                     {MIXER_OPTIONAL_SECTIONS.some(sec => hiddenSections[sec.key]) && (
                       <div className="removed-sections-bar" style={{ marginBottom: 14 }}>

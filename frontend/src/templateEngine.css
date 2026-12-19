@@ -2967,3 +2967,52 @@
   }
 }
 
+
+/* Template design controls live inside the split editor. */
+#cuModal .mixer-editor-header,
+#cuModal .mixer-editor-header-start,
+#cuModal .mixer-editor-history {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#cuModal .mixer-editor-header { justify-content: space-between; flex-wrap: nowrap; }
+#cuModal .mixer-editor-header-start,
+#cuModal .mixer-editor-history { flex: 0 0 auto; }
+#cuModal .mixer-editor-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid #d7dfea;
+  background: #f5f7fb;
+  color: #25334d;
+}
+#cuModal .mixer-editor-icon:disabled { opacity: .4; cursor: not-allowed; }
+#cuModal .mixer-design-controls { padding: 0; margin: 0 0 12px; }
+#cuModal .mixer-design-ctrl { display: block; overflow: hidden; box-shadow: none; }
+#cuModal .mixer-design-controls .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+#cuModal .mixer-design-controls .panel { padding: 14px; }
+#cuModal .mixer-editor-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  color: #243451;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 9px;
+  font-size: .85rem;
+}
+#cuModal .mixer-editor-notice button { margin-left: auto; padding: 4px; }
+@media (max-width: 480px) {
+  #cuModal .mixer-editor-header { padding: 8px 10px; }
+  #cuModal .mixer-editor-header-start,
+  #cuModal .mixer-editor-history { gap: 4px; }
+  #cuModal .mixer-design-controls .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  #cuModal .mixer-design-controls .tab { flex: 0 0 auto; }
+}
