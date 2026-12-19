@@ -10091,3 +10091,23 @@ body {
 .editor-wrapper .fitted-preview-viewport { overflow-anchor: none; }
 
 .editor-wrapper .editor-panel { overflow-anchor: none; }
+
+/* In width view the preview panel itself scrolls, like the template preview. */
+@media (min-width: 961px) {
+  .editor-wrapper .editor-layout.mode-split .preview-panel.is-fit-width {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+  .editor-wrapper .is-fit-width .preview-sticky-wrap { height: auto !important; }
+  .editor-wrapper .is-fit-width .fitted-preview-viewport {
+    flex: none;
+    height: auto;
+    overflow: visible;
+  }
+  .editor-wrapper .is-fit-width .standard-preview-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}

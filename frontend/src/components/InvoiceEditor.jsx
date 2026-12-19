@@ -101,7 +101,9 @@ function FittedInvoicePreview({ children, fitPage, activeSection, activeStep, it
   // Scroll only the preview pane when a form section is selected.
   useLayoutEffect(() => {
     if (fitPage || !activeSection || !viewportRef.current || !contentRef.current) return
-    const viewport = viewportRef.current
+    const previewViewport = viewportRef.current
+    const panel = previewViewport.closest('.preview-panel')
+    const viewport = panel && /(auto|scroll)/.test(getComputedStyle(panel).overflowY) ? panel : previewViewport
     const content = contentRef.current
     const selector = previewStepSelectors[activeStep] || previewSectionSelectors[activeSection]
     if (!selector) return
@@ -113,7 +115,8 @@ function FittedInvoicePreview({ children, fitPage, activeSection, activeStep, it
     const targetTop = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
     const targetBottom = targetTop + target.getBoundingClientRect().height
     if (targetTop < viewport.scrollTop || targetBottom > viewport.scrollTop + viewport.clientHeight) {
-      viewport.scrollTo({ top: Math.max(0, targetTop - 12), behavior: 'smooth' })
+      const headingHeight = viewport === panel ? (panel.querySelector('.standard-preview-heading')?.offsetHeight || 0) : 0
+      viewport.scrollTo({ top: Math.max(0, targetTop - headingHeight - 12), behavior: 'smooth' })
     }
   }, [fitPage, activeSection, activeStep, itemIndex, navigationId])
 
@@ -174,7 +177,7 @@ export default function InvoiceEditor({
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
   const [showExamples, setShowExamples] = useState(showPreviewExamples)
-  const [fitPreviewPage, setFitPreviewPage] = useState(true)
+  const [fitPreviewPage, setFitPreviewPage] = useState(false)
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
   const [sectionNavigation, setSectionNavigation] = useState(null)
@@ -295,7 +298,7 @@ export default function InvoiceEditor({
     const currentStepIndex = invoiceFormSteps.findIndex(step => step.key === key)
     const nextStep = invoiceFormSteps[currentStepIndex + 1]
     if (nextStep) return openInvoiceSection(nextStep.key)
-    setFitPreviewPage(true)
+    setFitPreviewPage(false)
     const preview = document.querySelector('.editor-wrapper .preview-panel')
     if (preview) scrollEditorToElement(preview, preview.parentElement)
   }
@@ -2219,7 +2222,7 @@ export default function InvoiceEditor({
 
         {/* RIGHT: LIVE PREVIEW OF THE INVOICE */}
         {(viewMode === 'split' || viewMode === 'preview') && (
-          <div className="preview-panel">
+          <div className={`preview-panel ${fitPreviewPage ? 'is-fit-page' : 'is-fit-width'}`}>
             <div className="preview-sticky-wrap">
               <div className="standard-preview-heading">
                 <span>{showExamples ? 'Example invoice preview' : 'Live invoice preview'}</span>
