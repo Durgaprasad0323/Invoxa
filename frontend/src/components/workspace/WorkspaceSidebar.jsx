@@ -139,6 +139,17 @@ export default function WorkspaceSidebar({
           )}
         </div>
 
+        {/* Invoice Templates */}
+        <div
+          className={`nav-item ${activeTab === 'templates' ? 'active' : ''}`}
+          onClick={() => handleNav('templates')}
+        >
+          <div className="nav-item-left">
+            <span className="nav-icon"><Icon name="layout" /></span>
+            <span className="nav-label">Templates</span>
+          </div>
+        </div>
+
         {/* Products */}
         <div
           className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
