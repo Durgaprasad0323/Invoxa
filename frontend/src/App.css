@@ -9761,6 +9761,39 @@ body {
   margin: 4px 0 10px;
 }
 
+.invoice-example-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #26346d;
+}
+
+.invoice-example-notice strong {
+  font-size: 14px;
+}
+
+.invoice-example-notice p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.invoice-example-notice button {
+  padding: 8px 12px;
+  border: 1px solid #a5b4fc;
+  border-radius: 8px;
+  background: #fff;
+  color: #3730a3;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .accordion-card .card-title-row,
 .accordion-card .card-header-flex {
   margin-bottom: 0 !important;

@@ -17,6 +17,7 @@ import { calculateInvoiceTotals, formatINR } from './utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits } from './utils/customerCredits'
 import { getInvoiceCreationSource, rememberInvoiceCreationSource } from './utils/invoiceSource'
 import { prepareLocalInvoiceInventory } from './utils/invoiceInventory'
+import { addInvoiceExample } from './utils/invoiceExample'
 import './App.css'
 
 const normalizeProduct = product => ({
@@ -357,7 +358,7 @@ export default function App() {
       originalPhotoUrl: prefill.originalPhotoUrl || null,
       renderedHtml: null
     }
-    setActiveInvoice(freshInvoice)
+    setActiveInvoice(!origin && Object.keys(prefill).length === 0 ? addInvoiceExample(freshInvoice) : freshInvoice)
     setCurrentView('editor')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
