@@ -92,6 +92,8 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       logoImg: hidden.branding ? null : (invoice.logoImgUrl || null),
       qrImg: hidden.bankUpi ? null : (invoice.paymentDetails?.upiQrUrl || invoice.upiQrUrl || null),
       reviewQrImg: invoice.reviewQrUrl || null,
+      showUpiQrPlaceholder: isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi,
+      showReviewQrPlaceholder: isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi,
       msg: invoice.reviewQrUrl ? 'review' : 'none',
       msgText: 'Loved our work? Scan to rate us on Google',
       status: invoice.status?.toLowerCase() === 'paid'
@@ -131,6 +133,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
     ['Branch', paymentDetails.branch]
   ].filter(([, value]) => Boolean(value))
   const hasPaymentDetails = bankDetails.length > 0 || hasUpiDetails
+  const showQrGuides = isLiveEditing && !isPrintOnly && !isReadOnly && documentType === 'invoice' && !invoice.hiddenSections?.bankUpi
   const themeClass = `theme-${invoice.theme || 'emerald'}`
   const freePlanWatermark = null
 
@@ -304,7 +307,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
               contentEditable={isDirectEditable && !isReadOnly}
               suppressContentEditableWarning={true}
               style={{ width: '100%', outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6 }}
-              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null })) }}
+              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null, showUpiQrPlaceholder: showQrGuides, showReviewQrPlaceholder: showQrGuides })) }}
             />
             {freePlanWatermark}
           </div>
@@ -404,12 +407,40 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
               </div>
             </div>
 
-            {hasPaymentDetails && (
+            {(hasPaymentDetails || showQrGuides) && (
               <div className="doc-payment-summary-box">
                 <span className="doc-box-title">PAYMENT DETAILS:</span>
                 <div className="doc-bank-info">
                   {bankDetails.map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}
                   {upiId && <p><strong>UPI ID:</strong> {upiId}</p>}
+                  <div className="doc-payment-qr-list">
+                    {hasUpiDetails ? (
+                      <div className="doc-payment-qr">
+                        <div className="qr-box">
+                          {upiQrUrl
+                            ? <img src={upiQrUrl} alt="UPI payment QR" />
+                            : <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(invoice.seller?.name || 'Business')}&am=${invoiceBalanceDue.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invoice.invoiceNumber || 'INV')}`} size={48} level="M" />}
+                        </div>
+                        <div className="qr-info"><small>UPI payment QR</small><strong>Scan to pay</strong></div>
+                      </div>
+                    ) : showQrGuides && (
+                      <div className="doc-payment-qr">
+                        <span className="invoice-qr-placeholder"><span>QR</span><small>UPI</small></span>
+                        <div className="qr-info"><small>UPI payment QR</small><strong>Upload in Fill Details</strong></div>
+                      </div>
+                    )}
+                    {invoice.reviewQrUrl ? (
+                      <div className="doc-payment-qr">
+                        <div className="qr-box"><img src={invoice.reviewQrUrl} alt="Rate us QR" /></div>
+                        <div className="qr-info"><small>Rate us QR</small><strong>Scan to leave a review</strong></div>
+                      </div>
+                    ) : showQrGuides && (
+                      <div className="doc-payment-qr">
+                        <span className="invoice-qr-placeholder"><span>QR</span><small>Rate us</small></span>
+                        <div className="qr-info"><small>Rate us QR</small><strong>Upload in Fill Details</strong></div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -519,32 +550,6 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           </div>
 
           <div className="doc-footer-row">
-            {hasUpiDetails && (
-              <div className="doc-upi-qr">
-                <div className="qr-box">
-                  {upiQrUrl
-                    ? <img src={upiQrUrl} alt="UPI payment QR" style={{ width: 52, height: 52, objectFit: 'contain' }} />
-                    : <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(invoice.seller?.name || 'Business')}&am=${invoiceBalanceDue.toFixed(2)}&cu=INR&tn=Invoice%20${encodeURIComponent(invoice.invoiceNumber || 'INV')}`} size={48} level="M" />}
-                </div>
-                <div className="qr-info">
-                  <small>Scan to pay via any UPI app</small>
-                  {upiId && <strong>{upiId}</strong>}
-                </div>
-              </div>
-            )}
-
-            {invoice.reviewQrUrl && (
-              <div className="doc-upi-qr">
-                <div className="qr-box">
-                  <img src={invoice.reviewQrUrl} alt="Rate us QR" style={{ width: 52, height: 52, objectFit: 'contain' }} />
-                </div>
-                <div className="qr-info">
-                  <small>Rate us on Google</small>
-                  <strong>Scan to leave a review</strong>
-                </div>
-              </div>
-            )}
-
             <div className="doc-signatory">
               <p>For <strong>{invoice.seller?.name || 'Invoxa Enterprise'}</strong></p>
               <div className="signature-space">

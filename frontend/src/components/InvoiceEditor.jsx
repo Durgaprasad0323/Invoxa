@@ -5,7 +5,7 @@ import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
 import { INDUSTRY_PROFILES, resolveProductIndustry } from '../utils/industryProfiles'
-import { removeInvoiceExample } from '../utils/invoiceExample'
+import { buildExampleInvoicePreview } from '../utils/invoicePreviewExamples'
 import Icon from './ui/Icon'
 import ActionMenu from './ui/ActionMenu'
 
@@ -43,6 +43,7 @@ const getInvoicePaymentSummary = (invoice, additionalPayment = 0) => {
 
 export default function InvoiceEditor({
   initialInvoice,
+  showPreviewExamples = false,
   isPro = false,
   onSave,
   onBack,
@@ -83,6 +84,7 @@ export default function InvoiceEditor({
   }
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
+  const [showExamples, setShowExamples] = useState(showPreviewExamples)
   const [editorMode, setEditorMode] = useState(originTab === 'templates' ? 'templates' : 'form')
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
@@ -630,28 +632,11 @@ export default function InvoiceEditor({
     handleFieldChange(null, 'reviewQrUrl', null)
   }
 
-  const clearExampleDetails = () => {
-    const cleaned = removeInvoiceExample(currentInvoice)
-    setCurrentInvoice(cleaned)
-    initialSnapshotRef.current = removeInvoiceExample(initialSnapshotRef.current)
-    recordHistory(cleaned)
-    setSaveToastTone('success')
-    setSaveToast('Example values cleared. Review your details before saving or sharing.')
-    setTimeout(() => setSaveToast(''), 5000)
-  }
-
-  const confirmOwnDetails = () => {
-    if (!currentInvoice.exampleDetails) return true
-    clearExampleDetails()
-    return false
-  }
-
   const handlePrintDraft = () => {
-    if (confirmOwnDetails()) onPrint?.(currentInvoice)
+    onPrint?.(currentInvoice)
   }
 
   const handleSaveInvoice = async () => {
-    if (!confirmOwnDetails()) return
     setSavedInvoiceForView(null)
     const itemError = getLineStepError()
     if (itemError) {
@@ -695,6 +680,7 @@ export default function InvoiceEditor({
         ...(documentType === 'invoice' ? { payments, status: paymentSummary.status } : {})
       }
       const result = await onSave(invoiceToSave)
+      setShowExamples(false)
       setSaveToastTone(result?.tone || (result?.savedToAccount === false ? 'warning' : 'success'))
       setSaveToast(result?.message || (result?.savedToAccount === false
         ? `${documentTypeLabel} saved in this browser only.`
@@ -719,7 +705,6 @@ export default function InvoiceEditor({
   }
 
   const handleWhatsAppShare = () => {
-    if (!confirmOwnDetails()) return
     const { grandTotal } = calculateInvoiceTotals(currentInvoice)
     const amountDue = Math.max(0, grandTotal - (Number(currentInvoice.customerCreditApplied) || 0))
     const clientName = currentInvoice.client?.name || 'Valued Customer'
@@ -768,11 +753,6 @@ export default function InvoiceEditor({
   const previewHighlightItemIndex = activePreviewHighlight.itemIndex === null ? null : previewItemIndexes.indexOf(activePreviewHighlight.itemIndex)
   const invoicePreviewData = {
     ...currentInvoice,
-    ...(currentInvoice.exampleDetails ? {
-      paymentDetails: { ...currentInvoice.paymentDetails, upiId: '', upiQrUrl: '' },
-      seller: { ...currentInvoice.seller, upiId: '' },
-      upiQrUrl: null
-    } : {}),
     items: previewItemIndexes.map(index => currentInvoice.items[index]),
     ...(documentType === 'invoice' ? {
       payments: previewPayments,
@@ -780,6 +760,9 @@ export default function InvoiceEditor({
       status: paymentSummary.status
     } : {})
   }
+  const displayPreview = showExamples
+    ? buildExampleInvoicePreview({ ...invoicePreviewData, items: invoicePreviewData.items.length ? invoicePreviewData.items : currentInvoice.items })
+    : invoicePreviewData
 
   const applyCustomerCredit = value => {
     const amount = Math.max(0, Math.min(Number(value) || 0, availableCreditAmount, totals.grandTotal))
@@ -816,10 +799,7 @@ export default function InvoiceEditor({
               role="tab"
               aria-selected={editorMode === 'templates'}
               className={`view-btn ${editorMode === 'templates' ? 'active' : ''}`}
-              onClick={() => {
-                if (currentInvoice.exampleDetails) clearExampleDetails()
-                setEditorMode('templates')
-              }}
+              onClick={() => setEditorMode('templates')}
             >
               Templates
             </button>
@@ -892,8 +872,13 @@ export default function InvoiceEditor({
         <div className="editor-embedded-templates">
           <TemplateMixer
             invoiceToEdit={currentInvoice}
+            showPreviewExamples={showExamples}
             onClearEditInvoice={() => setEditorMode('form')}
-            onSaveInvoice={onSave}
+            onSaveInvoice={async invoice => {
+              const result = await onSave(invoice)
+              setShowExamples(false)
+              return result
+            }}
             onStyleChange={(stylePatch) => {
               setCurrentInvoice(prev => ({
                 ...prev,
@@ -920,15 +905,6 @@ export default function InvoiceEditor({
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
           <div className="editor-panel" onFocusCapture={handleEditorFieldFocus}>
-            {currentInvoice.exampleDetails && (
-              <div className="invoice-example-notice" role="note">
-                <div>
-                  <strong>Example invoice</strong>
-                  <p>Edit these example details in the form. Use my details clears unchanged examples and keeps your edits.</p>
-                </div>
-                <button type="button" onClick={clearExampleDetails}>Use my details</button>
-              </div>
-            )}
             {removedSectionsList.length > 0 && (
               <div className="removed-sections-bar" role="region" aria-label="Removed invoice sections">
                 <span className="removed-sections-label">Removed from invoice:</span>
@@ -2107,8 +2083,9 @@ export default function InvoiceEditor({
         {(viewMode === 'split' || viewMode === 'preview') && (
           <div className="preview-panel">
             <div className="preview-sticky-wrap">
+              {showExamples && <div className="invoice-preview-example-caption">Examples appear in the preview only. Enter your own details in the form.</div>}
               <InvoicePreview
-                invoice={invoicePreviewData}
+                invoice={displayPreview}
                 highlightSection={activePreviewHighlight.section}
                 highlightItemIndex={previewHighlightItemIndex}
                 isLiveEditing={true}

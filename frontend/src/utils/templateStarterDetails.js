@@ -1,6 +1,5 @@
-import { FORMATS, fmtOf } from './engineRenderer'
+import { FORMATS } from './engineRenderer'
 
-const productIndustries = new Set(['boutique', 'wholesale', 'mfg', 'kirana', 'pharmacy', 'jeweller'])
 const standardMeta = new Set(['place of supply', 'reverse charge'])
 const joinAddress = profile => [profile.address, profile.city, profile.state].filter(Boolean).join(', ')
 
@@ -27,42 +26,24 @@ export const emptyTemplateExtras = () => ({
 export const emptyIndustryParty = () => ({ label: '', name: '', address: '', gstin: '', state: '' })
 
 export function getTemplateStarterDetails(style, industryId, profile = {}) {
-  const hasBusiness = Boolean(String(profile.name || '').trim())
-  const format = fmtOf(style)
   const secondParty = FORMATS[style.id]?.parties?.[1]
-  const meta = (FORMATS[style.id]?.meta || []).filter(([label]) => !standardMeta.has(String(label).toLowerCase())).map(([label, value]) => [label, value || ''])
-  const items = format.rows.map(row => ({
-    itemType: row.itemType || (row.hsn ? (/^99/.test(String(row.hsn)) ? 'service' : 'product')
-      : (productIndustries.has(industryId) && !/charges|delivery|labou?r/i.test(row.desc || '') ? 'product' : 'service')),
-    desc: row.desc || '', hsn: row.hsn || '', qty: row.qty ?? 1,
-    sub: row.sub || '', rate: row.rate ?? 0, unit: row.unit || 'nos',
-    gst: row.gst ?? style.gst ?? 18
-  }))
+  const meta = (FORMATS[style.id]?.meta || []).filter(([label]) => !standardMeta.has(String(label).toLowerCase())).map(([label]) => [label, ''])
+  const items = [{ itemType: '', desc: '', hsn: '', qty: 1, sub: '', rate: 0, unit: 'nos', gst: 18 }]
   return {
-    biz: hasBusiness ? profile.name : style.biz || '',
-    city: hasBusiness ? joinAddress(profile) : style.city || '',
-    sellerAddress: hasBusiness
-      ? { address: profile.address || '', city: profile.city || '', state: profile.state || '' }
-      : splitTemplateAddress(style.city),
+    biz: profile.companyName || profile.name || '',
+    city: joinAddress(profile),
+    sellerAddress: { address: profile.address || '', city: profile.city || '', state: profile.state || '' },
     sellerContact: { phone: profile.phone || '', email: profile.email || '', pan: profile.pan || '', pincode: profile.pincode || '' },
-    customerAddress: splitTemplateAddress(style.ccity),
+    customerAddress: { address: '', city: '', state: '' },
     branch: profile.branch || '',
     industryType: templateIndustryProfile(industryId),
-    gstin: hasBusiness ? profile.gstin || '' : style.gstin || '',
-    sign: hasBusiness ? profile.authorizedSignatory || '' : style.sign || '',
-    client: style.client || '', ccity: style.ccity || '', cg: style.cg || '',
-    pos: style.pos || '', inter: !style.intra,
-    bank: hasBusiness ? profile.bankName || '' : style.bank?.[0] || '',
-    account: hasBusiness ? profile.accountNumber || '' : style.bank?.[1] || '',
-    ifsc: hasBusiness ? profile.ifsc || '' : style.bank?.[2] || '',
-    upi: hasBusiness ? profile.upiId || '' : style.upi || '',
+    gstin: profile.gstin || '', sign: profile.authorizedSignatory || '',
+    client: '', ccity: '', cg: '', pos: '', inter: false,
+    bank: profile.bankName || '', account: profile.accountNumber || '',
+    ifsc: profile.ifsc || '', upi: profile.upiId || '',
     advance: 0, discount: 0, items,
-    notes: Array.isArray(format.notes) ? format.notes.join('\n') : format.notes || '',
-    meta,
-    party: secondParty ? {
-      label: secondParty.h || '', name: secondParty.n || '', address: secondParty.a || '',
-      gstin: secondParty.g || '', state: secondParty.s || ''
-    } : emptyIndustryParty(),
-    extras: { ...emptyTemplateExtras(), ...(secondParty ? {} : { ship: style.ship || '' }) }
+    notes: '', meta,
+    party: { ...emptyIndustryParty(), label: secondParty?.h || '' },
+    extras: emptyTemplateExtras()
   }
 }

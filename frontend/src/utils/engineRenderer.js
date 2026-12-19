@@ -261,6 +261,9 @@ function upiPaymentUri(t, amount, invoiceNumber) {
   return `upi://pay?${params.toString()}`;
 }
 
+// These guides are requested only by the live editor and never by document exports.
+const qrPlacementGuide = label => `<span class="invoice-qr-placeholder"><span>QR</span><small>${label}</small></span>`;
+
 export const ARTS = [
   ["none", "None"], ["waves", "Waves"], ["blobs", "Blobs"],
   ["geo", "Geometric"], ["mandala", "Rangoli"], ["terrazzo", "Terrazzo"], ["topo", "Contour"]
@@ -781,11 +784,12 @@ export function renderA4(t, o = {}) {
   const qd = o.qr === "brand" || o.qr === "dots" ? (lum(pal.acc) < .3 ? pal.acc : pal.ink) : "#14161C";
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
-  const paymentQrValue = upiPaymentUri(t, c.due, no);
+  const paymentQrValue = t.showUpiDetails === false ? "" : upiPaymentUri(t, c.due, no);
+  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !qrCustom && !paymentQrValue;
   const paymentQrMarkup = qrCustom
     ? `<div class="payment-qr-box"><img src="${qrCustom}" alt="UPI QR" /></div>`
-    : (paymentQrValue ? `<div class="payment-qr-box">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : "");
-  const pay = t.showUpiDetails === false || !paymentQrMarkup ? "" : `<div class="py">${paymentQrMarkup}<div><b>${EN.pay}</b>${t.upi ? `<div class="sm">${t.upi}</div>` : ""}</div></div>`;
+    : paymentQrValue ? `<div class="payment-qr-box">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : paymentGuide ? qrPlacementGuide('UPI') : "";
+  const pay = !paymentQrMarkup ? "" : `<div class="py">${paymentQrMarkup}<div><b>${paymentGuide ? 'UPI payment QR' : EN.pay}</b>${paymentGuide ? '<div class="sm">Add in Bank &amp; UPI Payment</div>' : t.upi ? `<div class="sm">${t.upi}</div>` : ""}</div></div>`;
   const detailMeta = (o.l || "band") === "receipt"
     ? F.meta.filter(([label]) => !/^(invoice\s*(no|number|date)|quotation\s*(no|number|date)|due\s*date|valid\s*until)$/i.test(String(label || "").trim()))
     : F.meta;
@@ -805,15 +809,16 @@ export function renderA4(t, o = {}) {
   const signature = t.hideSignature ? "" : `<div class="sgrow">${ack}<div class="signbox">${stampColor ? stampSvg(t, stampColor, F.stampLbl) : ""}<div class="sg"><div class="sm">For ${t.biz}</div>${sigEl}<div class="sm">${sigKind !== "none" ? (t.sign || "") + " · " : ""}${F.desig || "Authorised signatory"}</div></div></div></div>`;
   const refsHtml = lvl && F.refs ? `<div class="refs"><div class="rt"><div class="lb">${F.refs.title}</div><div class="tags">${F.refs.tags.map(x => `<span>${x}</span>`).join("")}</div></div><div class="swr">${F.refs.sw.map(s => `<div class="swc"><i style="background:${s[1]}"></i><div>${s[0]}<small>${s[2]}</small></div></div>`).join("")}</div><div class="thumbs">${F.refs.thumbs.map(([n, k]) => `<div class="thumb">${art(k, (t.id || "inv") + n, pal.acc, pal.acc2)}<span>${n}</span></div>`).join("")}</div><div class="reflink">${qr((t.id || "inv") + "board", { dark: qd })}<span>Full design board<br><b>${F.refs.link}</b></span></div></div>` : "";
   const mt = o.msg || "none", mtext = o.msgText ? o.msgText : msgDefault(mt, t);
+  const reviewGuide = o.showReviewQrPlaceholder && !isQuotation && !reviewQrCustom;
   const reviewQrMarkup = reviewQrCustom
     ? `<img src="${reviewQrCustom}" alt="Rate us QR" style="width:4.6em;height:4.6em;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:2px;box-sizing:border-box;flex:none;" />`
-    : "";
-  const reviewMessage = mt === "review" || reviewQrCustom
-    ? `<div class="msg">${reviewQrMarkup}<span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
+    : reviewGuide ? qrPlacementGuide('Rate us') : "";
+  const reviewMessage = mt === "review" || reviewQrCustom || reviewGuide
+    ? `<div class="msg">${reviewQrMarkup}<span><b>Rate us</b><br>${reviewGuide ? 'Add your review QR in Bank &amp; UPI Payment' : mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
     : "";
   const message = mt === "none" || mt === "review"
     ? reviewMessage
-    : `${mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`}${reviewQrCustom ? reviewMessage : ""}`;
+    : `${mt === "offer" ? `<div class="msg offer"><span><b>Thank you!</b> ${mtext}</span><span class="code">THANKS10</span></div>` : `<div class="msg"><span><b>${mt === "social" ? "Stay in touch" : "Thank you"}</b><br>${mtext}</span></div>`}${reviewQrCustom || reviewGuide ? reviewMessage : ""}`;
   const seal = !t.hideSignature && o.seal !== false ? `<span class="seal">✓ Verified</span><span>Scan the QR to check this ${isQuotation ? "quotation" : "invoice"} is genuine.</span>` : "";
   const strip = `<div class="st">${seal}<span>${lvl ? `${t.gstin ? `GSTIN ${t.gstin} · ` : ""}Reverse charge: ${c.rcm ? "Yes" : "No"} · ` : ""}${L("thanks")}${lvl ? ` · ${W ? W + " · " : ""}${F.social ? F.social + " · " : ""}Page 1 of 1` : ""}</span></div>`;
   const order = (o.blocks || Object.keys(BLOCKS).map(k => ({ k, on: true }))).filter(b => b.on !== false);
@@ -866,7 +871,8 @@ export function renderPhone(t, o = {}) {
   const mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQr = o.qrImg || t.qrImg || t.upiQrUrl;
-  const paymentQrMarkup = t.showUpiDetails === false ? "" : paymentQr
+  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !paymentQr && !t.upi;
+  const paymentQrMarkup = paymentGuide ? qrPlacementGuide('UPI') : t.showUpiDetails === false ? "" : paymentQr
     ? `<img src="${paymentQr}" alt="UPI payment QR" style="width:88px;height:88px;object-fit:contain" />`
     : renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), pal.ink, 120);
   const businessLogo = t.hideSignature ? null : (o.logoImg || t.logoImg);
@@ -881,7 +887,7 @@ export function renderPhone(t, o = {}) {
   const extraDetails = `${bankDetails.length ? `<div class="sec"><b>Bank details</b>${bankDetails.map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}</div>` : ""}${notes.length ? `<div class="sec"><b>Notes &amp; terms</b>${notes.map(note => `<span>${note}</span>`).join("")}</div>` : ""}`;
   const reviewMarkup = reviewQrCustom
     ? `<div class="msgp phone-review-qr"><img src="${reviewQrCustom}" alt="Rate us QR"/><span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
-    : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
+    : o.showReviewQrPlaceholder && !isQuotation ? `<div class="msgp phone-review-qr">${qrPlacementGuide('Rate us')}<span><b>Rate us</b><br>Add your review QR</span></div>` : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
   const footerMessage = mt !== "none" && mt !== "review" ? `<div class="msgp">${mtext}</div>` : "";
   const sigKind = o.sig || t.sig || "script";
   const signatureImage = o.sigImg || t.sigImg;
@@ -890,7 +896,7 @@ export function renderPhone(t, o = {}) {
   ${referenceDetails}${customerDetails}
   <div class="sec">${lines}<div class="ln"><span>GST${c.rcm ? " · paid by you under RCM" : ""}</span><span>${fmt(c.tax)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>−${fmt(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>${c.advLbl}</span><span>−${fmt(c.adv)}</span></div>` : ""}</div>
   ${isQuotation || t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid in full</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
-  ${paymentQrMarkup ? `<div class="sec" style="display:grid;justify-items:center;gap:6px"><span>Scan to pay via UPI</span>${paymentQrMarkup}${t.upi ? `<strong>${t.upi}</strong>` : ""}</div>` : ""}
+  ${paymentQrMarkup ? `<div class="sec" style="display:grid;justify-items:center;gap:6px"><span>${paymentGuide ? 'UPI payment QR · Add in Bank &amp; UPI Payment' : 'Scan to pay via UPI'}</span>${paymentQrMarkup}${t.upi ? `<strong>${t.upi}</strong>` : ""}</div>` : ""}
   ${extraDetails}${reviewMarkup}${footerMessage}${phoneSignature}
   <div class="sec" style="border:0">${o.seal !== false ? `<span class="seal">✓ Verified ${isQuotation ? "quotation" : "invoice"} · tap to check</span>` : ""}<div class="alt" style="justify-content:space-between"><span>Download PDF</span><span>GST details ›</span></div>${F.refs ? `<div class="alt"><span>View design board ›</span></div>` : ""}${F.web || F.social ? `<div class="alt"><span>${[F.web, F.social].filter(Boolean).join(" · ")}</span></div>` : ""}</div>
   ${festBar(o.occ ?? t.occ, t)}${st === "paid" ? `<div class="stamp">PAID</div>` : ""}</div>`;
@@ -903,11 +909,12 @@ export function renderThermal(t, o = {}) {
   const n2 = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div>${l.sub ? `<div>${l.sub}</div>` : ""}<div class="ln"><span>${l.itemType === "service" ? `Rate ${n2(l.rate)}` : `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}`}</span><span>${n2(l.net)}</span></div><div>${l.hsn ? `HSN/SAC ${l.hsn} · ` : ""}GST ${l.gst}%</div></div>`).join("");
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
-  const thermalPaymentQr = t.showUpiDetails === false ? "" : qrCustom
+  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !qrCustom && !t.upi;
+  const thermalPaymentQr = paymentGuide ? qrPlacementGuide('UPI') : t.showUpiDetails === false ? "" : qrCustom
     ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />`
     : (t.upi ? renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), "#000000", 192) : "");
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
-  const thermalReviewQr = reviewQrCustom ? `<div class="c b">Rate us</div><img src="${reviewQrCustom}" alt="Rate us QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />` : "";
+  const thermalReviewQr = reviewQrCustom ? `<div class="c b">Rate us</div><img src="${reviewQrCustom}" alt="Rate us QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />` : o.showReviewQrPlaceholder && !isQuotation ? `<div class="c b">Rate us</div>${qrPlacementGuide('Rate us')}` : "";
   const logoImg = t.hideSignature ? null : (o.logoImg || t.logoImg);
   const thermalLogo = logoImg ? `<img class="th-logo" src="${logoImg}" alt="${t.biz} logo" />` : "";
   const buyer = F.parties?.[0] || {};
@@ -920,7 +927,7 @@ export function renderThermal(t, o = {}) {
   const references = F.meta.filter(([, value]) => value).map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("");
   return `<div class="th">${thermalLogo}<div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div>${t.gstin ? `<div class="c">GSTIN ${t.gstin}</div>` : ""}${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div>${references}<div class="th-buyer"><b>${isQuotation ? "Prepared for" : "To"}: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
   <div class="ln"><span>Taxable</span><span>${n2(c.taxable)}</span></div>${c.byRate.filter(b => b.r > 0).map(b => `<div class="ln"><span>${t.intra !== false ? "CGST+SGST" : "IGST"} ${b.r}%${c.rcm ? " RCM" : ""}</span><span>${n2(b.tax)}</span></div>`).join("")}<div class="ln big"><span>TOTAL</span><span>${fmt(c.total)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>-${n2(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>Advance</span><span>-${c.adv.toLocaleString("en-IN")}</span></div>` : ""}${isQuotation ? "" : `<div class="ln b"><span>${st === "paid" ? "PAID" : "DUE"}</span><span>${fmt(st === "paid" ? c.total : c.due)}</span></div>`}<div class="dl"></div>
-  ${thermalPaymentQr ? `<div class="c">Scan to pay by UPI</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${extraDetails}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you</div></div>`;
+  ${thermalPaymentQr ? `<div class="c">${paymentGuide ? 'UPI payment QR' : 'Scan to pay by UPI'}</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${extraDetails}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you</div></div>`;
 }
 
 export const render = (t, o = {}) => {

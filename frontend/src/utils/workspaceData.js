@@ -207,23 +207,34 @@ export const initialQuotations = [
 ]
 
 export const initialBusinessProfile = {
-  companyName: 'Krishna Enterprises',
-  tagline: 'Simple Billing & Smart GST Invoicing',
-  ownerName: 'Krishna',
-  gstin: '27AABCI1234F1Z5',
-  pan: 'AABCI1234F',
-  email: 'krishna@invoxa.in',
-  phone: '+91 98200 12345',
-  address: 'Suite 402, Trade Tower, Bandra Kurla Complex',
-  city: 'Mumbai',
-  state: 'Maharashtra',
-  pincode: '400051',
-  bankName: 'HDFC Bank Ltd',
-  accountNumber: '50200012345678',
-  ifsc: 'HDFC0000240',
-  branch: 'BKC Branch, Mumbai',
-  upiId: 'krishna.pay@okhdfcbank',
+  companyName: '',
+  tagline: '',
+  ownerName: '',
+  gstin: '',
+  pan: '',
+  email: '',
+  phone: '',
+  address: '',
+  city: '',
+  state: '',
+  pincode: '',
+  bankName: '',
+  accountNumber: '',
+  ifsc: '',
+  branch: '',
+  upiId: '',
   upiQrUrl: '',
   invoicePrefix: 'INV-2026-',
   quotePrefix: 'QT-2026-'
 }
+
+const legacyDemoBusinessProfile = {
+  companyName: 'Krishna Enterprises', tagline: 'Simple Billing & Smart GST Invoicing', ownerName: 'Krishna',
+  gstin: '27AABCI1234F1Z5', pan: 'AABCI1234F', email: 'krishna@invoxa.in', phone: '+91 98200 12345',
+  address: 'Suite 402, Trade Tower, Bandra Kurla Complex', city: 'Mumbai', state: 'Maharashtra', pincode: '400051',
+  bankName: 'HDFC Bank Ltd', accountNumber: '50200012345678', ifsc: 'HDFC0000240', branch: 'BKC Branch, Mumbai',
+  upiId: 'krishna.pay@okhdfcbank', upiQrUrl: '', invoicePrefix: 'INV-2026-', quotePrefix: 'QT-2026-'
+}
+
+export const isLegacyDemoBusinessProfile = profile => Boolean(profile)
+  && Object.entries(legacyDemoBusinessProfile).every(([key, value]) => profile[key] === value)

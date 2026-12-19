@@ -1662,6 +1662,34 @@ button {
   color: #4b5d51;
 }
 
+.doc-payment-qr-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.doc-payment-qr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doc-payment-qr .qr-box {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.doc-payment-qr .qr-box img,
+.doc-payment-qr .qr-box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .doc-items-table {
   width: 100%;
   border-collapse: collapse;
@@ -1808,6 +1836,33 @@ button {
   font-size: 12px;
   color: #273b2e;
   margin-top: 3px;
+}
+
+.invoice-qr-placeholder {
+  display: inline-flex;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  border: 1px dashed #64748b;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.invoice-qr-placeholder > span {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.invoice-qr-placeholder small {
+  font-size: 9px;
+  line-height: 1.2;
 }
 
 .doc-signatory {
@@ -9761,37 +9816,15 @@ body {
   margin: 4px 0 10px;
 }
 
-.invoice-example-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid #c7d2fe;
-  border-radius: 12px;
-  background: #eef2ff;
-  color: #26346d;
-}
-
-.invoice-example-notice strong {
-  font-size: 14px;
-}
-
-.invoice-example-notice p {
-  margin: 3px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.invoice-example-notice button {
-  padding: 8px 12px;
-  border: 1px solid #a5b4fc;
+.invoice-preview-example-caption {
+  margin: 0 0 8px;
+  padding: 8px 11px;
+  border: 1px solid #dbeafe;
   border-radius: 8px;
-  background: #fff;
-  color: #3730a3;
-  font-weight: 700;
-  cursor: pointer;
+  background: #eff6ff;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .accordion-card .card-title-row,

@@ -32,6 +32,7 @@ import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { buildItemSubtitle } from '../utils/industryProfiles'
 import { emptyIndustryParty, emptyTemplateExtras, getTemplateStarterDetails, joinTemplateAddress, splitTemplateAddress, templateIndustryProfile } from '../utils/templateStarterDetails'
+import { buildExampleTemplatePreview } from '../utils/invoicePreviewExamples'
 import { INDUSTRY_PROFILES } from '../utils/industryProfiles'
 import '../templateEngine.css'
 
@@ -105,6 +106,7 @@ const updateStarterValue = (setter, previous, next, force = false) => {
 
 export default function TemplateMixer({
   invoiceToEdit,
+  showPreviewExamples = !invoiceToEdit,
   onClearEditInvoice,
   onSaveInvoice,
   onStyleChange,
@@ -235,7 +237,8 @@ export default function TemplateMixer({
   }
   const getMixerItemError = () => !cuItems.length
     ? 'Add at least one product or service.'
-    : cuItems.some(item => !String(item.desc || '').trim()) ? 'Enter a name or description for every item.' : ''
+    : cuItems.some(item => !item.itemType) ? 'Choose Product or Service for every item.'
+      : cuItems.some(item => !String(item.desc || '').trim()) ? 'Enter a name or description for every item.' : ''
   const renderMixerStep = (key, content) => {
     const index = visibleMixerSteps.findIndex(step => step.key === key)
     if (index < 0) return null
@@ -325,6 +328,7 @@ export default function TemplateMixer({
   const invoiceSourceRef = useRef(invoiceToEditId)
   const loadedInvoiceRef = useRef(null)
   const [savedInvoiceOverride, setSavedInvoiceOverride] = useState(null)
+  const [examplesEnabled, setExamplesEnabled] = useState(showPreviewExamples)
 
   const requestWatermarkUpgrade = () => onUpgrade?.('pro')
   const handleMixerDocumentTypeChange = (nextType) => {
@@ -515,7 +519,7 @@ export default function TemplateMixer({
       if (inv.items && inv.items.length > 0) {
         setCuItems(inv.items.map((it, index) => ({
           productId: it.productId || '',
-          itemType: it.itemType || (products.find(product => String(product.id) === String(it.productId))?.itemType || (products.find(product => String(product.id) === String(it.productId))?.trackInventory ? 'product' : 'service')),
+          itemType: it.itemType === '' ? '' : it.itemType || (products.find(product => String(product.id) === String(it.productId))?.itemType || (products.find(product => String(product.id) === String(it.productId))?.trackInventory ? 'product' : 'service')),
           desc: it.description ?? it.name ?? '',
           sub: s.itemNotes?.[index] ?? it.sub ?? buildItemSubtitle(it),
           industry: it.industry || s.itemExtras?.[index]?.industry || 'standard',
@@ -1279,9 +1283,7 @@ export default function TemplateMixer({
     if (customPreviewHtml && customPreviewHtml.trim().length > 50) {
       return sanitizeInvoiceHtml(customPreviewHtml)
     }
-    if (stageRef.current && stageRef.current.innerHTML && stageRef.current.innerHTML.trim().length > 50) {
-      return sanitizeInvoiceHtml(stageRef.current.innerHTML)
-    }
+    // The stage can contain display-only examples and QR placement guides.
     return render(currentStyle, renderOptions)
   }
 
@@ -1485,6 +1487,7 @@ export default function TemplateMixer({
     try {
       newInvoice = buildInvoiceFromCurrentMixer()
       const saveResult = onSaveInvoice ? await onSaveInvoice(newInvoice) : null
+      setExamplesEnabled(false)
       const documentTypeLabel = cuDocType === 'quote' ? 'Quotation' : 'Invoice'
       setSaveSuccessToast({
         tone: saveResult?.tone || (saveResult?.savedToAccount === false && cuDocType === 'invoice' ? 'warning' : 'success'),
@@ -1531,6 +1534,14 @@ export default function TemplateMixer({
 
   // Generate Current Rendered HTML
   const renderedHtml = sanitizeInvoiceHtml(customPreviewHtml || render(currentStyle, renderOptions))
+  const livePreviewHtml = sanitizeInvoiceHtml(render(
+    examplesEnabled ? buildExampleTemplatePreview(currentStyle, Boolean(hiddenSections.bankUpi)) : currentStyle,
+    {
+      ...renderOptions,
+      showUpiQrPlaceholder: !hiddenSections.bankUpi,
+      showReviewQrPlaceholder: !hiddenSections.bankUpi
+    }
+  ))
 
   // Populate inline editor on entering Step 2 without triggering re-render focus loss
   useEffect(() => {
@@ -2334,13 +2345,14 @@ export default function TemplateMixer({
           </div>
 
           {/* Live Rendered Invoice */}
+          {examplesEnabled && <div className="invoice-preview-example-caption">Examples appear in the preview only. Enter your own details in Fill Details.</div>}
           <div className="template-mixer-invoice-frame">
             <div
               ref={stageRef}
               className="inv"
               data-preview-highlight={activePreviewHighlight.section || undefined}
               data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
-              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderedHtml) }}
+              dangerouslySetInnerHTML={{ __html: livePreviewHtml }}
             />
           </div>
 
@@ -2483,11 +2495,11 @@ export default function TemplateMixer({
                         </label>
                       )}
                       <label>Item type
-                        <select value={item.itemType || (isMixerProductLine(item) ? 'product' : 'service')} onChange={event => {
+                        <select value={item.itemType || (isMixerProductLine(item) ? 'product' : '')} onChange={event => {
                           const itemType = event.target.value
                           setCuItems(prev => prev.map((entry, i) => i === idx ? { ...entry, itemType, productId: '', qty: itemType === 'service' ? 1 : entry.qty, unit: itemType === 'service' ? 'job' : 'nos' } : entry))
                         }}>
-                          <option value="product">Product</option><option value="service">Service</option>
+                          <option value="">Choose type</option><option value="product">Product</option><option value="service">Service</option>
                         </select>
                       </label>
                       <label className="cu-item-wide">Item description
@@ -2543,7 +2555,7 @@ export default function TemplateMixer({
                 <button
                   type="button"
                   className="chip"
-                  onClick={() => setCuItems(prev => [...prev, { itemType: 'service', desc: '', sub: '', hsn: '', qty: 1, rate: 0, gst: 18, unit: 'job' }])}
+                  onClick={() => setCuItems(prev => [...prev, { itemType: '', desc: '', sub: '', hsn: '', qty: 1, rate: 0, gst: 18, unit: 'nos' }])}
                 >
                   + Add Item
                 </button>
@@ -3059,12 +3071,13 @@ export default function TemplateMixer({
                   </div>
                   <aside className="cuBd-live-preview" aria-label="Live invoice preview">
                     <div className="cuBd-live-preview-heading">Live preview · updates as you type</div>
+                    {examplesEnabled && <div className="invoice-preview-example-caption">Examples appear in this preview only.</div>}
                     <div className="template-mixer-invoice-frame template-mixer-modal-preview-frame">
                       <div
                         className="inv"
                         data-preview-highlight={activePreviewHighlight.section || undefined}
                         data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
-                        dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderedHtml) }}
+                        dangerouslySetInnerHTML={{ __html: livePreviewHtml }}
                       />
                     </div>
                   </aside>

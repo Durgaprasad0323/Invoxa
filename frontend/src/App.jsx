@@ -10,14 +10,13 @@ import SubscriptionModal from './components/subscription/SubscriptionModal'
 import Icon from './components/ui/Icon'
 import { api } from './utils/apiClient'
 import { initialSampleInvoices } from './utils/sampleInvoices'
-import { initialCustomers, initialProducts, initialQuotations, initialBusinessProfile } from './utils/workspaceData'
+import { initialCustomers, initialProducts, initialQuotations, initialBusinessProfile, isLegacyDemoBusinessProfile } from './utils/workspaceData'
 import { getEffectivePlan } from './utils/plans'
 import { loadHtml2Pdf } from './utils/pdfGenerator'
 import { calculateInvoiceTotals, formatINR } from './utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits } from './utils/customerCredits'
 import { getInvoiceCreationSource, rememberInvoiceCreationSource } from './utils/invoiceSource'
 import { prepareLocalInvoiceInventory } from './utils/invoiceInventory'
-import { addInvoiceExample } from './utils/invoiceExample'
 import './App.css'
 
 const normalizeProduct = product => ({
@@ -117,10 +116,14 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('invoxa_credit_notes_v2')) || [] } catch { return [] }
   })
   const [businessProfile, setBusinessProfile] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('invoxa_profile')) || initialBusinessProfile } catch { return initialBusinessProfile }
+    try {
+      const savedProfile = JSON.parse(localStorage.getItem('invoxa_profile'))
+      return !savedProfile || isLegacyDemoBusinessProfile(savedProfile) ? initialBusinessProfile : savedProfile
+    } catch { return initialBusinessProfile }
   })
 
   const [activeInvoice, setActiveInvoice] = useState(initialSampleInvoices[0])
+  const [showInvoicePreviewExamples, setShowInvoicePreviewExamples] = useState(false)
   const [editingInvoiceInTemplate, setEditingInvoiceInTemplate] = useState(null)
   const [printTargetInvoice, setPrintTargetInvoice] = useState(null)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
@@ -358,7 +361,8 @@ export default function App() {
       originalPhotoUrl: prefill.originalPhotoUrl || null,
       renderedHtml: null
     }
-    setActiveInvoice(!origin && Object.keys(prefill).length === 0 ? addInvoiceExample(freshInvoice) : freshInvoice)
+    setShowInvoicePreviewExamples(!origin && Object.keys(prefill).length === 0)
+    setActiveInvoice(freshInvoice)
     setCurrentView('editor')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -390,8 +394,8 @@ export default function App() {
         phone: businessProfile.phone || '',
         email: businessProfile.email || ''
       },
-      client: { name: 'New Customer', gstin: '', address: '', city: '', state: '', pincode: '', phone: '', email: '' },
-      items: [{ id: `item_${Date.now()}`, description: 'Consulting Services', itemType: 'service', hsnSac: '998314', quantity: 1, rate: 30000, taxRate: 18, unit: 'nos' }],
+      client: { name: '', gstin: '', address: '', city: '', state: '', pincode: '', phone: '', email: '' },
+      items: [{ id: `item_${Date.now()}`, description: '', itemType: '', hsnSac: '', quantity: 1, rate: 0, taxRate: 18, unit: 'Pcs' }],
       discountRate: 0,
       notes: '',
       terms: '',
@@ -418,6 +422,7 @@ export default function App() {
       items: prefill.items || baseInvoice.items
     }
     setEditorOrigin('quotations')
+    setShowInvoicePreviewExamples(Object.keys(prefill).length === 0)
     setActiveInvoice(freshQuote)
     setCurrentView('editor')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -504,6 +509,7 @@ export default function App() {
   }
 
   const handleEditInvoice = (inv, returnTab = 'invoices') => {
+    setShowInvoicePreviewExamples(false)
     const isTemplateInvoice = getInvoiceCreationSource(inv) === 'template-mixer'
 
     if (isTemplateInvoice) {
@@ -682,6 +688,7 @@ export default function App() {
           onNewQuotation={handleStartNewQuotation}
           onEditInvoice={handleEditInvoice}
           onEditQuotation={(q) => {
+            setShowInvoicePreviewExamples(false)
             setActiveInvoice({
               ...q,
               docType: q.docType === 'quotation' ? 'quote' : (q.docType || 'quote'),
@@ -726,6 +733,7 @@ export default function App() {
         <InvoiceEditor
           key={activeInvoice?.id || 'invoice-editor'}
             initialInvoice={activeInvoice}
+            showPreviewExamples={showInvoicePreviewExamples}
             invoices={invoices}
             creditNotes={creditNotes}
             customers={customers}
