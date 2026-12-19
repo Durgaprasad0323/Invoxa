@@ -134,6 +134,8 @@ export default function TemplateMixer({
     : -1
 
   const [activeTab, setActiveTab] = useState('start')
+  const [showTemplateGallery, setShowTemplateGallery] = useState(() => !invoiceToEdit)
+  const [showTemplatePreview, setShowTemplatePreview] = useState(false)
   const [mobileMixerTab, setMobileMixerTab] = useState('controls') // 'controls' | 'stage'
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
 
@@ -1559,8 +1561,76 @@ export default function TemplateMixer({
     }
   ))
 
+  if (showTemplateGallery && !invoiceToEdit) {
+    return (
+      <div className="template-mixer-view template-gallery-view">
+        <header className="tm-gallery-header">
+          <div>
+            <span className="label">INVOICE DESIGNS</span>
+            <h1>Choose a template</h1>
+            <p className="muted">Open a design to see its invoice preview, then fill in your details.</p>
+          </div>
+          <span className="tm-gallery-count">{INDUSTRIES.length} templates</span>
+        </header>
+
+        <div className="tm-template-gallery-grid">
+          {INDUSTRIES.map((industry) => {
+            const style = STYLES.find(item => item.id === industry.s) || STYLES[0]
+            const layoutName = LAYOUTS.find(([id]) => id === industry.l)?.[1] || 'Classic'
+            const rows = fmtOf(style).rows.slice(0, 3)
+            const total = rows.reduce((sum, row) => sum + (Number(row.qty) || 0) * (Number(row.rate) || 0), 0)
+            return (
+              <button
+                key={industry.id}
+                type="button"
+                className="tm-template-gallery-card"
+                onClick={() => {
+                  handleApplyIndustry(industry.id)
+                  setExamplesEnabled(true)
+                  setShowTemplateGallery(false)
+                  setShowTemplatePreview(true)
+                }}
+                style={{
+                  '--template-accent': style.acc || '#15865a',
+                  '--template-accent-soft': style.soft || '#e8f5ef',
+                  '--template-accent-secondary': style.acc2 || '#62b7a0'
+                }}
+              >
+                <span className="tm-template-thumbnail" aria-hidden="true">
+                  <span className="tm-template-paper">
+                    <span className="tm-template-paper-heading">
+                      <span className="tm-template-paper-brand">
+                        <span className="tm-template-paper-logo">{style.logo || 'IN'}</span>
+                        <span><b>{style.biz}</b><small>{style.city}</small></span>
+                      </span>
+                      <span className="tm-template-paper-doc">INVOICE</span>
+                    </span>
+                    <span className="tm-template-paper-customer"><small>BILL TO</small><b>{style.client}</b></span>
+                    <span className="tm-template-paper-table-head"><span>ITEM DESCRIPTION</span><span>AMOUNT</span></span>
+                    {rows.map((row, index) => (
+                      <span className="tm-template-paper-row" key={`${industry.id}-${index}`}>
+                        <span>{row.desc}</span>
+                        <span>{formatINR((Number(row.qty) || 0) * (Number(row.rate) || 0))}</span>
+                      </span>
+                    ))}
+                    <span className="tm-template-paper-total"><span>TOTAL</span><b>{formatINR(total)}</b></span>
+                    <span className="tm-template-paper-footer" />
+                  </span>
+                </span>
+                <span className="tm-template-gallery-card-info">
+                  <span><b>{industry.name.split('/')[0].trim()}</b><small>{style.name} · {layoutName}</small></span>
+                  <span className="tm-template-gallery-open">Open <Icon name="arrowUpRight" size={16} /></span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="template-mixer-view" onFocusCapture={handleTemplatePreviewFocus}>
+    <div className={`template-mixer-view${showTemplatePreview ? ' template-preview-mode' : ''}`} onFocusCapture={handleTemplatePreviewFocus}>
       {/* Toast Notification Banner */}
       {saveSuccessToast && (
         <div style={{
@@ -1651,9 +1721,18 @@ export default function TemplateMixer({
             </button>
           )}
           <div>
-            <h1>Templates</h1>
-            <p className="muted">Pick a design, customize colors, and fill details.</p>
+            <h1>{showTemplatePreview ? 'Template Preview' : 'Templates'}</h1>
+            <p className="muted">{showTemplatePreview ? 'Review this invoice design before entering your details.' : 'Preview the selected design, then fill in your invoice details.'}</p>
           </div>
+          {!invoiceToEdit && (
+            <button
+              type="button"
+              className="chip tm-back-to-gallery"
+              onClick={() => { setShowTemplatePreview(false); setShowTemplateGallery(true) }}
+            >
+              <Icon name="layout" size={15} /> All templates
+            </button>
+          )}
         </div>
       </div>
 
@@ -2305,42 +2384,50 @@ export default function TemplateMixer({
 
           {/* Action Steps Bar */}
           <div id="actBar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className="chip" onClick={() => setModalOpen(true)} title="Fill invoice details">
+            <button type="button" className="chip" onClick={() => { setExamplesEnabled(false); setShowTemplatePreview(false); setModalOpen(true) }} title="Fill invoice details">
               <Icon name="edit" size={15} /> Fill Details
             </button>
-            <button
-              type="button"
-              className="chip cuPri"
-              onClick={handleDownloadPdf}
-              disabled={pdfGenerating}
-              title="Download PDF"
-            >
-              <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
-              {pdfGenerating ? 'PDF…' : 'PDF'}
-            </button>
-            <button
-              type="button"
-              className="chip mixer-inline-save"
-              onClick={handleSaveInvoice}
-              disabled={isSaving}
-              style={{
-                background: '#4F46E5',
-                color: '#ffffff',
-                fontWeight: 700,
-                padding: '6px 14px',
-                borderRadius: 8,
-                border: 'none',
-                cursor: isSaving ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 2px 8px rgba(79,70,229,0.28)'
-              }}
-              title="Save this invoice to your list of invoices"
-            >
-              <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-              {isSaving ? 'Saving…' : 'Save'}
-            </button>
+            {showTemplatePreview ? (
+              <button type="button" className="chip cuPri" onClick={() => setShowTemplatePreview(false)} title="Customize this template">
+                <Icon name="settings" size={15} /> Customize Design
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="chip cuPri"
+                  onClick={handleDownloadPdf}
+                  disabled={pdfGenerating}
+                  title="Download PDF"
+                >
+                  <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
+                  {pdfGenerating ? 'PDF…' : 'PDF'}
+                </button>
+                <button
+                  type="button"
+                  className="chip mixer-inline-save"
+                  onClick={handleSaveInvoice}
+                  disabled={isSaving}
+                  style={{
+                    background: '#4F46E5',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    padding: '6px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    cursor: isSaving ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    boxShadow: '0 2px 8px rgba(79,70,229,0.28)'
+                  }}
+                  title="Save this invoice to your list of invoices"
+                >
+                  <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
+                  {isSaving ? 'Saving…' : 'Save'}
+                </button>
+              </>
+            )}
           </div>
 
           {/* Live Rendered Invoice */}
