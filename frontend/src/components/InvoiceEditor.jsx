@@ -2107,12 +2107,21 @@ export default function InvoiceEditor({
         {(viewMode === 'split' || viewMode === 'preview') && (
           <div className="preview-panel">
             <div className="preview-sticky-wrap">
-              {showExamples && <div className="invoice-preview-example-caption">Examples appear in the preview only. Enter your own details in the form.</div>}
+              <div className="standard-preview-heading">
+                <span>{showExamples ? 'Example invoice preview' : 'Live invoice preview'}</span>
+                {!initialInvoice?.id && (
+                  <button type="button" className="standard-preview-toggle" onClick={() => setShowExamples(value => !value)}>
+                    {showExamples ? 'My details' : 'Show example'}
+                  </button>
+                )}
+              </div>
+              {showExamples && <div className="invoice-preview-example-caption">Sample values appear in the preview only. Enter your own details in the form.</div>}
               <InvoicePreview
                 invoice={displayPreview}
                 highlightSection={activePreviewHighlight.section}
                 highlightItemIndex={previewHighlightItemIndex}
                 isLiveEditing={true}
+                isReadOnly={showExamples}
                 hideToolbar={true}
                 isPro={isPro}
                 onUpgrade={onUpgrade}

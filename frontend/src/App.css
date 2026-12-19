@@ -9956,3 +9956,95 @@ body {
 
 
 
+
+/* Standard invoice editor uses the same split workspace and paper sizing as Templates. */
+.editor-wrapper .standard-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid #dce4ed;
+  border-radius: 9px;
+  background: #fff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+.standard-preview-toggle {
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (min-width: 961px) {
+  .editor-wrapper {
+    height: 100dvh;
+    min-height: 0;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: #f1f3f6;
+  }
+  .editor-wrapper .editor-toolbar {
+    position: relative;
+    top: auto;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .editor-wrapper .editor-layout.mode-split {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.08fr) minmax(270px, .92fr);
+    align-items: stretch;
+    gap: 14px;
+    padding: 14px;
+    overflow: hidden;
+  }
+  .editor-wrapper .editor-panel,
+  .editor-wrapper .editor-layout.mode-split .preview-panel {
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .editor-wrapper .editor-panel { padding: 2px 8px 12px 2px; }
+  .editor-wrapper .editor-layout.mode-split .preview-panel {
+    position: static;
+    padding: 12px;
+    border: 1px solid #dce4ed;
+    border-radius: 12px;
+    background: #fff;
+    box-sizing: border-box;
+  }
+  .editor-wrapper .editor-layout.mode-split .preview-sticky-wrap {
+    position: static !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .editor-wrapper .editor-layout.mode-split .preview-panel .invoice-document,
+  .editor-wrapper .editor-layout.mode-split .preview-panel .inv {
+    zoom: 1 !important;
+    width: 100%;
+    max-width: 750px !important;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+  .editor-wrapper .editor-layout.mode-split .preview-panel .inv .ii {
+    font-size: clamp(5px, 2.2cqw, 16px);
+    min-height: 141.4cqw;
+  }
+  .editor-wrapper .save-toast-banner { flex: 0 0 auto; }
+}
