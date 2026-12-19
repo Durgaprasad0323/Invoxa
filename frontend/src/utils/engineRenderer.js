@@ -668,6 +668,9 @@ export function fmtOf(t) {
         if (m[0] === "Work order" && t.po) return [m[0], t.po];
         return m;
       });
+  const allServiceLines = rows.length > 0 && rows.every(row => row.itemType === "service");
+  const hasServiceLines = rows.some(row => row.itemType === "service");
+  const lineDescriptionHeading = allServiceLines ? "Service Description" : hasServiceLines ? "Product / Service" : "Product Description";
 
   // Strip CA/template-specific metadata for custom businesses
   const customClean = isCustomBiz ? {
@@ -689,7 +692,7 @@ export function fmtOf(t) {
     meta,
     ...(isDocument ? { rcm: Boolean(t.rcm), less: t.less || [] } : {}),
     cols: isDocument
-      ? [["desc", "Item"], ["hsn", "HSN/SAC"], ...(rows.some(row => row.itemType !== "service") ? [["qty", "Qty", "r"]] : []), ["rate", "Rate", "r"], ["gst", "GST", "r"], ["amt", "Amount", "r"]]
+      ? [["desc", lineDescriptionHeading], ["hsn", allServiceLines ? "SAC" : "HSN/SAC"], ...(rows.some(row => row.itemType !== "service") ? [["qty", "Qty", "r"]] : []), ["rate", "Rate", "r"], ["gst", "GST", "r"], ["amt", "Amount", "r"]]
       : (baseF.cols || [["desc", "Item"], ["hsn", "HSN/SAC", 0, 1], ["qty", "Qty", "r"], ["rate", "Rate", "r"], ["amt", "Amount", "r"]]),
     rows,
     adv: t.adv !== undefined ? parseFloat(t.adv) : baseF.adv,
@@ -785,7 +788,7 @@ export function renderA4(t, o = {}) {
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQrValue = t.showUpiDetails === false ? "" : upiPaymentUri(t, c.due, no);
-  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !qrCustom && !paymentQrValue;
+  const paymentGuide = o.showUpiQrPlaceholder && !qrCustom && !paymentQrValue;
   const paymentQrMarkup = qrCustom
     ? `<div class="payment-qr-box"><img src="${qrCustom}" alt="UPI QR" /></div>`
     : paymentQrValue ? `<div class="payment-qr-box">${renderQrSvg(paymentQrValue, qd, 128)}</div>` : paymentGuide ? qrPlacementGuide('UPI') : "";
@@ -809,7 +812,7 @@ export function renderA4(t, o = {}) {
   const signature = t.hideSignature ? "" : `<div class="sgrow">${ack}<div class="signbox">${stampColor ? stampSvg(t, stampColor, F.stampLbl) : ""}<div class="sg"><div class="sm">For ${t.biz}</div>${sigEl}<div class="sm">${sigKind !== "none" ? (t.sign || "") + " · " : ""}${F.desig || "Authorised signatory"}</div></div></div></div>`;
   const refsHtml = lvl && F.refs ? `<div class="refs"><div class="rt"><div class="lb">${F.refs.title}</div><div class="tags">${F.refs.tags.map(x => `<span>${x}</span>`).join("")}</div></div><div class="swr">${F.refs.sw.map(s => `<div class="swc"><i style="background:${s[1]}"></i><div>${s[0]}<small>${s[2]}</small></div></div>`).join("")}</div><div class="thumbs">${F.refs.thumbs.map(([n, k]) => `<div class="thumb">${art(k, (t.id || "inv") + n, pal.acc, pal.acc2)}<span>${n}</span></div>`).join("")}</div><div class="reflink">${qr((t.id || "inv") + "board", { dark: qd })}<span>Full design board<br><b>${F.refs.link}</b></span></div></div>` : "";
   const mt = o.msg || "none", mtext = o.msgText ? o.msgText : msgDefault(mt, t);
-  const reviewGuide = o.showReviewQrPlaceholder && !isQuotation && !reviewQrCustom;
+  const reviewGuide = o.showReviewQrPlaceholder && !reviewQrCustom;
   const reviewQrMarkup = reviewQrCustom
     ? `<img src="${reviewQrCustom}" alt="Rate us QR" style="width:4.6em;height:4.6em;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:2px;box-sizing:border-box;flex:none;" />`
     : reviewGuide ? qrPlacementGuide('Rate us') : "";
@@ -871,7 +874,7 @@ export function renderPhone(t, o = {}) {
   const mt = o.msg || "none", mtext = o.msgText || msgDefault(mt, t);
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
   const paymentQr = o.qrImg || t.qrImg || t.upiQrUrl;
-  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !paymentQr && !t.upi;
+  const paymentGuide = o.showUpiQrPlaceholder && !paymentQr && !t.upi;
   const paymentQrMarkup = paymentGuide ? qrPlacementGuide('UPI') : t.showUpiDetails === false ? "" : paymentQr
     ? `<img src="${paymentQr}" alt="UPI payment QR" style="width:88px;height:88px;object-fit:contain" />`
     : renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), pal.ink, 120);
@@ -887,7 +890,7 @@ export function renderPhone(t, o = {}) {
   const extraDetails = `${bankDetails.length ? `<div class="sec"><b>Bank details</b>${bankDetails.map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}</div>` : ""}${notes.length ? `<div class="sec"><b>Notes &amp; terms</b>${notes.map(note => `<span>${note}</span>`).join("")}</div>` : ""}`;
   const reviewMarkup = reviewQrCustom
     ? `<div class="msgp phone-review-qr"><img src="${reviewQrCustom}" alt="Rate us QR"/><span><b>Rate us</b><br>${mt === "review" ? mtext : msgDefault("review", t)}</span></div>`
-    : o.showReviewQrPlaceholder && !isQuotation ? `<div class="msgp phone-review-qr">${qrPlacementGuide('Rate us')}<span><b>Rate us</b><br>Add your review QR</span></div>` : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
+    : o.showReviewQrPlaceholder ? `<div class="msgp phone-review-qr">${qrPlacementGuide('Rate us')}<span><b>Rate us</b><br>Add your review QR</span></div>` : (mt === "review" ? `<div class="msgp">${mtext}</div>` : "");
   const footerMessage = mt !== "none" && mt !== "review" ? `<div class="msgp">${mtext}</div>` : "";
   const sigKind = o.sig || t.sig || "script";
   const signatureImage = o.sigImg || t.sigImg;
@@ -909,12 +912,12 @@ export function renderThermal(t, o = {}) {
   const n2 = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const lines = c.lines.map((l, index) => `<div class="th-item${o.highlightItemIndex != null && Number(o.highlightItemIndex) === index ? ' invoice-preview-highlight-row' : ''}"><div>${l.desc}</div>${l.sub ? `<div>${l.sub}</div>` : ""}<div class="ln"><span>${l.itemType === "service" ? `Rate ${n2(l.rate)}` : `${l.qty.toLocaleString("en-IN")} ${l.unit} x ${l.rate.toLocaleString("en-IN")}`}</span><span>${n2(l.net)}</span></div><div>${l.hsn ? `HSN/SAC ${l.hsn} · ` : ""}GST ${l.gst}%</div></div>`).join("");
   const qrCustom = t.showUpiDetails === false ? null : (o.qrImg || t.qrImg || t.upiQrUrl);
-  const paymentGuide = o.showUpiQrPlaceholder && !isQuotation && !qrCustom && !t.upi;
+  const paymentGuide = o.showUpiQrPlaceholder && !qrCustom && !t.upi;
   const thermalPaymentQr = paymentGuide ? qrPlacementGuide('UPI') : t.showUpiDetails === false ? "" : qrCustom
     ? `<img src="${qrCustom}" alt="UPI payment QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />`
     : (t.upi ? renderQrSvg(upiPaymentUri(t, c.due, t.invoiceNumber), "#000000", 192) : "");
   const reviewQrCustom = o.reviewQrImg || t.reviewQrImg || t.reviewQrUrl;
-  const thermalReviewQr = reviewQrCustom ? `<div class="c b">Rate us</div><img src="${reviewQrCustom}" alt="Rate us QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />` : o.showReviewQrPlaceholder && !isQuotation ? `<div class="c b">Rate us</div>${qrPlacementGuide('Rate us')}` : "";
+  const thermalReviewQr = reviewQrCustom ? `<div class="c b">Rate us</div><img src="${reviewQrCustom}" alt="Rate us QR" style="width:96px;height:96px;max-width:100%;object-fit:contain;justify-self:center" />` : o.showReviewQrPlaceholder ? `<div class="c b">Rate us</div>${qrPlacementGuide('Rate us')}` : "";
   const logoImg = t.hideSignature ? null : (o.logoImg || t.logoImg);
   const thermalLogo = logoImg ? `<img class="th-logo" src="${logoImg}" alt="${t.biz} logo" />` : "";
   const buyer = F.parties?.[0] || {};

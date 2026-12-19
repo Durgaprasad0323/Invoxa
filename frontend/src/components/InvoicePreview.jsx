@@ -122,6 +122,12 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   const invoiceBalanceDue = Math.max(0, amountPayable - amountPaid)
   const documentType = ['quotation', 'quote', 'estimate'].includes(invoice.docType) ? 'quote' : 'invoice'
   const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
+  const isQuotation = documentType === 'quote'
+  const hasProductLines = (invoice.items || []).some(item => item.itemType !== 'service')
+  const allServiceLines = (invoice.items || []).length > 0 && !hasProductLines
+  const lineDescriptionHeading = allServiceLines ? 'Service Description' : hasProductLines && invoice.items?.some(item => item.itemType === 'service') ? 'Product / Service' : 'Product Description'
+  const invoiceBadgeClass = isQuotation ? 'status-quotation' : paymentStatusClass
+  const documentStatusLabel = isQuotation ? (invoice.status || 'Draft').toUpperCase() : (invoice.status?.toUpperCase() || 'UNPAID')
   const paymentDetails = invoice.paymentDetails || {}
   const upiId = paymentDetails.upiId || invoice.seller?.upiId || ''
   const upiQrUrl = paymentDetails.upiQrUrl || invoice.upiQrUrl || ''
@@ -133,7 +139,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
     ['Branch', paymentDetails.branch]
   ].filter(([, value]) => Boolean(value))
   const hasPaymentDetails = bankDetails.length > 0 || hasUpiDetails
-  const showQrGuides = isLiveEditing && !isPrintOnly && !isReadOnly && documentType === 'invoice' && !invoice.hiddenSections?.bankUpi
+  const showQrGuides = isLiveEditing && !isPrintOnly && !isReadOnly && !invoice.hiddenSections?.bankUpi
   const themeClass = `theme-${invoice.theme || 'emerald'}`
   const freePlanWatermark = null
 
@@ -296,7 +302,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           </div>
           <div style={{ textAlign: 'center', marginBottom: 12 }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#4F46E5', textTransform: 'uppercase' }}>
-              <Icon name="checkCircle" size={16} /> Digitized Tax Invoice (Exact Matching Items &amp; Calculations)
+              <Icon name="checkCircle" size={16} /> {isQuotation ? 'Quotation Preview' : 'Digitized Tax Invoice (Exact Matching Items & Calculations)'}
             </span>
           </div>
           <div className="invoice-preview-document-with-upgrade">
@@ -366,8 +372,8 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
 
             <div className="doc-meta">
               <div className="doc-type-title">{documentTypeLabel.toUpperCase()}</div>
-              <div className={`doc-status-badge ${paymentStatusClass}`}>
-                {invoice.status?.toUpperCase() || 'UNPAID'}
+              <div className={`doc-status-badge ${invoiceBadgeClass}`}>
+                {documentStatusLabel}
               </div>
               <table className="doc-meta-table">
                 <tbody>
@@ -396,7 +402,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
 
           <div className="doc-billing-grid">
             <div className="doc-bill-box">
-              <span className="doc-box-title">BILLED TO (BUYER):</span>
+              <span className="doc-box-title">{isQuotation ? 'QUOTATION PREPARED FOR:' : 'BILLED TO (BUYER):'}</span>
               <h3 className="doc-client-name">{invoice.client?.name || 'Customer Name'}</h3>
               <p className="doc-client-address">{invoice.client?.address || 'Address Line'}</p>
               <p>{invoice.client?.city}, {invoice.client?.state} {invoice.client?.pincode ? `- ${invoice.client.pincode}` : ''}</p>
@@ -450,18 +456,19 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
             <thead>
               <tr>
                 <th style={{ width: '5%' }}>#</th>
-                <th style={{ width: '45%' }}>Item &amp; Description</th>
-                <th style={{ width: '12%' }}>HSN/SAC</th>
-                <th style={{ width: '8%', textAlign: 'center' }}>Qty</th>
-                <th style={{ width: '15%', textAlign: 'right' }}>Rate (₹)</th>
-                <th style={{ width: '15%', textAlign: 'right' }}>Amount (₹)</th>
+                <th style={{ width: hasProductLines ? '45%' : '42%' }}>{lineDescriptionHeading}</th>
+                <th style={{ width: hasProductLines ? '12%' : '15%' }}>{allServiceLines ? 'SAC' : 'HSN/SAC'}</th>
+                {hasProductLines && <th style={{ width: '8%', textAlign: 'center' }}>Qty</th>}
+                <th style={{ width: hasProductLines ? '15%' : '18%', textAlign: 'right' }}>Rate (₹)</th>
+                <th style={{ width: hasProductLines ? '15%' : '20%', textAlign: 'right' }}>Amount (₹)</th>
               </tr>
             </thead>
             <tbody>
               {invoice.items?.map((item, index) => {
+                const isService = item.itemType === 'service'
                 const qty = parseFloat(item.quantity) || 0
                 const rate = parseFloat(item.rate) || 0
-                const lineTotal = qty * rate
+                const lineTotal = isService ? rate : qty * rate
 
                 return (
                   <tr key={item.id || index} className={highlightSection === 'items' && highlightItemIndex === index ? 'invoice-preview-highlight-row' : undefined}>
@@ -470,8 +477,8 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
                       <strong>{item.description}</strong>
                       {item.taxRate ? <span className="item-tax-tag">GST: {item.taxRate}%</span> : null}
                     </td>
-                    <td className="doc-mono">{item.hsnSac || '998314'}</td>
-                    <td style={{ textAlign: 'center' }}>{qty}</td>
+                    <td className="doc-mono">{item.hsnSac || '—'}</td>
+                    {hasProductLines && <td style={{ textAlign: 'center' }}>{isService ? '—' : qty}</td>}
                     <td style={{ textAlign: 'right' }}>{formatINR(rate)}</td>
                     <td style={{ textAlign: 'right' }}><strong>{formatINR(lineTotal)}</strong></td>
                   </tr>
@@ -483,8 +490,8 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           <div className="doc-totals-section">
             <div className="doc-words-and-notes">
               <div className="doc-amount-words">
-                <span className="doc-box-title">{customerCreditApplied > 0 ? 'BALANCE DUE IN WORDS:' : 'AMOUNT IN WORDS:'}</span>
-              <p>{numberToIndianWords(amountPaid > 0 || customerCreditApplied > 0 ? invoiceBalanceDue : totals.grandTotal)}</p>
+                <span className="doc-box-title">{isQuotation ? 'QUOTATION TOTAL IN WORDS:' : customerCreditApplied > 0 ? 'BALANCE DUE IN WORDS:' : 'AMOUNT IN WORDS:'}</span>
+              <p>{numberToIndianWords(!isQuotation && (amountPaid > 0 || customerCreditApplied > 0) ? invoiceBalanceDue : totals.grandTotal)}</p>
               </div>
 
               {invoice.notes && (
@@ -540,11 +547,11 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
 
               <div className="breakdown-divider"></div>
 
-              {customerCreditApplied > 0 && <div className="breakdown-row discount"><span>Customer credit applied:</span><span>- {formatINR(customerCreditApplied)}</span></div>}
-              {amountPaid > 0 && <div className="breakdown-row discount"><span>Payment received:</span><span>- {formatINR(amountPaid)}</span></div>}
+              {!isQuotation && customerCreditApplied > 0 && <div className="breakdown-row discount"><span>Customer credit applied:</span><span>- {formatINR(customerCreditApplied)}</span></div>}
+              {!isQuotation && amountPaid > 0 && <div className="breakdown-row discount"><span>Payment received:</span><span>- {formatINR(amountPaid)}</span></div>}
               <div className="breakdown-row grand-total">
-                <span>{amountPaid > 0 || customerCreditApplied > 0 ? 'Balance Due:' : 'Total Payable:'}</span>
-                <span>{formatINR(invoiceBalanceDue)}</span>
+                <span>{isQuotation ? 'Quotation Total:' : amountPaid > 0 || customerCreditApplied > 0 ? 'Balance Due:' : 'Total Payable:'}</span>
+                <span>{formatINR(isQuotation ? totals.grandTotal : invoiceBalanceDue)}</span>
               </div>
             </div>
           </div>
@@ -566,7 +573,9 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           </div>
 
           <div className="doc-bottom-note">
-            This is a computer-generated tax invoice verified under GST compliance.
+            {isQuotation
+              ? `This quotation is valid until ${invoice.validUntil || invoice.dueDate || 'the date shown above'}. It is not a tax invoice.`
+              : 'This is a computer-generated tax invoice verified under GST compliance.'}
           </div>
           {freePlanWatermark}
         </div>

@@ -1592,6 +1592,7 @@ button {
 
 .doc-status-badge.status-partially-paid { background: #eff6ff; color: #1d4ed8; }
 .doc-status-badge.status-overdue { background: #fef2f2; color: #b91c1c; }
+.doc-status-badge.status-quotation { background: #eef2ff; color: #3730a3; }
 
 .doc-meta-table {
   margin-left: auto;
