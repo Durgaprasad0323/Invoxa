@@ -4,10 +4,11 @@ import TemplateMixer from './TemplateMixer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
-import { INDUSTRY_PROFILES, resolveProductIndustry } from '../utils/industryProfiles'
+import { INDUSTRY_PROFILES, isIndustryDetailFieldActive, resolveProductIndustry } from '../utils/industryProfiles'
 import { buildExampleInvoicePreview } from '../utils/invoicePreviewExamples'
 import Icon from './ui/Icon'
 import ActionMenu from './ui/ActionMenu'
+import BillingUnitSelect from './BillingUnitSelect'
 
 const localDateValue = () => {
   const date = new Date()
@@ -265,6 +266,38 @@ export default function InvoiceEditor({
         if (documentType !== 'invoice' && field === 'invoiceNumber') updated.quoteNumber = value
         if (documentType !== 'invoice' && field === 'invoiceDate') updated.quoteDate = value
       }
+      recordHistory(updated)
+      return updated
+    })
+  }
+
+  const handleIndustryTypeChange = industryType => {
+    setCurrentInvoice(previous => {
+      const itemFieldsByIndustry = {
+        pharmacy: ['batchNo', 'expiryDate', 'mrp'],
+        jewellery: ['purity', 'grossWeight', 'makingCharges'],
+        wholesale: ['itemSpec'],
+        construction: ['itemSpec'],
+        hospitality: ['itemSpec']
+      }
+      const allowedItemFields = itemFieldsByIndustry[industryType] || []
+      const detailFieldNames = {
+        shipTo: 'ship', ewayBillNo: 'eway', vehicleNo: 'veh', siteName: 'siteName',
+        workOrderNo: 'workOrderNo', licenseNo: 'licenseNo', checkInDate: 'checkInDate',
+        checkOutDate: 'checkOutDate', guestCount: 'guestCount', hallmarkNote: 'hallmarkNote'
+      }
+      const industryDetails = { ...(previous.industryDetails || {}) }
+      Object.entries(detailFieldNames).forEach(([detailKey, fieldKey]) => {
+        if (!isIndustryDetailFieldActive(fieldKey, industryType)) delete industryDetails[detailKey]
+      })
+      const items = (previous.items || []).map(item => {
+        const nextItem = { ...item, industry: industryType }
+        ;['batchNo', 'expiryDate', 'mrp', 'purity', 'grossWeight', 'makingCharges', 'itemSpec'].forEach(key => {
+          if (!allowedItemFields.includes(key)) nextItem[key] = ''
+        })
+        return nextItem
+      })
+      const updated = { ...previous, industryType, industryDetails, items, renderedHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -942,6 +975,9 @@ export default function InvoiceEditor({
                   {(currentInvoice.items || []).map((item, index) => {
                     const lineType = getInvoiceLineType(item)
                     const catalog = products.filter(product => getCatalogItemType(product) === lineType)
+                    const pharmacyItemDetails = currentInvoice.industryType === 'pharmacy'
+                    const jewelleryItemDetails = currentInvoice.industryType === 'jewellery'
+                    const itemSpecDetails = ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType)
                     return (
                       <div key={item.id || index} className="invoice-line-card" data-preview-section="items" data-preview-item-index={index}>
                         <div className="invoice-line-heading">
@@ -981,7 +1017,7 @@ export default function InvoiceEditor({
                               </label>
                               <label className="form-field">
                                 Unit
-                                <input type="text" value={item.unit || ''} onChange={event => handleItemChange(index, 'unit', event.target.value)} placeholder="Pcs, kg, g" />
+                                <BillingUnitSelect value={item.unit || ''} onChange={unit => handleItemChange(index, 'unit', unit)} />
                               </label>
                             </>}
                             <label className="form-field">
@@ -995,24 +1031,24 @@ export default function InvoiceEditor({
                               </select>
                             </label>
                           </div>
-                          {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp || item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges || ['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                          {(pharmacyItemDetails || jewelleryItemDetails || itemSpecDetails) && (
                             <details className="invoice-item-extra-details">
                               <summary>Optional item details</summary>
-                              {(item.industry === 'pharmacy' || currentInvoice.industryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) && (
+                              {pharmacyItemDetails && (
                                 <div className="item-industry-subgrid">
                                   <input type="text" placeholder="Batch No." value={item.batchNo || ''} onChange={event => handleItemChange(index, 'batchNo', event.target.value)} />
                                   <input type="text" placeholder="Exp (MM/YY)" value={item.expiryDate || ''} onChange={event => handleItemChange(index, 'expiryDate', event.target.value)} />
                                   <input type="number" min="0" step="0.01" placeholder="MRP ₹" value={item.mrp || ''} onChange={event => handleItemChange(index, 'mrp', event.target.value)} />
                                 </div>
                               )}
-                              {(item.industry === 'jewellery' || currentInvoice.industryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) && (
+                              {jewelleryItemDetails && (
                                 <div className="item-industry-subgrid">
                                   <input type="text" placeholder="Purity (22K)" value={item.purity || ''} onChange={event => handleItemChange(index, 'purity', event.target.value)} />
                                   <input type="number" min="0" step="0.001" placeholder="Wt (g)" value={item.grossWeight || ''} onChange={event => handleItemChange(index, 'grossWeight', event.target.value)} />
                                   <input type="number" min="0" step="0.01" placeholder="Making ₹" value={item.makingCharges || ''} onChange={event => handleItemChange(index, 'makingCharges', event.target.value)} />
                                 </div>
                               )}
-                              {(['wholesale', 'construction', 'hospitality'].includes(item.industry) || ['wholesale', 'construction', 'hospitality'].includes(currentInvoice.industryType) || item.itemSpec) && (
+                              {itemSpecDetails && (
                                 <div className="item-industry-subgrid single">
                                   <input type="text" placeholder="Item spec / pack / room / stage" value={item.itemSpec || ''} onChange={event => handleItemChange(index, 'itemSpec', event.target.value)} />
                                 </div>
@@ -1284,7 +1320,7 @@ export default function InvoiceEditor({
                   <label>Industry Format</label>
                   <select
                     value={currentInvoice.industryType || 'standard'}
-                    onChange={(e) => handleFieldChange(null, 'industryType', e.target.value)}
+                    onChange={(e) => handleIndustryTypeChange(e.target.value)}
                   >
                     {INDUSTRY_PROFILES.map(profile => (
                       <option key={profile.id} value={profile.id}>{profile.label}</option>
@@ -1401,6 +1437,14 @@ export default function InvoiceEditor({
                       placeholder="e.g. 2 Guests · 1 Room"
                       value={currentInvoice.industryDetails?.guestCount || ''}
                       onChange={(e) => handleFieldChange('industryDetails', 'guestCount', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>FSSAI / License No.</label>
+                    <input
+                      type="text"
+                      value={currentInvoice.industryDetails?.licenseNo || ''}
+                      onChange={(e) => handleFieldChange('industryDetails', 'licenseNo', e.target.value)}
                     />
                   </div>
                 </div>

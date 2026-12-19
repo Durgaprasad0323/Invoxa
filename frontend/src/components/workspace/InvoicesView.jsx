@@ -30,6 +30,7 @@ const getInvoiceAmounts = (invoice, grandTotal) => {
   return { credit, amountDue, paid, balance: Math.max(0, amountDue - paid) }
 }
 const getInvoiceStatus = (invoice, balance, paid) => {
+  if (calculateInvoiceTotals(invoice).grandTotal <= 0.009) return 'Unpaid'
   if (balance <= 0.009) return 'Paid'
   if (invoice.dueDate && invoice.dueDate < todayValue()) return 'Overdue'
   if (paid > 0) return 'Partially paid'
@@ -102,6 +103,9 @@ export default function InvoicesView({
   // Direct clean PDF download matching exact saved invoice
   const handleDownloadPdf = async (inv) => {
     setDownloadingPdfId(inv.id)
+    const invoiceTotal = calculateInvoiceTotals(inv).grandTotal
+    const invoiceAmounts = getInvoiceAmounts(inv, invoiceTotal)
+    const invoiceStatus = getInvoiceStatus(inv, invoiceAmounts.balance, invoiceAmounts.paid).toLowerCase()
     const renderOptions = inv.templateRenderOptions || {}
     const output = renderOptions.out || 'a4'
     const element = document.createElement('div')
@@ -126,7 +130,7 @@ export default function InvoicesView({
         logoImg: inv.logoImgUrl || renderOptions.logoImg || null,
         qrImg: inv.paymentDetails?.upiQrUrl || inv.upiQrUrl || renderOptions.qrImg || null,
         reviewQrImg: inv.reviewQrUrl || renderOptions.reviewQrImg || null,
-        status: inv.status?.toLowerCase() === 'paid' ? 'paid' : 'sent',
+        status: invoiceStatus === 'paid' ? 'paid' : invoiceStatus === 'partially paid' ? 'part' : invoiceStatus === 'overdue' ? 'overdue' : invoiceStatus === 'unpaid' ? 'unpaid' : 'sent',
         seal: inv.verifiedSeal !== undefined ? inv.verifiedSeal : true
       }))
     }

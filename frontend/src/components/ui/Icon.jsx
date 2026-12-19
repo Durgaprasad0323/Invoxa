@@ -48,6 +48,7 @@ const SHAPES = {
   copy: <><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></>,
   bank: <><path d="m3 10 9-7 9 7M4 10h16M5 10v9M9 10v9M15 10v9M19 10v9M3 21h18M2 19h20"/></>,
   arrowLeft: <><path d="m12 19-7-7 7-7M5 12h14"/></>,
+  arrowRight: <><path d="M5 12h14M12 5l7 7-7 7"/></>,
   undo: <><path d="M3 7v6h6"/><path d="M5 13a8 8 0 1 0 2.3-5.7L3 11"/></>,
   redo: <><path d="M21 7v6h-6"/><path d="M19 13a8 8 0 1 1-2.3-5.7L21 11"/></>,
   refresh: <><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></>,

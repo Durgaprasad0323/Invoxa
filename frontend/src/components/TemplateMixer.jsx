@@ -30,10 +30,11 @@ import { loadHtml2Pdf } from '../utils/pdfGenerator'
 import Icon from './ui/Icon'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { allocateCustomerCredits, getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
-import { buildItemSubtitle } from '../utils/industryProfiles'
+import { buildItemSubtitle, INDUSTRY_DETAIL_FIELDS, filterIndustryMeta, isIndustryDetailFieldActive, isIndustryMetaVisible } from '../utils/industryProfiles'
 import { emptyIndustryParty, emptyTemplateExtras, getTemplateStarterDetails, joinTemplateAddress, splitTemplateAddress, templateIndustryProfile } from '../utils/templateStarterDetails'
 import { buildExampleTemplatePreview } from '../utils/invoicePreviewExamples'
 import { INDUSTRY_PROFILES } from '../utils/industryProfiles'
+import BillingUnitSelect from './BillingUnitSelect'
 import '../templateEngine.css'
 
 const getCustomizerItems = (style) => fmtOf(style).rows.map(row => ({
@@ -59,15 +60,12 @@ const customerDueDate = (dateValue, creditPeriod) => {
 const makeMixerPaymentId = () => `invpay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 const templateExtraLabels = {
   ship: 'Ship to', eway: 'E-way bill', veh: 'Vehicle / LR', siteName: 'Site / Project',
-  workOrderNo: 'Work order', licenseNo: 'License', checkInDate: 'Check-in',
+  workOrderNo: 'Work order', licenseNo: 'License / FSSAI', checkInDate: 'Check-in',
   checkOutDate: 'Check-out', guestCount: 'Guests / Rooms', hallmarkNote: 'Hallmark / HUID'
 }
-const industryFieldKeys = {
-  wholesale: ['ship', 'eway', 'veh'], pharmacy: ['licenseNo'], jewellery: ['hallmarkNote'],
-  construction: ['siteName', 'workOrderNo'], hospitality: ['checkInDate', 'checkOutDate', 'guestCount']
-}
+const industryFieldKeys = INDUSTRY_DETAIL_FIELDS
 const industryMetaMatchesField = (label, key) => ({
-  eway: /e.?way bill/i, veh: /vehicle|\bLR\b/i, siteName: /^(site|project)$/i,
+  eway: /e.?way bill/i, veh: /vehicle|\bLR\b/i, siteName: /site|project/i,
   workOrderNo: /work order|ra bill/i, licenseNo: /licen[cs]e/i,
   checkInDate: /check.?in/i, checkOutDate: /check.?out/i, guestCount: /guest|room/i,
   hallmarkNote: /hallmark|huid/i, ship: /ship to/i
@@ -83,20 +81,14 @@ const mixerSteps = [
   { key: 'branding', title: 'Branding, Seal & Sign', icon: 'image', optional: 'branding' },
   { key: 'notes', title: 'Notes & Terms', icon: 'fileText', optional: 'notesTerms' }
 ]
-function MixerFormStep({ step, number, expanded, onToggle, onPrevious, onNext, nextTitle, children }) {
+function MixerFormStep({ step, number, expanded, onToggle, children }) {
   return (
     <section id={'mixer-fill-' + step.key} className="form-card accordion-card mixer-form-step" data-preview-section={step.key === 'branding' ? 'seller' : step.key === 'notes' ? 'payment' : step.key}>
       <button type="button" className="accordion-card-header" aria-expanded={expanded} onClick={onToggle}>
         <h4 className="card-title"><span className="accordion-step">{String(number).padStart(2, '0')}</span><Icon name={step.icon} size={16} /> {step.title}</h4>
         <span className={'accordion-chevron ' + (expanded ? 'is-open' : '')} aria-hidden="true">›</span>
       </button>
-      {expanded && <div className="accordion-card-body">
-        {children}
-        <div className="invoice-step-actions mixer-step-actions">
-          {onPrevious && <button type="button" className="secondary-btn" onClick={onPrevious}>Back</button>}
-          {onNext && <button type="button" className="btn-primary-action" onClick={onNext}>Continue to {nextTitle}</button>}
-        </div>
-      </div>}
+      {expanded && <div className="accordion-card-body">{children}</div>}
     </section>
   )
 }
@@ -231,6 +223,10 @@ export default function TemplateMixer({
   const [cuExtras, setCuExtras] = useState(initialDetails.extras)
   const [hiddenSections, setHiddenSections] = useState(() => invoiceToEdit?.hiddenSections || {})
   const visibleMixerSteps = mixerSteps.filter(step => !step.optional || !hiddenSections[step.optional])
+  const activeMixerStepIndex = visibleMixerSteps.findIndex(step => step.key === fillStep)
+  const activeMixerStep = activeMixerStepIndex >= 0 ? visibleMixerSteps[activeMixerStepIndex] : null
+  const previousMixerStep = activeMixerStepIndex > 0 ? visibleMixerSteps[activeMixerStepIndex - 1] : null
+  const nextMixerStep = activeMixerStepIndex >= 0 ? visibleMixerSteps[activeMixerStepIndex + 1] : null
   const goToMixerStep = key => {
     setFillStep(key)
     requestAnimationFrame(() => document.getElementById('mixer-fill-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
@@ -239,25 +235,41 @@ export default function TemplateMixer({
     ? 'Add at least one product or service.'
     : cuItems.some(item => !item.itemType) ? 'Choose Product or Service for every item.'
       : cuItems.some(item => !String(item.desc || '').trim()) ? 'Enter a name or description for every item.' : ''
+  const continueFromActiveMixerStep = () => {
+    if (!activeMixerStep) return
+    if (activeMixerStep.key === 'items') {
+      const error = getMixerItemError()
+      setFillStepError(error)
+      if (error) return
+    }
+    if (nextMixerStep) goToMixerStep(nextMixerStep.key)
+    else setModalStep(2)
+  }
   const renderMixerStep = (key, content) => {
     const index = visibleMixerSteps.findIndex(step => step.key === key)
     if (index < 0) return null
     const step = visibleMixerSteps[index]
-    const previous = visibleMixerSteps[index - 1]
-    const next = visibleMixerSteps[index + 1]
     return <MixerFormStep step={step} number={index + 1} expanded={fillStep === key}
-      onToggle={() => setFillStep(current => current === key ? '' : key)}
-      onPrevious={previous ? () => goToMixerStep(previous.key) : null}
-      onNext={() => {
-        if (key === 'items') {
-          const error = getMixerItemError()
-          setFillStepError(error)
-          if (error) return
-        }
-        if (next) goToMixerStep(next.key)
-        else setModalStep(2)
-      }}
-      nextTitle={next?.title || 'Preview'}>{content}</MixerFormStep>
+      onToggle={() => setFillStep(current => current === key ? '' : key)}>{content}</MixerFormStep>
+  }
+  const handleMixerIndustryTypeChange = industryType => {
+    const itemFieldsByIndustry = {
+      pharmacy: ['batchNo', 'expiryDate', 'mrp'],
+      jewellery: ['purity', 'grossWeight', 'makingCharges'],
+      wholesale: ['itemSpec'],
+      construction: ['itemSpec'],
+      hospitality: ['itemSpec']
+    }
+    const allowedItemFields = itemFieldsByIndustry[industryType] || []
+    setCuIndustryType(industryType)
+    setCuItems(previous => previous.map(item => {
+      const updated = { ...item, industry: industryType }
+      ;['batchNo', 'expiryDate', 'mrp', 'purity', 'grossWeight', 'makingCharges', 'itemSpec'].forEach(key => {
+        if (!allowedItemFields.includes(key)) updated[key] = ''
+      })
+      return updated
+    }))
+    setCustomPreviewHtml(null)
   }
   const changeSellerAddress = (key, value) => {
     const address = { ...cuSellerAddress, [key]: value }
@@ -892,9 +904,12 @@ export default function TemplateMixer({
     ack: undefined
   } : (invoiceToEdit?.templateStyle || {})
 
+  const visibleIndustryMeta = filterIndustryMeta(cuIndustryMeta, cuIndustryType)
+  const visibleIndustryParty = isIndustryMetaVisible(cuIndustryParty.label, cuIndustryType)
+    ? cuIndustryParty
+    : emptyIndustryParty()
   const getIndustryDetail = key => {
-    if (key === 'ship' && /ship to/i.test(cuIndustryParty.label || '')) return cuIndustryParty.address || ''
-    if (key === 'siteName' && /^site$/i.test(cuIndustryParty.label || '')) return cuIndustryParty.name || ''
+    if (!isIndustryDetailFieldActive(key, cuIndustryType)) return ''
     if (cuExtras[key]) return cuExtras[key]
     const match = cuIndustryMeta.find(([label]) => industryMetaMatchesField(label, key))
     return match?.[1] || ''
@@ -912,8 +927,8 @@ export default function TemplateMixer({
       checkInDate: getIndustryDetail('checkInDate'), checkOutDate: getIndustryDetail('checkOutDate'),
       guestCount: getIndustryDetail('guestCount'), hallmarkNote: getIndustryDetail('hallmarkNote')
     },
-    industryMeta: cuIndustryMeta,
-    industryParty: cuIndustryParty,
+    industryMeta: visibleIndustryMeta,
+    industryParty: visibleIndustryParty,
     docType: cuDocType,
     biz: cuBiz.trim(),
     logo: cuBiz === baseStyle.biz ? baseStyle.logo : cuBiz.trim().split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).slice(0, 2).map(word => word[0]).join('').toUpperCase(),
@@ -939,7 +954,12 @@ export default function TemplateMixer({
     ...cuExtras,
     itemSubtitles: (cuItems || []).map(it => [
       it.sub || '',
-      buildItemSubtitle({ ...it, sub: '' }),
+      buildItemSubtitle({ ...it, sub: '', ...Object.fromEntries(itemExtraKeys.filter(key => {
+        const allowed = cuIndustryType === 'pharmacy' ? ['batchNo', 'expiryDate', 'mrp']
+          : cuIndustryType === 'jewellery' ? ['purity', 'grossWeight', 'makingCharges']
+            : ['wholesale', 'construction', 'hospitality'].includes(cuIndustryType) ? ['itemSpec'] : []
+        return !allowed.includes(key)
+      }).map(key => [key, ''])) }),
       it.itemType === 'service' && Number.isFinite(Number(it.qty)) && Number(it.qty) !== 1 ? `${it.qty} ${it.unit || 'units'}` : ''
     ].filter(Boolean).join(' · ')),
     itemNotes: (cuItems || []).map(it => it.sub || ''),
@@ -999,12 +1019,14 @@ export default function TemplateMixer({
   ))
   const mixerBalanceDue = Math.max(0, mixerAmountDue - mixerPaidAmount)
   const mixerToday = localDateValue()
-  const mixerPaymentStatus = mixerBalanceDue <= 0.009
+  const mixerPaymentStatus = mixerInvoiceTotal <= 0.009
+    ? 'Unpaid'
+    : mixerBalanceDue <= 0.009
     ? 'Paid'
     : currentStyle.dueDate && currentStyle.dueDate < mixerToday
       ? 'Overdue'
       : mixerPaidAmount > 0 ? 'Partially paid' : 'Unpaid'
-  const mixerStatusRibbon = mixerPaymentStatus === 'Paid' ? 'paid' : mixerPaymentStatus === 'Partially paid' ? 'part' : mixerPaymentStatus === 'Overdue' ? 'overdue' : 'sent'
+  const mixerStatusRibbon = mixerPaymentStatus === 'Paid' ? 'paid' : mixerPaymentStatus === 'Partially paid' ? 'part' : mixerPaymentStatus === 'Overdue' ? 'overdue' : mixerPaymentStatus === 'Unpaid' ? 'unpaid' : 'sent'
 
   // Options for renderer
   const renderOptions = {
@@ -1386,7 +1408,9 @@ export default function TemplateMixer({
     })
     const totalPaid = Math.min(paymentDue, previousPaid + paymentAmount)
     const remainingBalance = Math.max(0, paymentDue - totalPaid)
-    const paymentStatus = remainingBalance <= 0.009
+    const paymentStatus = mixerInvoiceTotal <= 0.009
+      ? 'Unpaid'
+      : remainingBalance <= 0.009
       ? 'Paid'
       : s.dueDate && s.dueDate < localDateValue()
         ? 'Overdue'
@@ -2512,7 +2536,7 @@ export default function TemplateMixer({
                         <input value={item.hsn || ''} onChange={e => updateMixerItem(idx, 'hsn', e.target.value)} />
                       </label>
                       <label>Unit
-                        <input value={item.unit || ''} onChange={e => updateMixerItem(idx, 'unit', e.target.value)} />
+                        <BillingUnitSelect value={item.unit || ''} onChange={unit => updateMixerItem(idx, 'unit', unit)} />
                       </label>
                       {(isMixerProductLine(item) || Number(item.qty) !== 1 || /^(hrs?|hours?|months?|nights?|days?|sessions?|plates?|trips?|tests?)$/i.test(item.unit || '')) && (
                         <label>{isMixerProductLine(item) ? 'Quantity' : 'Billed units'}
@@ -2526,14 +2550,14 @@ export default function TemplateMixer({
                         <input type="number" min="0" max="100" step="0.01" value={item.gst ?? 18} onChange={e => updateMixerItem(idx, 'gst', e.target.value)} />
                       </label>
                     </div>
-                    {(['pharmacy', 'jewellery', 'wholesale', 'construction', 'hospitality'].includes(cuIndustryType) || itemExtraKeys.some(key => item[key])) && (
+                    {(['pharmacy', 'jewellery', 'wholesale', 'construction', 'hospitality'].includes(cuIndustryType)) && (
                       <details className="invoice-item-extra-details">
                         <summary>Optional item details</summary>
                         <div className="cu-item-fields">
                           {Object.entries({
-                            ...((cuIndustryType === 'pharmacy' || item.batchNo || item.expiryDate || item.mrp) ? { batchNo: 'Batch No.', expiryDate: 'Expiry (MM/YY)', mrp: 'MRP (₹)' } : {}),
-                            ...((cuIndustryType === 'jewellery' || item.purity || item.grossWeight || item.makingCharges) ? { purity: 'Purity', grossWeight: 'Weight (g)', makingCharges: 'Making charges (₹)' } : {}),
-                            ...((['wholesale', 'construction', 'hospitality'].includes(cuIndustryType) || item.itemSpec) ? { itemSpec: 'Item specification / pack / room / stage' } : {})
+                            ...(cuIndustryType === 'pharmacy' ? { batchNo: 'Batch No.', expiryDate: 'Expiry (MM/YY)', mrp: 'MRP (₹)' } : {}),
+                            ...(cuIndustryType === 'jewellery' ? { purity: 'Purity', grossWeight: 'Weight (g)', makingCharges: 'Making charges (₹)' } : {}),
+                            ...(['wholesale', 'construction', 'hospitality'].includes(cuIndustryType) ? { itemSpec: 'Item specification / pack / room / stage' } : {})
                           }).map(([key, label]) => (
                               <label key={key}>{label}<input type={['mrp', 'grossWeight', 'makingCharges'].includes(key) ? 'number' : 'text'} min="0" step="any" value={item[key] || ''} onChange={e => updateMixerItem(idx, key, e.target.value)} /></label>
                           ))}
@@ -2583,19 +2607,15 @@ export default function TemplateMixer({
                       <Icon name="x" size={13} /> Remove
                     </button>
                   </div>
-                  {Object.entries({ address: 'Billing Address', city: 'Customer City', state: 'Customer State' }).map(([key, label]) => (
+                  {Object.entries({ address: 'Billing Address', city: 'Customer City', state: 'Customer State / Place of Supply' }).map(([key, label]) => (
                     <div key={key} data-preview-section="customer">
                       <label>{label}</label>
-                      <input value={cuClientAddress[key] || ''} onChange={e => changeClientAddress(key, e.target.value)} />
+                      <input value={key === 'state' ? (cuClientAddress.state || cuPos || '') : (cuClientAddress[key] || '')} onChange={e => changeClientAddress(key, e.target.value)} />
                     </div>
                   ))}
                   <div data-preview-section="customer">
                     <label>Customer GSTIN</label>
                     <input value={cuCg} onChange={e => { setCuCustomerId(''); setCuCg(e.target.value); }} />
-                  </div>
-                  <div data-preview-section="customer">
-                    <label>Place of Supply (State)</label>
-                    <input value={cuPos} onChange={e => { setCuCustomerId(''); setCuPos(e.target.value); }} />
                   </div>
                   <div data-preview-section="customer">
                     <label>Customer Phone</label>
@@ -2636,7 +2656,7 @@ export default function TemplateMixer({
 
                   <div data-preview-section="document">
                     <label>Industry Format</label>
-                    <select value={cuIndustryType} onChange={e => setCuIndustryType(e.target.value)}>
+                    <select value={cuIndustryType} onChange={e => handleMixerIndustryTypeChange(e.target.value)}>
                       {INDUSTRY_PROFILES.map(profile => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
                     </select>
                   </div>
@@ -2656,27 +2676,27 @@ export default function TemplateMixer({
                     <label>PO / Reference</label>
                     <input value={cuExtras.po} onChange={e => setCuExtras(prev => ({ ...prev, po: e.target.value }))} />
                   </div>
-                  {cuIndustryMeta.length > 0 && <>
+                  {visibleIndustryMeta.length > 0 && <>
                     <div style={{ gridColumn: '1 / -1' }}><strong>Industry details</strong></div>
-                    {cuIndustryMeta.map(([label, value], index) => (
+                    {visibleIndustryMeta.map(([label, value], index) => (
                       <label key={`${label}-${index}`} data-preview-section="document">
                         {label}
-                        <input value={value} onChange={e => setCuIndustryMeta(prev => prev.map((entry, i) => i === index ? [entry[0], e.target.value] : entry))} />
+                        <input value={value} onChange={e => setCuIndustryMeta(prev => prev.map(entry => entry[0] === label ? [entry[0], e.target.value] : entry))} />
                       </label>
                     ))}
                   </>}
-                  {cuIndustryParty.label && <>
-                    <div style={{ gridColumn: '1 / -1' }}><strong>{cuIndustryParty.label}</strong></div>
+                  {visibleIndustryParty.label && <>
+                    <div style={{ gridColumn: '1 / -1' }}><strong>{visibleIndustryParty.label}</strong></div>
                     {Object.entries({ name: 'Name', address: 'Address', gstin: 'GSTIN', state: 'State' }).map(([key, label]) => (
                       <label key={key} data-preview-section="customer">
-                        {cuIndustryParty.label} {label}
+                        {visibleIndustryParty.label} {label}
                         <input value={cuIndustryParty[key] || ''} onChange={e => setCuIndustryParty(prev => ({ ...prev, [key]: e.target.value }))} />
                       </label>
                     ))}
                   </>}
                   {Object.entries(templateExtraLabels).filter(([key]) => (
-                    (industryFieldKeys[cuIndustryType] || []).includes(key) || cuExtras[key] || invoiceToEdit?.templateStyle?.[key] || (key === 'ship' && baseStyle.ship && !cuIndustryParty.label)
-                  ) && !cuIndustryMeta.some(([label]) => industryMetaMatchesField(label, key)) && !(key === 'ship' && /ship to/i.test(cuIndustryParty.label))).map(([key, label]) => (
+                    (industryFieldKeys[cuIndustryType] || []).includes(key)
+                  ) && !visibleIndustryMeta.some(([label]) => industryMetaMatchesField(label, key)) && !((key === 'ship' && /ship to/i.test(visibleIndustryParty.label)) || (key === 'siteName' && /site|project/i.test(visibleIndustryParty.label)))).map(([key, label]) => (
                     <label key={key} data-preview-section="document">
                       {label}
                       <input value={cuExtras[key] || ''} onChange={e => setCuExtras(prev => ({ ...prev, [key]: e.target.value }))} />
@@ -3165,7 +3185,19 @@ export default function TemplateMixer({
                 </button>
               </div>
 
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div className="cuFt-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {modalStep === 1 && (
+                  <div className="mixer-wizard-nav" aria-label="Invoice form step navigation">
+                    {previousMixerStep && (
+                      <button type="button" className="chip" onClick={() => goToMixerStep(previousMixerStep.key)}>
+                        <Icon name="arrowLeft" size={14} /> Back
+                      </button>
+                    )}
+                    <button type="button" className="chip cuPri" onClick={continueFromActiveMixerStep} disabled={!activeMixerStep}>
+                      Continue to {nextMixerStep?.title || 'Preview & Edit'} <Icon name="arrowRight" size={14} />
+                    </button>
+                  </div>
+                )}
                 {modalStep === 1 && (
                   <button
                     type="button"

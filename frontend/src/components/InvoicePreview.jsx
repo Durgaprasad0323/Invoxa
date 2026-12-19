@@ -14,6 +14,11 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   const [stampActive, setStampActive] = useState('brand')
   const [isPdfDownloading, setIsPdfDownloading] = useState(false)
   const [isDirectEditable, setIsDirectEditable] = useState(true)
+  const [todayValue] = useState(() => {
+    const today = new Date()
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset())
+    return today.toISOString().slice(0, 10)
+  })
 
   const handleLayoutChange = (layout) => {
     setSelectedLayout(layout)
@@ -27,8 +32,30 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   }, [invoice?.layout])
 
   if (!invoice) return null
-  const paymentStatusClass = ['paid', 'partially paid', 'overdue'].includes(String(invoice.status || '').toLowerCase())
-    ? `status-${String(invoice.status).toLowerCase().replace(/\s+/g, '-')}`
+  const totals = calculateInvoiceTotals(invoice)
+  const customerCreditApplied = Math.min(Math.max(0, Number(invoice.customerCreditApplied) || 0), totals.grandTotal)
+  const amountPayable = Math.max(0, totals.grandTotal - customerCreditApplied)
+  const recordedPayments = (invoice.payments || []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+  const legacyPaidAmount = invoice.legacyPaidAmount !== undefined
+    ? Number(invoice.legacyPaidAmount) || 0
+    : String(invoice.status || '').toLowerCase() === 'paid' && !(invoice.payments || []).length ? amountPayable : 0
+  const amountPaid = Math.min(amountPayable, Math.max(0, recordedPayments + legacyPaidAmount))
+  const invoiceBalanceDue = Math.max(0, amountPayable - amountPaid)
+  const documentType = ['quotation', 'quote', 'estimate'].includes(invoice.docType) ? 'quote' : 'invoice'
+  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
+  const isQuotation = documentType === 'quote'
+  const displayInvoiceStatus = isQuotation
+    ? (invoice.status || 'Draft')
+    : totals.grandTotal <= 0.009
+      ? 'Unpaid'
+      : invoiceBalanceDue <= 0.009
+        ? 'Paid'
+        : invoice.dueDate && invoice.dueDate < todayValue
+          ? 'Overdue'
+          : amountPaid > 0 ? 'Partially paid' : 'Unpaid'
+  const displayInvoiceStatusKey = String(displayInvoiceStatus).toLowerCase()
+  const paymentStatusClass = ['paid', 'partially paid', 'overdue'].includes(displayInvoiceStatusKey)
+    ? `status-${displayInvoiceStatusKey.replace(/\s+/g, '-')}`
     : 'status-unpaid'
 
   // Direct PDF Download with html2pdf
@@ -75,7 +102,6 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
   // Render modern HTML based on layout
   const renderEngineHtml = () => {
     // If invoice was saved with pre-baked HTML, only use it when NOT in the live editor
-    const isQuotation = ['quote', 'quotation', 'estimate'].includes(invoice.docType)
     const hasQuotationTitle = !isQuotation || /\bquotation\b/i.test(invoice.renderedHtml || '')
     if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
       return invoice.renderedHtml
@@ -96,13 +122,13 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       showReviewQrPlaceholder: isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi,
       msg: invoice.reviewQrUrl ? 'review' : 'none',
       msgText: 'Loved our work? Scan to rate us on Google',
-      status: invoice.status?.toLowerCase() === 'paid'
+      status: displayInvoiceStatusKey === 'paid'
         ? 'paid'
-        : invoice.status?.toLowerCase() === 'partially paid'
+        : displayInvoiceStatusKey === 'partially paid'
           ? 'part'
-          : invoice.status?.toLowerCase() === 'overdue'
+          : displayInvoiceStatusKey === 'overdue'
             ? 'overdue'
-            : invoice.status?.toLowerCase() === 'draft' ? 'draft' : 'sent',
+            : displayInvoiceStatusKey === 'draft' ? 'draft' : displayInvoiceStatusKey === 'unpaid' ? 'unpaid' : 'sent',
       paidAmount: amountPaid,
       balanceDue: invoiceBalanceDue,
       highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null,
@@ -111,23 +137,11 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
     return render(engineTemplate, opts)
   }
 
-  const totals = calculateInvoiceTotals(invoice)
-  const customerCreditApplied = Math.min(Math.max(0, Number(invoice.customerCreditApplied) || 0), totals.grandTotal)
-  const amountPayable = Math.max(0, totals.grandTotal - customerCreditApplied)
-  const recordedPayments = (invoice.payments || []).reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
-  const legacyPaidAmount = invoice.legacyPaidAmount !== undefined
-    ? Number(invoice.legacyPaidAmount) || 0
-    : String(invoice.status || '').toLowerCase() === 'paid' && !(invoice.payments || []).length ? amountPayable : 0
-  const amountPaid = Math.min(amountPayable, Math.max(0, recordedPayments + legacyPaidAmount))
-  const invoiceBalanceDue = Math.max(0, amountPayable - amountPaid)
-  const documentType = ['quotation', 'quote', 'estimate'].includes(invoice.docType) ? 'quote' : 'invoice'
-  const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
-  const isQuotation = documentType === 'quote'
   const hasProductLines = (invoice.items || []).some(item => item.itemType !== 'service')
   const allServiceLines = (invoice.items || []).length > 0 && !hasProductLines
   const lineDescriptionHeading = allServiceLines ? 'Service Description' : hasProductLines && invoice.items?.some(item => item.itemType === 'service') ? 'Product / Service' : 'Product Description'
   const invoiceBadgeClass = isQuotation ? 'status-quotation' : paymentStatusClass
-  const documentStatusLabel = isQuotation ? (invoice.status || 'Draft').toUpperCase() : (invoice.status?.toUpperCase() || 'UNPAID')
+  const documentStatusLabel = String(displayInvoiceStatus || 'Unpaid').toUpperCase()
   const paymentDetails = invoice.paymentDetails || {}
   const upiId = paymentDetails.upiId || invoice.seller?.upiId || ''
   const upiQrUrl = paymentDetails.upiQrUrl || invoice.upiQrUrl || ''
@@ -313,7 +327,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
               contentEditable={isDirectEditable && !isReadOnly}
               suppressContentEditableWarning={true}
               style={{ width: '100%', outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6 }}
-              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: invoice.status?.toLowerCase() === 'paid' ? 'paid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null, showUpiQrPlaceholder: showQrGuides, showReviewQrPlaceholder: showQrGuides })) }}
+              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: displayInvoiceStatusKey === 'paid' ? 'paid' : displayInvoiceStatusKey === 'partially paid' ? 'part' : displayInvoiceStatusKey === 'overdue' ? 'overdue' : displayInvoiceStatusKey === 'draft' ? 'draft' : displayInvoiceStatusKey === 'unpaid' ? 'unpaid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null, showUpiQrPlaceholder: showQrGuides, showReviewQrPlaceholder: showQrGuides })) }}
             />
             {freePlanWatermark}
           </div>

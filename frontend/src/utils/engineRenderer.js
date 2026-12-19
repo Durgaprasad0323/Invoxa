@@ -6,8 +6,9 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
+import { filterIndustryMeta, isIndustryDetailFieldActive, isIndustryDetailMetaLabel, isIndustryMetaVisible } from "./industryProfiles";
 
-export const INVOICE_RENDER_VERSION = 2;
+export const INVOICE_RENDER_VERSION = 3;
 
 
 export const STYLES = [
@@ -271,7 +272,7 @@ export const ARTS = [
 
 export const STATUSES = [
   ["draft", "Draft"], ["sent", "Sent"], ["part", "Part paid"],
-  ["overdue", "Overdue"], ["paid", "Paid"]
+  ["unpaid", "Unpaid"], ["overdue", "Overdue"], ["paid", "Paid"]
 ];
 
 export const OCCS = [
@@ -630,10 +631,10 @@ export function fmtOf(t) {
   if (parties.length === 0 && t.client) {
     parties = [{ h: "Billed to", n: t.client, a: t.ccity || "", g: t.cg || "", s: t.cstate || "", phone: t.clientPhone || "", email: t.clientEmail || "" }];
   }
-  if (t.ship && String(t.ship).trim()) {
+  if (isIndustryDetailFieldActive("ship", t.industryType) && t.ship && String(t.ship).trim()) {
     parties = [parties[0], { h: "Ship to", n: t.client || "Delivery Address", a: String(t.ship).trim(), s: t.cstate || "" }];
   }
-  if (t.industryParty && (t.industryParty.name || t.industryParty.address)) {
+  if (t.industryParty && isIndustryMetaVisible(t.industryParty.label, t.industryType) && (t.industryParty.name || t.industryParty.address)) {
     const p = t.industryParty;
     parties = [parties[0], { h: p.label || "Additional party", n: p.name || "", a: p.address || "", g: p.gstin || "", s: p.state || "" }];
   }
@@ -648,16 +649,16 @@ export function fmtOf(t) {
     [isQuotation ? "Valid Until" : "Due Date", t.dueDate || (isDocument ? "" : "03 Dec 2026")],
     ["Place of supply", t.pos || (isDocument ? "" : "Maharashtra (27)")],
     ...(t.po ? [["PO / Ref", t.po]] : []),
-    ...(t.eway ? [["E-Way Bill", t.eway]] : []),
-    ...(t.veh ? [["Vehicle / LR", t.veh]] : []),
-    ...(t.siteName ? [["Site / Project", t.siteName]] : []),
-    ...(t.workOrderNo ? [["Work Order", t.workOrderNo]] : []),
-    ...(t.licenseNo ? [["License / FSSAI", t.licenseNo]] : []),
-    ...(t.checkInDate ? [["Check-in / Event", t.checkInDate]] : []),
-    ...(t.checkOutDate ? [["Check-out", t.checkOutDate]] : []),
-    ...(t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
-    ...(t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
-    ...(Array.isArray(t.industryMeta) ? t.industryMeta.filter(([label, value]) => label && value) : []),
+    ...(isIndustryDetailFieldActive("eway", t.industryType) && t.eway ? [["E-Way Bill", t.eway]] : []),
+    ...(isIndustryDetailFieldActive("veh", t.industryType) && t.veh ? [["Vehicle / LR", t.veh]] : []),
+    ...(isIndustryDetailFieldActive("siteName", t.industryType) && t.siteName ? [["Site / Project", t.siteName]] : []),
+    ...(isIndustryDetailFieldActive("workOrderNo", t.industryType) && t.workOrderNo ? [["Work Order", t.workOrderNo]] : []),
+    ...(isIndustryDetailFieldActive("licenseNo", t.industryType) && t.licenseNo ? [["License / FSSAI", t.licenseNo]] : []),
+    ...(isIndustryDetailFieldActive("checkInDate", t.industryType) && t.checkInDate ? [["Check-in / Event", t.checkInDate]] : []),
+    ...(isIndustryDetailFieldActive("checkOutDate", t.industryType) && t.checkOutDate ? [["Check-out", t.checkOutDate]] : []),
+    ...(isIndustryDetailFieldActive("guestCount", t.industryType) && t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
+    ...(isIndustryDetailFieldActive("hallmarkNote", t.industryType) && t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
+    ...filterIndustryMeta(t.industryMeta, t.industryType).filter(([label, value]) => label && value && !isIndustryDetailMetaLabel(label) && !/^(place of supply|reverse charge)$/i.test(String(label).trim())),
     ["Reverse charge", "No"]
   ];
 
@@ -982,13 +983,13 @@ export function invoxaInvoiceToEngineTemplate(inv) {
 
   const itemSubtitles = (inv.items || []).map(item => {
     const parts = [];
-    if (item.batchNo) parts.push(`Batch: ${item.batchNo}`);
-    if (item.expiryDate) parts.push(`Exp: ${item.expiryDate}`);
-    if (item.mrp) parts.push(`MRP: ₹${Number(item.mrp).toLocaleString('en-IN')}`);
-    if (item.purity) parts.push(`Purity: ${item.purity}`);
-    if (item.grossWeight) parts.push(`Wt: ${item.grossWeight}g`);
-    if (item.makingCharges) parts.push(`Making: ₹${Number(item.makingCharges).toLocaleString('en-IN')}`);
-    if (item.itemSpec) parts.push(item.itemSpec);
+    if (inv.industryType === 'pharmacy' && item.batchNo) parts.push(`Batch: ${item.batchNo}`);
+    if (inv.industryType === 'pharmacy' && item.expiryDate) parts.push(`Exp: ${item.expiryDate}`);
+    if (inv.industryType === 'pharmacy' && item.mrp) parts.push(`MRP: ₹${Number(item.mrp).toLocaleString('en-IN')}`);
+    if (inv.industryType === 'jewellery' && item.purity) parts.push(`Purity: ${item.purity}`);
+    if (inv.industryType === 'jewellery' && item.grossWeight) parts.push(`Wt: ${item.grossWeight}g`);
+    if (inv.industryType === 'jewellery' && item.makingCharges) parts.push(`Making: ₹${Number(item.makingCharges).toLocaleString('en-IN')}`);
+    if (['wholesale', 'construction', 'hospitality'].includes(inv.industryType) && item.itemSpec) parts.push(item.itemSpec);
     return parts.join(' · ') || item.sub || '';
   });
   const indDetails = inv.industryType && inv.industryType !== 'standard' ? (inv.industryDetails || {}) : {};
@@ -1022,6 +1023,9 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     ...safeTpl,
     id: templateKey,
     isCustomInvoice: true,
+    industryType: inv.industryType || tpl.industryType || 'standard',
+    industryMeta: filterIndustryMeta(tpl.industryMeta, inv.industryType || tpl.industryType || 'standard'),
+    industryParty: tpl.industryParty && isIndustryMetaVisible(tpl.industryParty.label, inv.industryType || tpl.industryType || 'standard') ? tpl.industryParty : null,
     docType: inv.docType === 'quotation' ? 'quote' : (inv.docType || 'invoice'),
     showUpiDetails,
     showBankDetails,
@@ -1075,7 +1079,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     guestCount: indDetails.guestCount || "",
     hallmarkNote: indDetails.hallmarkNote || "",
     itemSubtitles,
-    itemTypes: (inv.items || []).map(item => item.itemType),
+    itemTypes: (inv.items || []).map(item => item.itemType || 'product'),
     notes: Array.isArray(inv.notes) ? inv.notes : String(inv.notes || '').split('\n').filter(Boolean),
     terms: inv.terms || "",
     adv: parseFloat(Number(inv.customerCreditApplied) > 0 ? inv.customerCreditApplied : (tpl.adv !== undefined ? tpl.adv : (inv.advancePaid || 0))),
