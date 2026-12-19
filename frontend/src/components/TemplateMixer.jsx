@@ -216,6 +216,29 @@ export default function TemplateMixer({
   // Customizer Modal State - keep closed until user explicitly clicks Fill Details
   const [modalOpen, setModalOpen] = useState(() => Boolean(invoiceToEdit))
   const [fillStep, setFillStep] = useState('items')
+  const previewScrollRef = useRef(null)
+  useEffect(() => {
+    const pane = previewScrollRef.current
+    const content = splitPreviewRef.current
+    if (!modalOpen || !pane || !content || window.matchMedia('(max-width: 899px)').matches) return
+    const selectors = {
+      items: '.ii .tb, .doc-items-table', customer: '.ii .bt, .ii .th-buyer, .doc-bill-box',
+      document: '.ii .dt, .ii .tt, .doc-meta', seller: '.ii .hd, .ii .artp, .ii .sgrow, .doc-seller, .doc-signatory',
+      payment: '.ii .py, .ii .ft, .ii .msg, .doc-payment-summary-box, .doc-footer-row'
+    }
+    const selector = selectors[activePreviewHighlight.section]
+    if (!selector) return
+    let target = content.querySelector(selector)
+    if (activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null) {
+      target = content.querySelectorAll('.ii .tb tbody tr, .doc-items-table tbody tr')[activePreviewHighlight.itemIndex] || target
+    }
+    if (!target) return
+    const bounds = pane.getBoundingClientRect()
+    const rect = target.getBoundingClientRect()
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+      pane.scrollTo({ top: Math.max(0, pane.scrollTop + rect.top - bounds.top - 10), behavior: 'smooth' })
+    }
+  }, [modalOpen, activePreviewHighlight])
   const [fillStepError, setFillStepError] = useState('')
   const [cuDocType, setCuDocType] = useState('invoice')
   const [cuQuoteStatus, setCuQuoteStatus] = useState(invoiceToEdit?.status || 'Draft')
@@ -3052,6 +3075,7 @@ export default function TemplateMixer({
                         {examplesEnabled ? 'My details' : 'Show example'}
                       </button>}
                     </div>
+                    <div className="cuBd-preview-scroll" ref={previewScrollRef}>
                     {examplesEnabled && <div className="invoice-preview-example-caption">Sample values are shown for preview only. Your form stays blank until you enter details.</div>}
                     <div className="template-mixer-invoice-frame template-mixer-modal-preview-frame">
                       <div
@@ -3073,6 +3097,7 @@ export default function TemplateMixer({
                         }}
                         dangerouslySetInnerHTML={{ __html: livePreviewHtml }}
                       />
+                    </div>
                     </div>
                   </aside>
                 </div>

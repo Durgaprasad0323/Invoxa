@@ -10099,19 +10099,15 @@ body {
     grid-template-rows: minmax(0, 1fr);
   }
   .editor-wrapper .editor-layout.mode-split .preview-panel.is-fit-width {
-    overflow-y: auto;
-    overflow-x: hidden;
-    scrollbar-width: thin;
+    overflow: hidden;
   }
-  .editor-wrapper .is-fit-width .preview-sticky-wrap { height: auto !important; }
+  .editor-wrapper .is-fit-width .preview-sticky-wrap { height: 100% !important; }
   .editor-wrapper .is-fit-width .fitted-preview-viewport {
-    flex: none;
-    height: auto;
-    overflow: visible;
+    flex: 1 1 auto;
+    height: 0;
+    overflow: auto;
   }
   .editor-wrapper .is-fit-width .standard-preview-heading {
-    position: sticky;
-    top: 0;
-    z-index: 2;
+    position: static;
   }
 }
