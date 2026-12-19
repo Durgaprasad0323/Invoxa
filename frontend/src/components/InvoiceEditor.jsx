@@ -3,11 +3,11 @@ import InvoicePreview from './InvoicePreview'
 import TemplateMixer from './TemplateMixer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
-import { STAMPS, SIGS, INVOICE_THEME_PALETTES } from '../utils/engineRenderer'
+import { STAMPS, SIGS, INVOICE_THEME_PALETTES, INVOICE_RENDER_VERSION } from '../utils/engineRenderer'
 import { INDUSTRY_PROFILES, isIndustryDetailFieldActive, resolveProductIndustry } from '../utils/industryProfiles'
 import { buildExampleInvoicePreview } from '../utils/invoicePreviewExamples'
+import { sanitizeInvoiceHtml } from '../utils/sanitizeInvoiceHtml'
 import Icon from './ui/Icon'
-import ActionMenu from './ui/ActionMenu'
 import BillingUnitSelect from './BillingUnitSelect'
 
 const localDateValue = () => {
@@ -102,9 +102,6 @@ export default function InvoiceEditor({
   // History state for Undo / Redo / Revert
   const historyRef = useRef([safeClone(initialInvoice)])
   const historyIndexRef = useRef(0)
-  const initialSnapshotRef = useRef(safeClone(initialInvoice))
-  const [canUndo, setCanUndo] = useState(false)
-  const [canRedo, setCanRedo] = useState(false)
   const historyTimeoutRef = useRef(null)
   const editorCanvasRef = useRef(null)
   const itemsSectionRef = useRef(null)
@@ -119,9 +116,6 @@ export default function InvoiceEditor({
       setPaymentEntry({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
       historyRef.current = [cloned]
       historyIndexRef.current = 0
-      initialSnapshotRef.current = cloned
-      setCanUndo(false)
-      setCanRedo(false)
     }
   }, [initialInvoice?.id])
 
@@ -197,57 +191,13 @@ export default function InvoiceEditor({
       if (sliced.length > 50) sliced.shift()
       historyRef.current = sliced
       historyIndexRef.current = sliced.length - 1
-      setCanUndo(historyIndexRef.current > 0)
-      setCanRedo(false)
     }, 450)
-  }
-
-  // Undo
-  const handleUndo = () => {
-    if (historyIndexRef.current > 0) {
-      historyIndexRef.current -= 1
-      const snap = historyRef.current[historyIndexRef.current]
-      setCanUndo(historyIndexRef.current > 0)
-      setCanRedo(historyIndexRef.current < historyRef.current.length - 1)
-      setCurrentInvoice(JSON.parse(JSON.stringify(snap)))
-    }
-  }
-
-  // Redo
-  const handleRedo = () => {
-    if (historyIndexRef.current < historyRef.current.length - 1) {
-      historyIndexRef.current += 1
-      const snap = historyRef.current[historyIndexRef.current]
-      setCanUndo(true)
-      setCanRedo(historyIndexRef.current < historyRef.current.length - 1)
-      setCurrentInvoice(JSON.parse(JSON.stringify(snap)))
-    }
-  }
-
-  // Revert back to original generated state
-  const handleRevert = (event) => {
-    event?.preventDefault()
-    event?.stopPropagation()
-    const cloned = JSON.parse(JSON.stringify(initialSnapshotRef.current))
-    setCurrentInvoice(cloned)
-    recordHistory(cloned)
-    setSaveToast('Reverted back to the initial AI draft.')
-    setTimeout(() => setSaveToast(''), 3000)
-  }
-
-  // Reset to Starter state
-  const handleResetToStarter = () => {
-    const cloned = JSON.parse(JSON.stringify(initialSnapshotRef.current))
-    setCurrentInvoice(cloned)
-    recordHistory(cloned)
-    setSaveToast('Reset to the starter defaults.')
-    setTimeout(() => setSaveToast(''), 3000)
   }
 
   // Handlers for fields
   const handleFieldChange = (section, field, value) => {
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, renderedHtml: null }
+      const updated = { ...prev, renderedHtml: null, manualPreviewHtml: null }
       if (section) {
         updated[section] = {
           ...updated[section],
@@ -297,7 +247,7 @@ export default function InvoiceEditor({
         })
         return nextItem
       })
-      const updated = { ...previous, industryType, industryDetails, items, renderedHtml: null }
+      const updated = { ...previous, industryType, industryDetails, items, renderedHtml: null, manualPreviewHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -309,7 +259,8 @@ export default function InvoiceEditor({
         ...prev,
         theme,
         themeColor: INVOICE_THEME_PALETTES[theme]?.acc || prev.themeColor,
-        renderedHtml: null
+        renderedHtml: null,
+        manualPreviewHtml: null,
       }
       recordHistory(updated)
       return updated
@@ -318,7 +269,7 @@ export default function InvoiceEditor({
 
   const handlePreviewLayoutChange = (layout) => {
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, layout, renderedHtml: null }
+      const updated = { ...prev, layout, renderedHtml: null, manualPreviewHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -336,6 +287,7 @@ export default function InvoiceEditor({
       const updated = {
         ...prev,
         renderedHtml: null,
+        manualPreviewHtml: null,
         docType: nextType,
         invoiceNumber: updatedNumber
       }
@@ -358,7 +310,7 @@ export default function InvoiceEditor({
       return
     }
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, dueDate: value, validUntil: value, renderedHtml: null }
+      const updated = { ...prev, dueDate: value, validUntil: value, renderedHtml: null, manualPreviewHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -368,7 +320,7 @@ export default function InvoiceEditor({
   const handleItemChange = (index, field, value) => {
     setLineStepError('')
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, renderedHtml: null }
+      const updated = { ...prev, renderedHtml: null, manualPreviewHtml: null }
       const items = [...(updated.items || [])]
       items[index] = {
         ...items[index],
@@ -386,7 +338,7 @@ export default function InvoiceEditor({
     const customer = customers.find(item => String(item.id) === String(customerId))
     if (!customer) {
       setCurrentInvoice(previous => {
-        const updated = { ...previous, customerId: null, renderedHtml: null }
+        const updated = { ...previous, customerId: null, renderedHtml: null, manualPreviewHtml: null }
         recordHistory(updated)
         return updated
       })
@@ -413,7 +365,8 @@ export default function InvoiceEditor({
           : getCustomerDueDate(customer, previous.invoiceDate),
         customerCreditApplied: 0,
         customerCreditApplications: [],
-        renderedHtml: null
+        renderedHtml: null,
+        manualPreviewHtml: null
       }
       recordHistory(updated)
       return updated
@@ -429,7 +382,7 @@ export default function InvoiceEditor({
       items[index] = item.productId
         ? { id: item.id, itemType, description: '', hsnSac: '', unit: itemType === 'product' ? 'Pcs' : '', quantity: 1, rate: 0, taxRate: 18 }
         : { ...item, itemType, productId: null, industry: 'standard', batchNo: '', expiryDate: '', mrp: '', purity: '', grossWeight: '', makingCharges: '', itemSpec: '', quantity: itemType === 'product' ? Number(item.quantity) || 1 : 1 }
-      const updated = { ...previous, items, renderedHtml: null }
+      const updated = { ...previous, items, renderedHtml: null, manualPreviewHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -440,7 +393,7 @@ export default function InvoiceEditor({
     const product = products.find(item => String(item.id) === String(productId))
     if (!product) {
       setCurrentInvoice(previous => {
-        const updated = { ...previous, renderedHtml: null, items: [...(previous.items || [])] }
+        const updated = { ...previous, renderedHtml: null, manualPreviewHtml: null, items: [...(previous.items || [])] }
         updated.items[index] = { ...updated.items[index], productId: null }
         recordHistory(updated)
         return updated
@@ -448,7 +401,7 @@ export default function InvoiceEditor({
       return
     }
     setCurrentInvoice(previous => {
-      const updated = { ...previous, renderedHtml: null }
+      const updated = { ...previous, renderedHtml: null, manualPreviewHtml: null }
       const itemIndustry = resolveProductIndustry(product)
       if ((!previous.industryType || previous.industryType === 'standard') && itemIndustry !== 'standard') {
         updated.industryType = itemIndustry
@@ -483,7 +436,7 @@ export default function InvoiceEditor({
   const handleAddItem = () => {
     setLineStepError('')
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, renderedHtml: null }
+      const updated = { ...prev, renderedHtml: null, manualPreviewHtml: null }
       updated.items = [
         ...(updated.items || []),
         {
@@ -508,7 +461,7 @@ export default function InvoiceEditor({
       return
     }
     setCurrentInvoice((prev) => {
-      const updated = { ...prev, renderedHtml: null }
+      const updated = { ...prev, renderedHtml: null, manualPreviewHtml: null }
       const items = [...(updated.items || [])]
       items.splice(index, 1)
       updated.items = items
@@ -552,7 +505,7 @@ export default function InvoiceEditor({
     const reader = new FileReader()
     reader.onload = () => {
       setCurrentInvoice((prev) => {
-        const updated = { ...prev, sigType: 'drawn', sigImgData: reader.result, renderedHtml: null }
+        const updated = { ...prev, sigType: 'drawn', sigImgData: reader.result, renderedHtml: null, manualPreviewHtml: null }
         recordHistory(updated)
         return updated
       })
@@ -623,6 +576,7 @@ export default function InvoiceEditor({
         const updated = {
           ...prev,
           renderedHtml: null,
+          manualPreviewHtml: null,
           upiQrUrl: reader.result,
           paymentDetails: {
             ...(prev.paymentDetails || {}),
@@ -641,6 +595,7 @@ export default function InvoiceEditor({
       const updated = {
         ...prev,
         renderedHtml: null,
+        manualPreviewHtml: null,
         upiQrUrl: null,
         paymentDetails: {
           ...(prev.paymentDetails || {}),
@@ -707,9 +662,25 @@ export default function InvoiceEditor({
         })
       }
       const paymentSummary = getInvoicePaymentSummary({ ...currentInvoice, payments }, 0)
+      const isClassicEditablePreview = currentInvoice.layout === 'classic-invoxa'
+      const invoicePreviewElement = document.getElementById('printable-invoice')
+      const editablePreviewContent = isClassicEditablePreview
+        ? invoicePreviewElement?.querySelector('[data-manual-preview-content]') || invoicePreviewElement
+        : currentInvoice.layout === 'photo-clone'
+          ? invoicePreviewElement?.querySelector('.invoice-preview-document-with-upgrade > .inv')
+          : invoicePreviewElement?.querySelector(':scope > div')
+      const editedPreviewHtml = !showExamples && editablePreviewContent
+        ? sanitizeInvoiceHtml(editablePreviewContent.innerHTML)
+        : null
       const invoiceToSave = {
         ...currentInvoice,
+        ...(editedPreviewHtml
+          ? isClassicEditablePreview
+            ? { manualPreviewHtml: editedPreviewHtml }
+            : { renderedHtml: editedPreviewHtml, renderedHtmlVersion: INVOICE_RENDER_VERSION }
+          : {}),
         docType: documentType,
+        rcm: documentType === 'invoice' && Boolean(currentInvoice.rcm),
         ...(documentType === 'invoice' ? { payments, status: paymentSummary.status } : {})
       }
       const result = await onSave(invoiceToSave)
@@ -800,7 +771,7 @@ export default function InvoiceEditor({
   const applyCustomerCredit = value => {
     const amount = Math.max(0, Math.min(Number(value) || 0, availableCreditAmount, totals.grandTotal))
     setCurrentInvoice(previous => {
-      const updated = { ...previous, customerCreditApplied: amount, customerCreditApplications: [], renderedHtml: null }
+      const updated = { ...previous, customerCreditApplied: amount, customerCreditApplications: [], renderedHtml: null, manualPreviewHtml: null }
       recordHistory(updated)
       return updated
     })
@@ -841,31 +812,7 @@ export default function InvoiceEditor({
 
         {editorMode === 'form' && (
           <>
-            {/* Compact Icon Undo / Redo & View Switcher */}
-            <div className="toolbar-history">
-              <button
-                type="button"
-                className="row-action-btn"
-                onClick={handleUndo}
-                disabled={!canUndo}
-                title="Undo"
-                aria-label="Undo"
-              >
-                <Icon name="undo" size={15} />
-              </button>
-              <button
-                type="button"
-                className="row-action-btn"
-                onClick={handleRedo}
-                disabled={!canRedo}
-                title="Redo"
-                aria-label="Redo"
-              >
-                <Icon name="redo" size={15} />
-              </button>
-            </div>
-
-            {/* Primary Save + PDF icon + 3-dot Menu */}
+            {/* Keep only the primary Save and PDF actions in the invoice form. */}
             <div className="toolbar-right">
               <button
                 type="button"
@@ -880,16 +827,6 @@ export default function InvoiceEditor({
               <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
                 {isSavingInvoice ? 'Saving…' : 'Save'}
               </button>
-
-              <ActionMenu
-                label="More document actions"
-                items={[
-                  { label: 'Share WhatsApp', icon: 'whatsapp', onClick: handleWhatsAppShare },
-                  { label: 'Download PDF / Print', icon: 'download', onClick: handlePrintDraft },
-                  { label: 'Revert to Draft', icon: 'clock', onClick: handleRevert },
-                  { label: 'Reset to Starter', icon: 'refresh', onClick: handleResetToStarter }
-                ]}
-              />
             </div>
           </>
         )}
@@ -1328,6 +1265,19 @@ export default function InvoiceEditor({
                   </select>
                 </div>
               </div>
+
+              {documentType === 'invoice' && (
+                <div className="form-row" style={{ marginTop: '10px' }} data-preview-section="totals">
+                  <label className="interstate-tax-toggle">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(currentInvoice.rcm)}
+                      onChange={event => handleFieldChange(null, 'rcm', event.target.checked)}
+                    />
+                    <span>Reverse charge applies (GST is payable by the recipient)</span>
+                  </label>
+                </div>
+              )}
 
               {currentInvoice.industryType === 'wholesale' && (
                 <div className="form-row three-col" style={{ marginTop: '12px' }}>

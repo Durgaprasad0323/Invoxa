@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { filterIndustryMeta, isIndustryDetailFieldActive, isIndustryDetailMetaLabel, isIndustryMetaVisible } from "./industryProfiles";
 
-export const INVOICE_RENDER_VERSION = 3;
+export const INVOICE_RENDER_VERSION = 4;
 
 
 export const STYLES = [
@@ -659,7 +659,7 @@ export function fmtOf(t) {
     ...(isIndustryDetailFieldActive("guestCount", t.industryType) && t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
     ...(isIndustryDetailFieldActive("hallmarkNote", t.industryType) && t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
     ...filterIndustryMeta(t.industryMeta, t.industryType).filter(([label, value]) => label && value && !isIndustryDetailMetaLabel(label) && !/^(place of supply|reverse charge)$/i.test(String(label).trim())),
-    ["Reverse charge", "No"]
+    ["Reverse charge", t.rcm ? "Yes" : "No"]
   ];
 
   const meta = isDocument || isCustomBiz
@@ -768,7 +768,7 @@ export function renderA4(t, o = {}) {
   const contact = [t.phone || (isCustomBiz ? "" : phoneOf(t)), t.email || (W ? "accounts@" + W : ""), W].filter(Boolean).join(" · ");
   const customIds = t.ids || (t.pan ? "PAN " + t.pan : (isCustomBiz ? "" : F.ids));
   const sellerInfo = [t.city, t.gstin ? `GSTIN ${t.gstin}` : "", customIds, contact].filter(Boolean).join("<br>");
-  const head = `<div class="hd"><div class="lg${logoImg ? " img" : ""}">${lgInner}</div><div><div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div><div class="sm">${sellerInfo}</div></div></div>`;
+  const head = `<div class="hd"><div class="lg${logoImg ? " img" : ""}">${lgInner}</div><div>${logoImg ? "" : `<div class="nm"${R.fp.fdi ? ' style="font-style:italic"' : ""}>${t.biz}</div>`}<div class="sm">${sellerInfo}</div></div></div>`;
   const docL = F.doc || "Tax Invoice";
   const copyLbl = F.goods ? COPY_S[0] : COPY_G[0];
   const title = `<div class="tt"><div class="lb">${st === "draft" ? "Draft · " : ""}${docL}</div>${lvl ? `<div class="copy">${copyLbl}</div>` : ""}<div class="no">${no}</div><div class="sm">${t.invoiceDate || ""}${t.dueDate ? ` · ${isQuotation ? "Valid until" : "Due"} ${t.dueDate}` : ""}</div>${lvl === 2 && F.irn && !t.docType ? `<div class="irn">IRN 7c1e…a94f · Ack 1126 2700 4471</div>` : ""}</div>`;
@@ -896,7 +896,7 @@ export function renderPhone(t, o = {}) {
   const sigKind = o.sig || t.sig || "script";
   const signatureImage = o.sigImg || t.sigImg;
   const phoneSignature = sigKind === "none" ? "" : `<div class="sec phone-signature"><span>For ${t.biz || "Business"}</span>${sigKind === "drawn" && signatureImage ? `<img src="${signatureImage}" alt="Authorized signature"/>` : `<strong>${t.sign || "Authorized Signatory"}</strong>`}<small>Authorized signatory</small></div>`;
-  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><div class="ph-brand">${logoMarkup}<div><strong>${t.biz}</strong><span class="sm">${F.doc}</span></div></div>${t.city ? `<span class="sm">${t.city}</span>` : ""}${t.phone ? `<span class="sm">${t.phone}</span>` : ""}${t.email ? `<span class="sm">${t.email}</span>` : ""}<span class="sm">${isQuotation ? "Quotation total · Valid until" : st === "paid" ? "Paid in full" : L("due")} · ${t.dueDate || ""}</span><span class="big">${fmt(isQuotation || st === "paid" ? c.total : c.due)}</span><span class="sm">${words(isQuotation || st === "paid" ? c.total : c.due)}</span></div></div>
+  return `<div class="ph" style='${R.vars}'>${rib}<div class="phero">${A}<div class="in"><div class="ph-brand">${logoMarkup}<div>${businessLogo ? "" : `<strong>${t.biz}</strong>`}<span class="sm">${F.doc}</span></div></div>${t.city ? `<span class="sm">${t.city}</span>` : ""}${t.phone ? `<span class="sm">${t.phone}</span>` : ""}${t.email ? `<span class="sm">${t.email}</span>` : ""}<span class="sm">${isQuotation ? "Quotation total · Valid until" : st === "paid" ? "Paid in full" : L("due")} · ${t.dueDate || ""}</span><span class="big">${fmt(isQuotation || st === "paid" ? c.total : c.due)}</span><span class="sm">${words(isQuotation || st === "paid" ? c.total : c.due)}</span></div></div>
   ${referenceDetails}${customerDetails}
   <div class="sec">${lines}<div class="ln"><span>GST${c.rcm ? " · paid by you under RCM" : ""}</span><span>${fmt(c.tax)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>−${fmt(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>${c.advLbl}</span><span>−${fmt(c.adv)}</span></div>` : ""}</div>
   ${isQuotation || t.showUpiDetails === false ? "" : (st === "paid" ? `<div class="sec"><div class="ln"><b>Receipt</b><span>Paid in full</span></div></div>` : `<div class="sec"><div class="paybtn">Pay ${fmt(c.due)} with UPI</div><div class="alt"><span class="nofee">No fee</span><span>Card +2%</span><span>Bank transfer</span></div></div>`)}
@@ -929,7 +929,7 @@ export function renderThermal(t, o = {}) {
   const notes = t.hideNotes ? [] : [...(F.notes || []), ...String(t.terms || "").split("\n").filter(Boolean)];
   const extraDetails = `${bankDetails.length ? `<div class="dl"></div><div class="b">Bank details</div>${bankDetails.map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("")}` : ""}${notes.length ? `<div class="dl"></div><div class="b">Notes &amp; terms</div>${notes.map(note => `<div>${note}</div>`).join("")}` : ""}`;
   const references = F.meta.filter(([, value]) => value).map(([label, value]) => `<div class="ln"><span>${label}</span><span>${value}</span></div>`).join("");
-  return `<div class="th">${thermalLogo}<div class="c b" style="font-size:1.15em">${t.biz}</div><div class="c">${t.city || ""}</div>${t.gstin ? `<div class="c">GSTIN ${t.gstin}</div>` : ""}${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div>${references}<div class="th-buyer"><b>${isQuotation ? "Prepared for" : "To"}: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
+  return `<div class="th">${thermalLogo}${logoImg ? "" : `<div class="c b" style="font-size:1.15em">${t.biz}</div>`}<div class="c">${t.city || ""}</div>${t.gstin ? `<div class="c">GSTIN ${t.gstin}</div>` : ""}${t.phone ? `<div class="c">${t.phone}</div>` : ""}${t.email ? `<div class="c">${t.email}</div>` : ""}${F.ids ? `<div class="c">${F.ids}</div>` : ""}<div class="dl"></div><div class="c b">${F.doc.toUpperCase()}</div>${references}<div class="th-buyer"><b>${isQuotation ? "Prepared for" : "To"}: ${buyer.n || t.client || "Customer"}</b>${buyer.a ? `<span>${buyer.a}</span>` : ""}${buyer.g ? `<span>GSTIN ${buyer.g}</span>` : ""}${buyer.phone ? `<span>Phone ${buyer.phone}</span>` : ""}${buyer.email ? `<span>${buyer.email}</span>` : ""}</div><div class="dl"></div>${lines}<div class="dl"></div>
   <div class="ln"><span>Taxable</span><span>${n2(c.taxable)}</span></div>${c.byRate.filter(b => b.r > 0).map(b => `<div class="ln"><span>${t.intra !== false ? "CGST+SGST" : "IGST"} ${b.r}%${c.rcm ? " RCM" : ""}</span><span>${n2(b.tax)}</span></div>`).join("")}<div class="ln big"><span>TOTAL</span><span>${fmt(c.total)}</span></div>${c.less.map(x => `<div class="ln"><span>${x.label}</span><span>-${n2(x.amt)}</span></div>`).join("")}${c.adv ? `<div class="ln"><span>Advance</span><span>-${c.adv.toLocaleString("en-IN")}</span></div>` : ""}${isQuotation ? "" : `<div class="ln b"><span>${st === "paid" ? "PAID" : "DUE"}</span><span>${fmt(st === "paid" ? c.total : c.due)}</span></div>`}<div class="dl"></div>
   ${thermalPaymentQr ? `<div class="c">${paymentGuide ? 'UPI payment QR' : 'Scan to pay by UPI'}</div>${thermalPaymentQr}${t.upi ? `<div class="c">${t.upi}</div>` : ""}<div class="dl"></div>` : ""}${extraDetails}${thermalReviewQr}${thermalReviewQr ? '<div class="dl"></div>' : ""}${thermalSignature}${thermalSignature ? '<div class="dl"></div>' : ""}${occ && occ !== "none" ? `<div class="c b">*** ${OCCDEF[occ].greet}! ***</div>` : ""}${mt !== "none" ? `<div class="c">${mtext}</div>` : ""}<div class="c">${o.seal !== false ? "Verify: invoxa.io/v/7F3K92" : ""}</div><div class="c">Thank you</div></div>`;
 }
@@ -1027,6 +1027,7 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     industryMeta: filterIndustryMeta(tpl.industryMeta, inv.industryType || tpl.industryType || 'standard'),
     industryParty: tpl.industryParty && isIndustryMetaVisible(tpl.industryParty.label, inv.industryType || tpl.industryType || 'standard') ? tpl.industryParty : null,
     docType: inv.docType === 'quotation' ? 'quote' : (inv.docType || 'invoice'),
+    rcm: Boolean(inv.rcm) && !['quote', 'quotation', 'estimate'].includes(String(inv.docType || '').toLowerCase()),
     showUpiDetails,
     showBankDetails,
     biz: seller.name || "Your Business",

@@ -183,7 +183,6 @@ export default function TemplateMixer({
   const [modalOpen, setModalOpen] = useState(false)
   const [fillStep, setFillStep] = useState('items')
   const [fillStepError, setFillStepError] = useState('')
-  const [modalStep, setModalStep] = useState(1) // 1: form, 2: preview
   const [cuDocType, setCuDocType] = useState('invoice')
   const [cuQuoteStatus, setCuQuoteStatus] = useState(invoiceToEdit?.status || 'Draft')
   const [cuBiz, setCuBiz] = useState(initialDetails.biz)
@@ -205,6 +204,7 @@ export default function TemplateMixer({
   const [cuClientPincode, setCuClientPincode] = useState('')
   const [cuPos, setCuPos] = useState(initialDetails.pos)
   const [cuInter, setCuInter] = useState(initialDetails.inter)
+  const [cuRcm, setCuRcm] = useState(Boolean(invoiceToEdit?.rcm))
   const [cuNo, setCuNo] = useState(`INV-2026-${String(100 + (initialStyleObj.id ? initialStyleObj.id.length * 17 : 34) + (initialIndObj.l ? initialIndObj.l.length * 7 : 28)).padStart(4, '0')}`)
   const [cuDate, setCuDate] = useState(() => new Date().toISOString().split('T')[0])
   const [cuDue, setCuDue] = useState(() => new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0])
@@ -243,7 +243,7 @@ export default function TemplateMixer({
       if (error) return
     }
     if (nextMixerStep) goToMixerStep(nextMixerStep.key)
-    else setModalStep(2)
+    else document.querySelector('.cuBd-live-preview')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
   const renderMixerStep = (key, content) => {
     const index = visibleMixerSteps.findIndex(step => step.key === key)
@@ -420,9 +420,8 @@ export default function TemplateMixer({
   }
 
   // Direct refs for fluid, non-blocking inline editing that never loses mobile keypad focus
-  const inlineEditRef = useRef(null)
   const isTypingInlineRef = useRef(false)
-  const latestInlineHtmlRef = useRef('')
+  const splitPreviewRef = useRef(null)
   const historyDebounceRef = useRef(null)
 
   // Synchronize customizer state when invoiceToEdit is provided
@@ -549,6 +548,7 @@ export default function TemplateMixer({
       }
 
       setCuInter(Boolean(inv.isInterState))
+      setCuRcm(Boolean(inv.rcm))
       const resolvedState = inv.client?.state || inv.seller?.state || ''
       if (resolvedState) {
         const code = getGstStateCode(resolvedState, inv.client?.gstin)
@@ -685,6 +685,7 @@ export default function TemplateMixer({
     cuClientPincode,
     cuPos,
     cuInter,
+    cuRcm,
     cuNo,
     cuDate,
     cuDue,
@@ -776,6 +777,7 @@ export default function TemplateMixer({
     setCuClientPincode(snap.cuClientPincode || '')
     setCuPos(snap.cuPos)
     setCuInter(snap.cuInter)
+    setCuRcm(Boolean(snap.cuRcm))
     setCuNo(snap.cuNo)
     setCuDate(snap.cuDate)
     setCuDue(snap.cuDue)
@@ -824,7 +826,7 @@ export default function TemplateMixer({
     paperFinish, paperColor, fontPairIdx, selectedLang, tableStyle, colRenames, stampStyle,
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
     festiveOcc, verifiedSeal, cuDocType, cuQuoteStatus, cuBiz, cuCity, cuGstin, cuSign,
-    cuClient, cuCustomerId, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
+    cuClient, cuCustomerId, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuRcm, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
     cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms,
     cuSellerAddress, cuSellerContact, cuBranch, cuClientAddress, cuIndustryType, cuCreditApplied
   ])
@@ -930,6 +932,7 @@ export default function TemplateMixer({
     industryMeta: visibleIndustryMeta,
     industryParty: visibleIndustryParty,
     docType: cuDocType,
+    rcm: cuDocType === 'invoice' && cuRcm,
     biz: cuBiz.trim(),
     logo: cuBiz === baseStyle.biz ? baseStyle.logo : cuBiz.trim().split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).slice(0, 2).map(word => word[0]).join('').toUpperCase(),
     city: cuCity.trim(),
@@ -1005,7 +1008,7 @@ export default function TemplateMixer({
     rate: parseFloat(item.rate) || 0,
     taxRate: Number.isFinite(Number(item.gst !== undefined ? item.gst : currentStyle.gst)) ? Number(item.gst !== undefined ? item.gst : currentStyle.gst) : 18
   }))
-  const mixerInvoiceTotal = calculateInvoiceTotals({ items: mixerInvoiceItems, discountRate: currentStyle.disc || 0 }).grandTotal
+  const mixerInvoiceTotal = calculateInvoiceTotals({ items: mixerInvoiceItems, discountRate: currentStyle.disc || 0, rcm: cuDocType === 'invoice' && cuRcm }).grandTotal
   const availableMixerCredits = getAvailableCustomerCredits(creditNotes, invoices, { name: cuClient, email: cuClientEmail, phone: cuClientPhone }, invoiceToEdit?.id)
   const availableMixerCredit = sumAvailableCustomerCredits(availableMixerCredits)
   const mixerCreditApplied = cuDocType === 'invoice' ? Math.min(mixerInvoiceTotal, Math.max(0, Number(cuCreditApplied) || 0)) : 0
@@ -1102,8 +1105,6 @@ export default function TemplateMixer({
     setPaletteName(namedPalette?.palette[0] || null)
     setPalFamily(namedPalette?.family || 'Indian heritage')
     setCustomPreviewHtml(null)
-    latestInlineHtmlRef.current = ''
-    if (inlineEditRef.current) inlineEditRef.current.innerHTML = ''
     setBaseStarterName(p.name + ' starter')
 
     if (s) {
@@ -1294,13 +1295,13 @@ export default function TemplateMixer({
       canvas.removeEventListener('pointerup', endDraw)
       canvas.removeEventListener('pointerleave', endDraw)
     }
-  }, [sigType, modalOpen, modalStep])
+  }, [sigType, modalOpen])
 
   // Get latest rendered HTML, incorporating any live inline contentEditable changes from preview or stage
   const getLatestRenderedHtml = () => {
-    const cuInvEl = document.getElementById('cuInv')
-    if (cuInvEl && cuInvEl.innerHTML && cuInvEl.innerHTML.trim().length > 50) {
-      return sanitizeInvoiceHtml(cuInvEl.innerHTML)
+    const splitPreviewHtml = splitPreviewRef.current?.innerHTML
+    if (splitPreviewHtml && splitPreviewHtml.trim().length > 50) {
+      return sanitizeInvoiceHtml(splitPreviewHtml)
     }
     if (customPreviewHtml && customPreviewHtml.trim().length > 50) {
       return sanitizeInvoiceHtml(customPreviewHtml)
@@ -1335,21 +1336,6 @@ export default function TemplateMixer({
       element.remove()
       setPdfGenerating(false)
     }
-  }
-
-  // 1-Click Convert Quotation to Tax Invoice
-  const handleConvertQuoteToInvoice = () => {
-    setCuDocType('invoice')
-    setCuNo(`INV-2026-${String(Math.floor(Math.random() * 900) + 100)}`)
-    setCuNotes('Converted from Quotation.\nPayment due within 15 days.')
-    setCustomPreviewHtml(null)
-  }
-
-  // Share via WhatsApp
-  const handleShareWhatsApp = () => {
-    const documentTypeLabel = cuDocType === 'quote' ? 'Quotation' : 'Tax Invoice'
-    const text = `Hello ${cuClient}, here is your ${documentTypeLabel} ${cuNo} from ${cuBiz} for ${cuItems.length} item(s). Thank you for your business!`
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
   }
 
   // Build Full Invoxa Invoice Object matching EXACTLY what is displayed on the screen
@@ -1388,7 +1374,7 @@ export default function TemplateMixer({
     if (!items.length) throw new Error('Add at least one item before saving.')
     const actualItems = items
     const payments = [...(paymentInvoice?.payments || [])]
-    const paymentTotals = calculateInvoiceTotals({ items: actualItems, discountRate: s.disc || 0 })
+    const paymentTotals = calculateInvoiceTotals({ items: actualItems, discountRate: s.disc || 0, rcm: cuDocType === 'invoice' && cuRcm })
     const paymentDue = Math.max(0, paymentTotals.grandTotal - mixerCreditApplied)
     const legacyPaid = paymentInvoice?.legacyPaidAmount !== undefined
       ? Number(paymentInvoice.legacyPaidAmount) || 0
@@ -1423,6 +1409,7 @@ export default function TemplateMixer({
       poNumber: cuExtras.po || undefined,
       invoiceNumber: invNumber,
       docType: cuDocType,
+      rcm: cuDocType === 'invoice' && cuRcm,
       industryType: cuIndustryType,
       industryDetails: s.industryDetails,
       isInterState: cuInter,
@@ -1500,7 +1487,6 @@ export default function TemplateMixer({
     if (itemError) {
       setFillStepError(itemError)
       setModalOpen(true)
-      setModalStep(1)
       goToMixerStep('items')
       return
     }
@@ -1551,13 +1537,12 @@ export default function TemplateMixer({
     paperFinish, paperColor, fontPairIdx, selectedLang, tableStyle, colRenames, stampStyle,
     sigType, sigImgData, logoImgUrl, upiQrUrl, reviewQrUrl, qrStyle, footerMsgType, footerCustomMsg, brandArt,
     festiveOcc, verifiedSeal, cuDocType, cuQuoteStatus, cuBiz, cuCity, cuGstin, cuSign,
-    cuClient, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
+    cuClient, cuCcity, cuCg, cuClientPhone, cuClientEmail, cuClientPincode, cuPos, cuInter, cuRcm, cuNo, cuDate, cuDue, cuPaymentAmount, cuPaymentDate, cuPaymentMethod, cuBank,
     cuAc, cuIfsc, cuUpi, cuAdv, cuDiscount, cuIndustryMeta, cuIndustryParty, cuExtras, cuItems, cuNotes, cuTerms,
     cuSellerAddress, cuSellerContact, cuBranch, cuClientAddress, cuIndustryType, cuCreditApplied
   ])
 
   // Generate Current Rendered HTML
-  const renderedHtml = sanitizeInvoiceHtml(customPreviewHtml || render(currentStyle, renderOptions))
   const livePreviewHtml = sanitizeInvoiceHtml(render(
     examplesEnabled ? buildExampleTemplatePreview(currentStyle, Boolean(hiddenSections.bankUpi)) : currentStyle,
     {
@@ -1566,18 +1551,6 @@ export default function TemplateMixer({
       showReviewQrPlaceholder: !hiddenSections.bankUpi
     }
   ))
-
-  // Populate inline editor on entering Step 2 without triggering re-render focus loss
-  useEffect(() => {
-    if (modalStep === 2 && inlineEditRef.current && !isTypingInlineRef.current) {
-      inlineEditRef.current.innerHTML = sanitizeInvoiceHtml(customPreviewHtml || renderedHtml)
-    }
-    return () => {
-      if (inlineEditRef.current) {
-        inlineEditRef.current.innerHTML = ''
-      }
-    }
-  }, [modalStep, customPreviewHtml, renderedHtml])
 
   return (
     <div className="template-mixer-view" onFocusCapture={handleTemplatePreviewFocus}>
@@ -1740,7 +1713,6 @@ export default function TemplateMixer({
                       onClick={() => {
                         setOutput(id)
                         setCustomPreviewHtml(null)
-                        latestInlineHtmlRef.current = ''
                       }}
                     >
                       {n}
@@ -1760,7 +1732,6 @@ export default function TemplateMixer({
                       onClick={() => {
                         setLayout(id)
                         setCustomPreviewHtml(null)
-                        latestInlineHtmlRef.current = ''
                       }}
                     >
                       {n}
@@ -2327,11 +2298,8 @@ export default function TemplateMixer({
 
           {/* Action Steps Bar */}
           <div id="actBar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" className="chip" onClick={() => { setModalStep(1); setModalOpen(true); }} title="Fill invoice details">
+            <button type="button" className="chip" onClick={() => setModalOpen(true)} title="Fill invoice details">
               <Icon name="edit" size={15} /> Fill Details
-            </button>
-            <button type="button" className="chip" onClick={() => { setModalStep(2); setModalOpen(true); }} title="Preview and edit invoice">
-              <Icon name="fileText" size={15} /> Preview &amp; Edit
             </button>
             <button
               type="button"
@@ -2380,31 +2348,19 @@ export default function TemplateMixer({
             />
           </div>
 
-          <div className="combo">
-            {output.toUpperCase()} · {LAYOUTS.find(x => x[0] === layout)?.[1]} Layout · {tableStyle} table · {paperFinish} finish · Generated with Krinvoice Engine
-          </div>
         </div>
       </div>
 
       {/* Interactive Customizer Modal (cuModal) */}
       {modalOpen && (
-        <div id="cuModal" className={modalStep === 1 ? 'cu-modal-has-split' : ''} role="dialog" aria-modal="true">
+        <div id="cuModal" className="cu-modal-has-split" role="dialog" aria-modal="true">
           <div className="cuBox">
             <div className="cuHd">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="chip cu-back-btn"
-                  onClick={() => {
-                    if (modalStep === 2) {
-                      if (inlineEditRef.current) {
-                        inlineEditRef.current.innerHTML = ''
-                      }
-                      setModalStep(1)
-                    } else {
-                      setModalOpen(false)
-                    }
-                  }}
+                  onClick={() => setModalOpen(false)}
                   style={{
                     background: '#f1f5f9',
                     color: '#0f172a',
@@ -2413,63 +2369,15 @@ export default function TemplateMixer({
                     padding: '5px 12px',
                     fontSize: '13px'
                   }}
-                  title={modalStep === 2 ? 'Back to Fill Details' : 'Back to Templates'}
+                  title="Back to Templates"
                 >
                   <Icon name="arrowLeft" size={15} />
-                  {modalStep === 2 ? 'Edit details' : 'Back to Templates'}
+                  Back to Templates
                 </button>
-                <b style={{ fontSize: '0.95rem' }}>{modalStep === 1 ? '1 Fill details' : '2 Preview & Edit'}</b>
+                <b style={{ fontSize: '0.95rem' }}>Fill Details</b>
               </div>
 
-              {/* Action Buttons in Header for Instant 1-Tap Access on Mobile & Desktop */}
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={handleSaveInvoice}
-                  disabled={isSaving}
-                  style={{
-                    background: '#4F46E5',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    padding: '5px 12px',
-                    fontSize: '13px',
-                    border: 'none',
-                    borderRadius: 6
-                  }}
-                  title="Save Invoice"
-                >
-                  <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-                  {isSaving ? 'Saving' : 'Save'}
-                </button>
-
-                {modalStep === 1 ? (
-                  <button
-                    type="button"
-                    className="chip cuPri"
-                    onClick={() => setModalStep(2)}
-                    style={{ fontWeight: 700, padding: '5px 12px', fontSize: '13px' }}
-                    title="Go to Step 2: Preview & Edit"
-                  >
-                    2 Preview <Icon name="arrowUpRight" size={14} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="chip cuPri"
-                    onClick={handleDownloadPdf}
-                    disabled={pdfGenerating}
-                    style={{ fontWeight: 700, padding: '5px 12px', fontSize: '13px' }}
-                    title="Download PDF"
-                  >
-                    <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
-                    {pdfGenerating ? 'Generating' : 'Download PDF'}
-                  </button>
-                )}
-
                 <button
                   type="button"
                   className="chip"
@@ -2483,8 +2391,7 @@ export default function TemplateMixer({
             </div>
 
             {/* STEP 1: Form Fields */}
-            {modalStep === 1 ? (
-              <div className="cuBd cuBd-form" key="cu-modal-step-1">
+            <div className="cuBd cuBd-form" key="cu-modal-step-1">
                 <div className="cuBd-form-layout">
                   <div className="cuBd-form-fields">
                     {!invoiceToEdit && <p className="invoice-payment-status-help">Starter details are editable examples. Review the customer, items and tax rates before saving.</p>}
@@ -2738,6 +2645,12 @@ export default function TemplateMixer({
                   />
                   Customer is in another state (charge IGST instead of CGST + SGST)
                 </label>
+                {cuDocType === 'invoice' && (
+                  <label data-preview-section="totals" style={{ margin: '8px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input type="checkbox" checked={cuRcm} onChange={event => setCuRcm(event.target.checked)} />
+                    Reverse charge applies (GST is payable by the recipient)
+                  </label>
+                )}
 
 
                 </div>))}
@@ -3090,116 +3003,46 @@ export default function TemplateMixer({
                 </>))}
                   </div>
                   <aside className="cuBd-live-preview" aria-label="Live invoice preview">
-                    <div className="cuBd-live-preview-heading">Live preview · updates as you type</div>
+                    <div className="cuBd-live-preview-heading">Live invoice preview · click text to edit</div>
                     {examplesEnabled && <div className="invoice-preview-example-caption">Examples appear in this preview only.</div>}
                     <div className="template-mixer-invoice-frame template-mixer-modal-preview-frame">
                       <div
+                        ref={splitPreviewRef}
                         className="inv"
                         data-preview-highlight={activePreviewHighlight.section || undefined}
                         data-preview-item-index={activePreviewHighlight.section === 'items' && activePreviewHighlight.itemIndex !== null ? activePreviewHighlight.itemIndex : undefined}
+                        contentEditable={!examplesEnabled}
+                        suppressContentEditableWarning={true}
+                        onFocus={() => { isTypingInlineRef.current = true }}
+                        onBlur={event => {
+                          isTypingInlineRef.current = false
+                          const editedHtml = sanitizeInvoiceHtml(event.currentTarget.innerHTML)
+                          setCustomPreviewHtml(editedHtml)
+                        }}
+                        onInput={() => {
+                          isTypingInlineRef.current = true
+                        }}
                         dangerouslySetInnerHTML={{ __html: livePreviewHtml }}
                       />
                     </div>
                   </aside>
                 </div>
               </div>
-            ) : (
-              /* STEP 2: Inline Editable Preview */
-              <div className="cuBd cuBd-preview" key="cu-modal-step-2">
-                <p className="muted" style={{ marginBottom: 12, fontSize: '0.85rem' }}>
-                  Tap any text directly on the preview to edit it inline before downloading your PDF.
-                </p>
-                <div className="template-mixer-invoice-frame">
-                  <div
-                    key="cu-inv-editable-preview"
-                    ref={inlineEditRef}
-                    id="cuInv"
-                    className="inv"
-                    contentEditable
-                    suppressContentEditableWarning
-                    onFocus={() => { isTypingInlineRef.current = true }}
-                    onBlur={(e) => {
-                      isTypingInlineRef.current = false
-                      latestInlineHtmlRef.current = sanitizeInvoiceHtml(e.currentTarget.innerHTML)
-                      setCustomPreviewHtml(sanitizeInvoiceHtml(e.currentTarget.innerHTML))
-                    }}
-                    onInput={(e) => {
-                      latestInlineHtmlRef.current = sanitizeInvoiceHtml(e.currentTarget.innerHTML)
-                    }}
-                  />
-                </div>
-              </div>
-            )}
 
             {/* Modal Footer Controls */}
             <div className="cuFt" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                {modalStep === 2 ? (
-                  <button
-                    type="button"
-                    className="chip"
-                    onClick={() => {
-                      if (inlineEditRef.current) {
-                        inlineEditRef.current.innerHTML = ''
-                      }
-                      setModalStep(1)
-                    }}
-                    style={{ fontWeight: 700, background: '#f8fafc', border: '1px solid #cbd5e1' }}
-                  >
-                    <Icon name="arrowLeft" size={15} /> Edit details
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="chip"
-                    onClick={() => setModalOpen(false)}
-                    style={{ fontWeight: 700, background: '#f8fafc', border: '1px solid #cbd5e1' }}
-                  >
-                    <Icon name="arrowLeft" size={15} /> Back to Templates
-                  </button>
-                )}
-                <button
-                  className="chip"
-                  onClick={handleUndo}
-                  disabled={!canUndo}
-                  title="Undo last change"
-                >
-                  <Icon name="undo" size={15} /> Undo
-                </button>
-                <button
-                  className="chip"
-                  onClick={handleRedo}
-                  disabled={!canRedo}
-                  title="Redo change"
-                >
-                  <Icon name="redo" size={15} /> Redo
-                </button>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={handleRevertToDraft}
-                  title="Revert back to initial draft"
-                  style={{ color: '#dc2626' }}
-                >
-                  <Icon name="clock" size={15} /> Revert
-                </button>
-              </div>
-
               <div className="cuFt-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                {modalStep === 1 && (
-                  <div className="mixer-wizard-nav" aria-label="Invoice form step navigation">
+                <div className="mixer-wizard-nav" aria-label="Invoice form step navigation">
                     {previousMixerStep && (
                       <button type="button" className="chip" onClick={() => goToMixerStep(previousMixerStep.key)}>
                         <Icon name="arrowLeft" size={14} /> Back
                       </button>
                     )}
                     <button type="button" className="chip cuPri" onClick={continueFromActiveMixerStep} disabled={!activeMixerStep}>
-                      Continue to {nextMixerStep?.title || 'Preview & Edit'} <Icon name="arrowRight" size={14} />
+                      Continue to {nextMixerStep?.title || 'review below'} <Icon name="arrowRight" size={14} />
                     </button>
-                  </div>
-                )}
-                {modalStep === 1 && (
-                  <button
+                </div>
+                <button
                     type="button"
                     className="chip"
                     onClick={handleSaveInvoice}
@@ -3216,60 +3059,7 @@ export default function TemplateMixer({
                   >
                     <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
                     {isSaving ? 'Saving…' : 'Save Invoice'}
-                  </button>
-                )}
-                {modalStep === 1 && (
-                  <button
-                    type="button"
-                    className="chip cuPri"
-                    onClick={() => setModalStep(2)}
-                    style={{ fontWeight: 700, padding: '7px 14px' }}
-                  >
-                    2 Preview &amp; Edit <Icon name="arrowUpRight" size={14} />
-                  </button>
-                )}
-                {modalStep === 2 && cuDocType !== 'invoice' && (
-                  <button type="button" className="chip" onClick={handleConvertQuoteToInvoice} title="Convert to Invoice">
-                    <Icon name="fileCheck" size={15} /> Convert
-                  </button>
-                )}
-                {modalStep === 2 && (
-                  <button type="button" className="chip" onClick={handleShareWhatsApp} title="Share on WhatsApp">
-                    <Icon name="message" size={15} /> WhatsApp
-                  </button>
-                )}
-                {modalStep === 2 && (
-                  <button
-                    type="button"
-                    className="chip"
-                    onClick={handleSaveInvoice}
-                    disabled={isSaving}
-                    style={{
-                      background: '#4F46E5',
-                      color: '#ffffff',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '7px 14px'
-                    }}
-                  >
-                    <Icon name={isSaving ? 'clock' : 'checkCircle'} size={15} />
-                    {isSaving ? 'Saving…' : 'Save Invoice'}
-                  </button>
-                )}
-                {modalStep === 2 && (
-                  <button
-                    type="button"
-                    className="chip cuPri"
-                    onClick={handleDownloadPdf}
-                    disabled={pdfGenerating}
-                    style={{ fontWeight: 700, padding: '7px 14px' }}
-                  >
-                    <Icon name={pdfGenerating ? 'clock' : 'download'} size={15} />
-                    {pdfGenerating ? 'Generating…' : 'Download PDF'}
-                  </button>
-                )}
+                </button>
               </div>
             </div>
           </div>

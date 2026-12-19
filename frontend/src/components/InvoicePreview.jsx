@@ -101,9 +101,9 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
 
   // Render modern HTML based on layout
   const renderEngineHtml = () => {
-    // If invoice was saved with pre-baked HTML, only use it when NOT in the live editor
+    // Reuse the saved invoice render until a form edit clears it.
     const hasQuotationTitle = !isQuotation || /\bquotation\b/i.test(invoice.renderedHtml || '')
-    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && !isLiveEditing && (selectedLayout === invoice.layout || !selectedLayout)) {
+    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && (selectedLayout === invoice.layout || !selectedLayout)) {
       return invoice.renderedHtml
     }
 
@@ -135,6 +135,14 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       seal: hidden.branding ? false : (invoice.verifiedSeal !== undefined ? invoice.verifiedSeal : true)
     }
     return render(engineTemplate, opts)
+  }
+
+  const renderPhotoCloneInvoiceHtml = () => {
+    const hasQuotationTitle = !isQuotation || /\bquotation\b/i.test(invoice.renderedHtml || '')
+    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && selectedLayout === invoice.layout) {
+      return invoice.renderedHtml
+    }
+    return renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: displayInvoiceStatusKey === 'paid' ? 'paid' : displayInvoiceStatusKey === 'partially paid' ? 'part' : displayInvoiceStatusKey === 'overdue' ? 'overdue' : displayInvoiceStatusKey === 'draft' ? 'draft' : displayInvoiceStatusKey === 'unpaid' ? 'unpaid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null, showUpiQrPlaceholder: showQrGuides, showReviewQrPlaceholder: showQrGuides })
   }
 
   const hasProductLines = (invoice.items || []).some(item => item.itemType !== 'service')
@@ -327,7 +335,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
               contentEditable={isDirectEditable && !isReadOnly}
               suppressContentEditableWarning={true}
               style={{ width: '100%', outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6 }}
-              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderA4(engineTemplate, { l: 'classic', out: 'a4', paper: paperTexture, stamp: stampActive, status: displayInvoiceStatusKey === 'paid' ? 'paid' : displayInvoiceStatusKey === 'partially paid' ? 'part' : displayInvoiceStatusKey === 'overdue' ? 'overdue' : displayInvoiceStatusKey === 'draft' ? 'draft' : displayInvoiceStatusKey === 'unpaid' ? 'unpaid' : 'sent', highlightItemIndex: highlightSection === 'items' ? highlightItemIndex : null, seal: true, msg: invoice.reviewQrUrl ? 'review' : 'none', reviewQrImg: invoice.reviewQrUrl || null, showUpiQrPlaceholder: showQrGuides, showReviewQrPlaceholder: showQrGuides })) }}
+              dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderPhotoCloneInvoiceHtml()) }}
             />
             {freePlanWatermark}
           </div>
@@ -352,6 +360,17 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
           <div dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(renderEngineHtml()) }} />
           {freePlanWatermark}
         </div>
+      ) : invoice.manualPreviewHtml ? (
+        <div
+          className={'invoice-document ' + themeClass}
+          id={printableId}
+          contentEditable={isDirectEditable && !isReadOnly}
+          suppressContentEditableWarning={true}
+          style={{ outline: (isDirectEditable && !isReadOnly) ? '1.5px dashed #86efac' : 'none', borderRadius: 6, position: 'relative' }}
+        >
+          <div data-manual-preview-content dangerouslySetInnerHTML={{ __html: sanitizeInvoiceHtml(invoice.manualPreviewHtml) }} />
+          {freePlanWatermark}
+        </div>
       ) : (
         /* Classic Invoxa View */
         <div
@@ -371,7 +390,7 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
                 ) : (
                   <span className="doc-logo-badge">I</span>
                 )}
-                <h2>{invoice.seller?.name || 'Your Business'}</h2>
+                {!invoice.logoImgUrl && <h2>{invoice.seller?.name || 'Your Business'}</h2>}
               </div>
               <p className="doc-seller-address">{invoice.seller?.address}, {invoice.seller?.city}, {invoice.seller?.state} - {invoice.seller?.pincode}</p>
               <div className="doc-seller-tax-ids">
@@ -557,6 +576,12 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
                     <span>{formatINR(totals.sgst)}</span>
                   </div>
                 </>
+              )}
+
+              {invoice.rcm && !isQuotation && (
+                <div className="breakdown-row tax">
+                  <span>Reverse charge applies. GST is payable by the recipient and excluded from the invoice amount.</span>
+                </div>
               )}
 
               <div className="breakdown-divider"></div>

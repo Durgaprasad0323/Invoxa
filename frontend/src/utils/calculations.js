@@ -48,7 +48,8 @@ export function calculateInvoiceTotals(invoice) {
   const discountRate = parseFloat(invoice.discountRate) || 0
   const discountAmount = (subtotal * discountRate) / 100
   const taxableAmount = Math.max(0, subtotal - discountAmount)
-  const grandTotal = Math.round(taxableAmount + totalTax)
+  const isReverseCharge = Boolean(invoice.rcm) && !['quote', 'quotation', 'estimate'].includes(String(invoice.docType || '').toLowerCase())
+  const grandTotal = Math.round(taxableAmount + (isReverseCharge ? 0 : totalTax))
 
   return {
     subtotal,
