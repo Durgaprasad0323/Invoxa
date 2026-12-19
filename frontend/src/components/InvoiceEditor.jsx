@@ -913,9 +913,6 @@ export default function InvoiceEditor({
                   <h4 className="card-title"><span className="accordion-step">01</span><Icon name="receipt" size={16} /> Products &amp; Services</h4>
                   <span className={'accordion-chevron ' + (openSections.items ? 'is-open' : '')} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
-                <button type="button" className="add-item-btn" onClick={() => { if (!openSections.items) toggleSectionOpen('items'); handleAddItem() }}>
-                  + Add item
-                </button>
               </div>
               {openSections.items && (
                 <div className="accordion-card-body">
@@ -1004,6 +1001,9 @@ export default function InvoiceEditor({
                       </div>
                     )
                   })}
+                  <div className="accordion-body-actions">
+                    <button type="button" className="add-item-btn" onClick={handleAddItem}>+ Add item</button>
+                  </div>
                   <div className="editor-live-totals">
                     <div className="live-totals-row"><span>Subtotal:</span><strong>{formatINR(totals.subtotal)}</strong></div>
                     <div className="live-totals-row"><span>GST ({totals.isInterState ? 'IGST' : 'CGST + SGST'}):</span><strong>{formatINR(totals.totalTax)}</strong></div>
@@ -1514,17 +1514,14 @@ export default function InvoiceEditor({
                   <h4 className="card-title"><span className="accordion-step">05</span><Icon name="settings" size={16} /> Bank &amp; UPI Payment</h4>
                   <span className={`accordion-chevron ${openSections.bankUpi ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('bankUpi', true)}
-                  title="Remove bank & UPI details from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
               </div>
               {openSections.bankUpi && (
                 <div className="accordion-card-body">
+              <div className="accordion-body-actions">
+                <button type="button" className="section-remove-btn" onClick={() => toggleHiddenSection('bankUpi', true)} title="Remove bank & UPI details from invoice">
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
               <div className="form-row two-col">
                 <div className="form-field" data-preview-section="totals">
                   <label>Overall Discount (%)</label>
@@ -1721,17 +1718,14 @@ export default function InvoiceEditor({
                   <h4 className="card-title"><span className="accordion-step">06</span><Icon name="image" size={16} /> Branding, Seal &amp; Sign</h4>
                   <span className={`accordion-chevron ${openSections.branding ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('branding', true)}
-                  title="Remove branding & signature from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
               </div>
               {openSections.branding && (
                 <div className="accordion-card-body">
+              <div className="accordion-body-actions">
+                <button type="button" className="section-remove-btn" onClick={() => toggleHiddenSection('branding', true)} title="Remove branding & signature from invoice">
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 {/* 1. Company Logo */}
@@ -1956,17 +1950,14 @@ export default function InvoiceEditor({
                   <h4 className="card-title"><span className="accordion-step">07</span><Icon name="fileText" size={16} /> Notes &amp; Terms</h4>
                   <span className={`accordion-chevron ${openSections.notesTerms ? 'is-open' : ''}`} aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
                 </button>
-                <button
-                  type="button"
-                  className="section-remove-btn"
-                  onClick={() => toggleHiddenSection('notesTerms', true)}
-                  title="Remove notes & terms from invoice"
-                >
-                  <Icon name="x" size={13} /> Remove
-                </button>
               </div>
               {openSections.notesTerms && (
                 <div className="accordion-card-body">
+              <div className="accordion-body-actions">
+                <button type="button" className="section-remove-btn" onClick={() => toggleHiddenSection('notesTerms', true)} title="Remove notes & terms from invoice">
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
               <div className="form-field">
                 <label>Terms &amp; Conditions</label>
                 <textarea

@@ -9755,6 +9755,12 @@ body {
   border-top: 1px solid #F1F5F9;
 }
 
+.accordion-body-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 10px;
+}
+
 .accordion-card .card-title-row,
 .accordion-card .card-header-flex {
   margin-bottom: 0 !important;
