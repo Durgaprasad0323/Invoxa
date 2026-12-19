@@ -10156,3 +10156,33 @@ body {
     display: none !important;
   }
 }
+
+/* Fix Pay by UPI box clipping & style Bank Details guide */
+.inv .py {
+  padding: 10px 12px !important;
+  gap: 10px !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.inv .py > div {
+  min-width: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.inv .py b {
+  white-space: normal !important;
+  line-height: 1.25;
+}
+
+.bank-placeholder-guide .sm {
+  color: #64748b;
+  font-size: 0.9em;
+}
+
+@media print {
+  .bank-placeholder-guide {
+    display: none !important;
+  }
+}

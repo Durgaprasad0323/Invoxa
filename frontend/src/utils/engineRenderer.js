@@ -804,7 +804,13 @@ export function renderA4(t, o = {}) {
   const hsnT = (lvl && F.hsnSum) || lvl === 2 ? `<div class="hsnw"><div class="lb">HSN / SAC summary</div><table class="hsnt"><thead><tr><th>HSN/SAC</th><th class="r">Taxable</th><th class="r">Rate</th>${t.intra !== false ? '<th class="r">CGST</th><th class="r">SGST</th>' : '<th class="r">IGST</th>'}<th class="r">Total tax</th></tr></thead><tbody>${c.hsn.map(h => `<tr><td>${h.hsn}</td><td class="r num">${fmt2(h.taxable)}</td><td class="r num">${h.gst}%</td>${t.intra !== false ? `<td class="r num">${fmt2(h.tax / 2)}</td><td class="r num">${fmt2(h.tax / 2)}</td>` : `<td class="r num">${fmt2(h.tax)}</td>`}<td class="r num">${fmt2(h.tax)}</td></tr>`).join("")}</tbody></table></div>` : "";
   const noteList = [...(F.notes || []), ...String(t.terms || "").split("\n").filter(Boolean)];
   const notes = noteList.map(n => `<li>${n}</li>`).join("");
-  const bankBlock = t.showBankDetails === false || (t.docType && !t.bank?.some(Boolean)) ? "" : `<div><b>Bank details</b>${t.bank ? t.bank[0] : "HDFC Bank"}${t.bank?.[1] ? ` · A/c ${t.bank[1]}` : ""}${t.bank?.[2] ? `<br>IFSC ${t.bank[2]}` : ""}${t.bank?.[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`;
+  const hasRealBank = t.showBankDetails !== false && Boolean(t.bank?.some(Boolean));
+  const showBankGuide = !hasRealBank && o.showUpiQrPlaceholder;
+  const bankBlock = hasRealBank
+    ? `<div><b>Bank details</b>${t.bank[0] || ""}${t.bank[1] ? ` · A/c ${t.bank[1]}` : ""}${t.bank[2] ? `<br>IFSC ${t.bank[2]}` : ""}${t.bank[3] ? `<br>Branch ${t.bank[3]}` : ""}</div>`
+    : showBankGuide
+      ? `<div class="bank-placeholder-guide"><b>Bank details</b><span class="sm">Add Bank Name · A/c No. · IFSC<br>in Bank &amp; UPI Payment</span></div>`
+      : "";
   const receiptPayment = bankBlock || pay ? `<div class="receipt-payment">${bankBlock}${pay}</div>` : "";
   const terms = `<div class="ft">${(o.l || "band") === "receipt" ? receiptPayment : bankBlock}${t.hideNotes || !notes ? "" : `<div><b>Notes &amp; terms</b><ul class="nl">${notes}</ul></div>`}</div>`;
   const sigKind = t.hideSignature ? "none" : (o.sig || t.sig || "script");
