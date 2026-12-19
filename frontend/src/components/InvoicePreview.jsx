@@ -99,15 +99,17 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
     artStyle: selectedLayout === 'classic' || selectedLayout === 'receipt' || selectedLayout === 'thermal' ? 'none' : invoice.artStyle
   })
 
+  const hidden = invoice?.hiddenSections || {}
+  const showQrGuides = isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi
+
   // Render modern HTML based on layout
   const renderEngineHtml = () => {
-    // Reuse the saved invoice render until a form edit clears it.
+    // Reuse the saved invoice render when viewing a saved invoice (not live-editing).
     const hasQuotationTitle = !isQuotation || /\bquotation\b/i.test(invoice.renderedHtml || '')
-    if (invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && (selectedLayout === invoice.layout || !selectedLayout)) {
+    if (!isLiveEditing && invoice?.renderedHtml && invoice.renderedHtmlVersion >= INVOICE_RENDER_VERSION && hasQuotationTitle && (selectedLayout === invoice.layout || !selectedLayout)) {
       return invoice.renderedHtml
     }
 
-    const hidden = invoice?.hiddenSections || {}
     const opts = {
       l: selectedLayout,
       out: selectedLayout === 'phone' ? 'phone' : selectedLayout === 'thermal' ? 'thermal' : 'a4',
@@ -117,9 +119,9 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
       sigImg: hidden.branding ? null : (invoice.sigImgData || null),
       logoImg: hidden.branding ? null : (invoice.logoImgUrl || null),
       qrImg: hidden.bankUpi ? null : (invoice.paymentDetails?.upiQrUrl || invoice.upiQrUrl || null),
-      reviewQrImg: invoice.reviewQrUrl || null,
-      showUpiQrPlaceholder: isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi,
-      showReviewQrPlaceholder: isLiveEditing && !isPrintOnly && !isReadOnly && !hidden.bankUpi,
+      reviewQrImg: hidden.bankUpi ? null : (invoice.reviewQrUrl || null),
+      showUpiQrPlaceholder: showQrGuides,
+      showReviewQrPlaceholder: showQrGuides,
       msg: invoice.reviewQrUrl ? 'review' : 'none',
       msgText: 'Loved our work? Scan to rate us on Google',
       status: displayInvoiceStatusKey === 'paid'
@@ -161,7 +163,6 @@ export default function InvoicePreview({ invoice, previewRef, printableId = 'pri
     ['Branch', paymentDetails.branch]
   ].filter(([, value]) => Boolean(value))
   const hasPaymentDetails = bankDetails.length > 0 || hasUpiDetails
-  const showQrGuides = isLiveEditing && !isPrintOnly && !isReadOnly && !invoice.hiddenSections?.bankUpi
   const themeClass = `theme-${invoice.theme || 'emerald'}`
   const freePlanWatermark = null
 
