@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import {
   STYLES,
   FORMATS,
@@ -2606,7 +2607,7 @@ export default function TemplateMixer({
       </div>
 
       {/* Interactive Customizer Modal (cuModal) */}
-      {modalOpen && (
+      {modalOpen && createPortal((
         <div id="cuModal" className="cu-modal-has-split" role="dialog" aria-modal="true">
           <div className="cuBox">
             <div className="cuHd">
@@ -3319,7 +3320,7 @@ export default function TemplateMixer({
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </div>
   )
 }
