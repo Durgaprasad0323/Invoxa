@@ -10081,3 +10081,13 @@ body {
 }
 
 .fitted-preview-viewport[data-fit-page="true"] { overflow: hidden; }
+
+/* Each editor pane scrolls independently; avoid trapping the wheel at its edges. */
+@media (min-width: 961px) {
+  .editor-wrapper .editor-panel,
+  .editor-wrapper .fitted-preview-viewport { overscroll-behavior-y: auto; }
+  .editor-wrapper .editor-panel { scroll-padding-block: 8px; }
+}
+.editor-wrapper .fitted-preview-viewport { overflow-anchor: none; }
+
+.editor-wrapper .editor-panel { overflow-anchor: none; }

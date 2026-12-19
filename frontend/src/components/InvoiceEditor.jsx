@@ -42,7 +42,37 @@ const getInvoicePaymentSummary = (invoice, additionalPayment = 0) => {
 }
 
 // Scale the preview to the available space without changing the printable document.
-function FittedInvoicePreview({ children, fitPage }) {
+const previewSectionSelectors = {
+  items: '.ii .tb, .doc-items-table',
+  customer: '.ii .bt, .ii .th-buyer, .doc-bill-box',
+  document: '.ii .dt, .ii .tt, .doc-meta',
+  seller: '.ii .hd, .ii .artp, .ii .topnm, .doc-seller',
+  payment: '.ii .py, .ii .receipt-payment, .ii .ft, .ii .msg, .doc-payment-summary-box, .doc-footer-row'
+}
+
+const previewStepSelectors = {
+  bankUpi: '.ii .py, .ii .receipt-payment, .ii .ft, .doc-payment-summary-box',
+  branding: '.ii .sgrow, .ii .seal, .doc-signatory',
+  notesTerms: '.ii .ft, .ii .msg, .doc-notes-box, .ii .sgrow',
+  design: '.ii, .invoice-document'
+}
+
+function scrollEditorToElement(element, preferredContainer) {
+  if (!element) return
+  let container = preferredContainer
+  while (container && container !== document.documentElement) {
+    const overflow = getComputedStyle(container).overflowY
+    if (/(auto|scroll)/.test(overflow) && container.scrollHeight > container.clientHeight + 1) {
+      const top = element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+      container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+      return
+    }
+    container = container.parentElement
+  }
+  window.scrollTo({ top: Math.max(0, element.getBoundingClientRect().top + window.scrollY), behavior: 'smooth' })
+}
+
+function FittedInvoicePreview({ children, fitPage, activeSection, activeStep, itemIndex, navigationId }) {
   const viewportRef = useRef(null)
   const contentRef = useRef(null)
   const [size, setSize] = useState({ width: 0, height: 0, contentHeight: 0 })
@@ -67,6 +97,25 @@ function FittedInvoicePreview({ children, fitPage }) {
       window.removeEventListener('resize', measure)
     }
   }, [paperWidth])
+
+  // Scroll only the preview pane when a form section is selected.
+  useLayoutEffect(() => {
+    if (fitPage || !activeSection || !viewportRef.current || !contentRef.current) return
+    const viewport = viewportRef.current
+    const content = contentRef.current
+    const selector = previewStepSelectors[activeStep] || previewSectionSelectors[activeSection]
+    if (!selector) return
+    let target = content.querySelector(selector)
+    if (activeSection === 'items' && itemIndex !== null && itemIndex >= 0) {
+      target = content.querySelectorAll('.ii .tb tbody tr, .doc-items-table tbody tr')[itemIndex] || target
+    }
+    if (!target) return
+    const targetTop = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop
+    const targetBottom = targetTop + target.getBoundingClientRect().height
+    if (targetTop < viewport.scrollTop || targetBottom > viewport.scrollTop + viewport.clientHeight) {
+      viewport.scrollTo({ top: Math.max(0, targetTop - 12), behavior: 'smooth' })
+    }
+  }, [fitPage, activeSection, activeStep, itemIndex, navigationId])
 
   const scale = fitPage && size.height && size.contentHeight
     ? Math.min(1, size.height / size.contentHeight)
@@ -128,12 +177,22 @@ export default function InvoiceEditor({
   const [fitPreviewPage, setFitPreviewPage] = useState(true)
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
+  const [sectionNavigation, setSectionNavigation] = useState(null)
+  const editorPanelRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!sectionNavigation || !editorPanelRef.current) return
+    const panel = editorPanelRef.current
+    const section = panel.querySelector(`#invoice-section-${sectionNavigation.section}`)
+    scrollEditorToElement(section, panel)
+  }, [sectionNavigation])
 
   const handleEditorFieldFocus = event => {
     const field = event.target.closest('[data-preview-section]')
     if (!field) return
     setActivePreviewHighlight({
       section: field.dataset.previewSection,
+      step: field.closest('[id^="invoice-section-"]')?.id.replace('invoice-section-', '') || '',
       itemIndex: field.dataset.previewItemIndex === undefined ? null : Number(field.dataset.previewItemIndex)
     })
   }
@@ -167,7 +226,11 @@ export default function InvoiceEditor({
   const [openSections, setOpenSections] = useState({ items: true, customer: false, document: false, seller: false, bankUpi: false, branding: false, notesTerms: false, design: false })
   const [lineStepError, setLineStepError] = useState('')
   const toggleSectionOpen = (key) => {
-    setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
+    if (openSections[key]) {
+      setOpenSections(prev => ({ ...prev, [key]: false }))
+    } else {
+      openInvoiceSection(key)
+    }
   }
   const [saveToast, setSaveToast] = useState('')
   const [saveToastTone, setSaveToastTone] = useState('success')
@@ -232,12 +295,20 @@ export default function InvoiceEditor({
     const currentStepIndex = invoiceFormSteps.findIndex(step => step.key === key)
     const nextStep = invoiceFormSteps[currentStepIndex + 1]
     if (nextStep) return openInvoiceSection(nextStep.key)
-    document.querySelector('.preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setFitPreviewPage(true)
+    const preview = document.querySelector('.editor-wrapper .preview-panel')
+    if (preview) scrollEditorToElement(preview, preview.parentElement)
   }
   const openInvoiceSection = section => {
     const closedSections = Object.fromEntries(['items', 'customer', 'document', 'seller', 'bankUpi', 'branding', 'notesTerms', 'design'].map(key => [key, key === section]))
     setOpenSections(previous => ({ ...previous, ...closedSections }))
-    requestAnimationFrame(() => document.getElementById(`invoice-section-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    const previewSection = {
+      items: 'items', customer: 'customer', document: 'document', seller: 'seller',
+      bankUpi: 'payment', branding: 'seller', notesTerms: 'payment', design: 'document'
+    }[section]
+    setActivePreviewHighlight({ section: previewSection || '', step: section, itemIndex: null })
+    setFitPreviewPage(false)
+    setSectionNavigation({ section })
   }
 
   // Debounced history record to ensure typing NEVER loses focus or lags
@@ -917,7 +988,7 @@ export default function InvoiceEditor({
       <div className={`editor-layout mode-${viewMode}`}>
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
-          <div className="editor-panel" onFocusCapture={handleEditorFieldFocus}>
+          <div className="editor-panel" ref={editorPanelRef} onFocusCapture={handleEditorFieldFocus}>
             {removedSectionsList.length > 0 && (
               <div className="removed-sections-bar" role="region" aria-label="Removed invoice sections">
                 <span className="removed-sections-label">Removed from invoice:</span>
@@ -2164,7 +2235,8 @@ export default function InvoiceEditor({
                 </div>
               </div>
               {showExamples && <div className="invoice-preview-example-caption">Sample values appear in the preview only. Enter your own details in the form.</div>}
-              <FittedInvoicePreview fitPage={fitPreviewPage}>
+              <FittedInvoicePreview fitPage={fitPreviewPage} activeSection={activePreviewHighlight.section}
+                activeStep={activePreviewHighlight.step} itemIndex={previewHighlightItemIndex} navigationId={sectionNavigation}>
               <InvoicePreview
                 invoice={displayPreview}
                 highlightSection={activePreviewHighlight.section}
