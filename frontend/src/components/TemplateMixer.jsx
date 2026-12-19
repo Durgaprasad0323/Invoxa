@@ -1382,6 +1382,8 @@ export default function TemplateMixer({
 
   // Get latest rendered HTML, incorporating any live inline contentEditable changes from preview or stage
   const getLatestRenderedHtml = () => {
+    // Example values are display-only and must never enter a saved or downloaded document.
+    if (examplesEnabled) return sanitizeInvoiceHtml(customPreviewHtml || render(currentStyle, renderOptions))
     const splitPreviewHtml = splitPreviewRef.current?.innerHTML
     if (splitPreviewHtml && splitPreviewHtml.trim().length > 50) {
       return sanitizeInvoiceHtml(splitPreviewHtml)
@@ -1630,14 +1632,41 @@ export default function TemplateMixer({
   ])
 
   // Generate Current Rendered HTML
+  // Fill empty preview fields with the selected design's examples without changing form state.
+  const sampleFormat = FORMATS[baseStyle.id] || {}
+  const sampleRows = fmtOf(baseStyle).rows || []
+  const hasEnteredItems = cuItems.some(item => String(item.desc || '').trim() || Number(item.rate) > 0)
+  const hasEnteredPayment = Boolean(cuUpi || cuBank || cuAc || cuIfsc || upiQrUrl)
   const examplePreviewStyle = {
-    ...baseStyle,
-    industryId: currentIndustryId,
-    industryType: cuIndustryType,
+    ...currentStyle,
+    biz: cuBiz || baseStyle.biz || '',
+    logo: cuBiz ? currentStyle.logo : baseStyle.logo,
+    city: cuCity || baseStyle.city || '',
+    gstin: cuGstin || baseStyle.gstin || '',
+    phone: cuSellerContact.phone || baseStyle.phone || '',
+    email: cuSellerContact.email || baseStyle.email || '',
+    sign: cuSign || baseStyle.sign || '',
+    ids: currentStyle.ids || sampleFormat.ids || '',
+    client: cuClient || baseStyle.client || '',
+    ccity: cuCcity || baseStyle.ccity || '',
+    cg: cuCg || baseStyle.cg || '',
+    pos: cuPos || baseStyle.pos || '',
+    industryMeta: cuIndustryMeta.map(([label, value]) => [
+      label, value || (sampleFormat.meta || []).find(([sampleLabel]) => sampleLabel === label)?.[1] || ''
+    ]),
+    items: hasEnteredItems ? currentStyle.items : sampleRows.map(row => [
+      row.desc, row.hsn, row.qty, row.rate, row.unit, row.gst
+    ]),
+    itemTypes: hasEnteredItems ? currentStyle.itemTypes : sampleRows.map(row => /^99/.test(String(row.hsn)) ? 'service' : 'product'),
+    itemSubtitles: hasEnteredItems ? currentStyle.itemSubtitles : sampleRows.map(row => row.sub || ''),
+    itemExtras: hasEnteredItems ? currentStyle.itemExtras : (baseStyle.itemExtras || []),
+    bank: hiddenSections.bankUpi ? [] : hasEnteredPayment ? currentStyle.bank : (baseStyle.bank || []),
+    upi: hiddenSections.bankUpi ? '' : hasEnteredPayment ? cuUpi : (baseStyle.upi || ''),
+    qrImg: hiddenSections.bankUpi ? null : hasEnteredPayment ? upiQrUrl : (baseStyle.qrImg || null),
+    reviewQrImg: hiddenSections.bankUpi ? null : (reviewQrUrl || baseStyle.reviewQrImg || null),
     showUpiDetails: !hiddenSections.bankUpi,
     showBankDetails: !hiddenSections.bankUpi,
-    bank: hiddenSections.bankUpi ? [] : baseStyle.bank,
-    upi: hiddenSections.bankUpi ? '' : baseStyle.upi,
+    notes: cuNotes ? currentStyle.notes : (sampleFormat.notes || baseStyle.notes || []),
     hideNotes: Boolean(hiddenSections.notesTerms),
     hideSignature: Boolean(hiddenSections.branding)
   }
@@ -2205,6 +2234,7 @@ export default function TemplateMixer({
 
   useEffect(() => {
     if (invoiceToEditId) {
+      setExamplesEnabled(false)
       setShowTemplateGallery(false)
       setModalOpen(true)
     }
@@ -2235,7 +2265,7 @@ export default function TemplateMixer({
                 onClick={() => {
                   handleApplyIndustry(industry.id, true)
                   loadSelectedTemplateDetails(industry.id)
-                  setExamplesEnabled(false)
+                  setExamplesEnabled(true)
                   setShowTemplateGallery(false)
                   setShowTemplatePreview(false)
                   setActiveTab('')
@@ -3016,8 +3046,13 @@ export default function TemplateMixer({
                 </>))}
                   </div>
                   <aside className="cuBd-live-preview" aria-label="Live invoice preview">
-                    <div className="cuBd-live-preview-heading">Live invoice preview · click text to edit</div>
-                    {examplesEnabled && <div className="invoice-preview-example-caption">Examples appear in this preview only.</div>}
+                    <div className="cuBd-live-preview-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span>{examplesEnabled ? 'Example invoice preview' : 'Live invoice preview · click text to edit'}</span>
+                      {!invoiceToEdit && <button type="button" className="chip" onClick={() => setExamplesEnabled(value => !value)}>
+                        {examplesEnabled ? 'My details' : 'Show example'}
+                      </button>}
+                    </div>
+                    {examplesEnabled && <div className="invoice-preview-example-caption">Sample values are shown for preview only. Your form stays blank until you enter details.</div>}
                     <div className="template-mixer-invoice-frame template-mixer-modal-preview-frame">
                       <div
                         ref={splitPreviewRef}
@@ -3029,6 +3064,7 @@ export default function TemplateMixer({
                         onFocus={() => { isTypingInlineRef.current = true }}
                         onBlur={event => {
                           isTypingInlineRef.current = false
+                          if (examplesEnabled) return
                           const editedHtml = sanitizeInvoiceHtml(event.currentTarget.innerHTML)
                           setCustomPreviewHtml(editedHtml)
                         }}
