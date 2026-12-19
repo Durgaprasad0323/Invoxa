@@ -515,7 +515,7 @@ export default function App() {
     if (isTemplateInvoice) {
       setEditingInvoiceInTemplate(inv)
       setWorkspaceTab('templates')
-      setEditorOrigin('templates')
+      setEditorOrigin(null)
       setCurrentView('workspace')
     } else {
       const seller = inv?.seller && typeof inv.seller === 'object' ? inv.seller : {}
@@ -738,9 +738,7 @@ export default function App() {
             creditNotes={creditNotes}
             customers={customers}
             products={products}
-            businessProfile={businessProfile}
             isPro={true}
-            originTab={editorOrigin}
             onSave={handleSaveInvoice}
             onViewInvoices={(document) => {
               const isQuotation = ['quote', 'quotation', 'estimate'].includes(document?.docType)

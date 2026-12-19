@@ -81,14 +81,21 @@ const mixerSteps = [
   { key: 'branding', title: 'Branding, Seal & Sign', icon: 'image', optional: 'branding' },
   { key: 'notes', title: 'Notes & Terms', icon: 'fileText', optional: 'notesTerms' }
 ]
-function MixerFormStep({ step, number, expanded, onToggle, children }) {
+function MixerFormStep({ step, number, expanded, onToggle, onContinue, continueLabel, children }) {
   return (
     <section id={'mixer-fill-' + step.key} className="form-card accordion-card mixer-form-step" data-preview-section={step.key === 'branding' ? 'seller' : step.key === 'notes' ? 'payment' : step.key}>
       <button type="button" className="accordion-card-header" aria-expanded={expanded} onClick={onToggle}>
         <h4 className="card-title"><span className="accordion-step">{String(number).padStart(2, '0')}</span><Icon name={step.icon} size={16} /> {step.title}</h4>
         <span className={'accordion-chevron ' + (expanded ? 'is-open' : '')} aria-hidden="true">›</span>
       </button>
-      {expanded && <div className="accordion-card-body">{children}</div>}
+      {expanded && <div className="accordion-card-body">
+        {children}
+        <div className="invoice-step-actions mixer-step-actions">
+          <button type="button" className="chip cuPri" onClick={onContinue}>
+            {continueLabel} <Icon name="arrowRight" size={14} />
+          </button>
+        </div>
+      </div>}
     </section>
   )
 }
@@ -223,10 +230,6 @@ export default function TemplateMixer({
   const [cuExtras, setCuExtras] = useState(initialDetails.extras)
   const [hiddenSections, setHiddenSections] = useState(() => invoiceToEdit?.hiddenSections || {})
   const visibleMixerSteps = mixerSteps.filter(step => !step.optional || !hiddenSections[step.optional])
-  const activeMixerStepIndex = visibleMixerSteps.findIndex(step => step.key === fillStep)
-  const activeMixerStep = activeMixerStepIndex >= 0 ? visibleMixerSteps[activeMixerStepIndex] : null
-  const previousMixerStep = activeMixerStepIndex > 0 ? visibleMixerSteps[activeMixerStepIndex - 1] : null
-  const nextMixerStep = activeMixerStepIndex >= 0 ? visibleMixerSteps[activeMixerStepIndex + 1] : null
   const goToMixerStep = key => {
     setFillStep(key)
     requestAnimationFrame(() => document.getElementById('mixer-fill-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
@@ -235,22 +238,26 @@ export default function TemplateMixer({
     ? 'Add at least one product or service.'
     : cuItems.some(item => !item.itemType) ? 'Choose Product or Service for every item.'
       : cuItems.some(item => !String(item.desc || '').trim()) ? 'Enter a name or description for every item.' : ''
-  const continueFromActiveMixerStep = () => {
-    if (!activeMixerStep) return
-    if (activeMixerStep.key === 'items') {
+  const continueFromMixerStep = key => {
+    if (key === 'items') {
       const error = getMixerItemError()
       setFillStepError(error)
       if (error) return
     }
-    if (nextMixerStep) goToMixerStep(nextMixerStep.key)
+    const index = visibleMixerSteps.findIndex(step => step.key === key)
+    const nextStep = visibleMixerSteps[index + 1]
+    if (nextStep) goToMixerStep(nextStep.key)
     else document.querySelector('.cuBd-live-preview')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
   const renderMixerStep = (key, content) => {
     const index = visibleMixerSteps.findIndex(step => step.key === key)
     if (index < 0) return null
     const step = visibleMixerSteps[index]
+    const nextStep = visibleMixerSteps[index + 1]
     return <MixerFormStep step={step} number={index + 1} expanded={fillStep === key}
-      onToggle={() => setFillStep(current => current === key ? '' : key)}>{content}</MixerFormStep>
+      onToggle={() => setFillStep(current => current === key ? '' : key)}
+      onContinue={() => continueFromMixerStep(key)}
+      continueLabel={`Continue to ${nextStep?.title || 'invoice preview'}`}>{content}</MixerFormStep>
   }
   const handleMixerIndustryTypeChange = industryType => {
     const itemFieldsByIndustry = {
@@ -3032,16 +3039,17 @@ export default function TemplateMixer({
             {/* Modal Footer Controls */}
             <div className="cuFt" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div className="cuFt-actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <div className="mixer-wizard-nav" aria-label="Invoice form step navigation">
-                    {previousMixerStep && (
-                      <button type="button" className="chip" onClick={() => goToMixerStep(previousMixerStep.key)}>
-                        <Icon name="arrowLeft" size={14} /> Back
-                      </button>
-                    )}
-                    <button type="button" className="chip cuPri" onClick={continueFromActiveMixerStep} disabled={!activeMixerStep}>
-                      Continue to {nextMixerStep?.title || 'review below'} <Icon name="arrowRight" size={14} />
-                    </button>
-                </div>
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={handleDownloadPdf}
+                  disabled={pdfGenerating}
+                  title={pdfGenerating ? 'Generating PDF' : 'Download PDF'}
+                  aria-label="Download PDF"
+                  style={{ width: 38, height: 38, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name={pdfGenerating ? 'clock' : 'download'} size={16} />
+                </button>
                 <button
                     type="button"
                     className="chip"

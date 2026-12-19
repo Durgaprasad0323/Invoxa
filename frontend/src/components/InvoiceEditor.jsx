@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
 import InvoicePreview from './InvoicePreview'
-import TemplateMixer from './TemplateMixer'
 import { calculateInvoiceTotals, formatINR } from '../utils/calculations'
 import { getAvailableCustomerCredits, sumAvailableCustomerCredits } from '../utils/customerCredits'
 import { STAMPS, SIGS, INVOICE_THEME_PALETTES, INVOICE_RENDER_VERSION } from '../utils/engineRenderer'
@@ -50,13 +49,11 @@ export default function InvoiceEditor({
   onBack,
   onViewInvoices,
   onPrint,
-  originTab,
   onUpgrade,
   invoices = [],
   creditNotes = [],
   customers = [],
-  products = [],
-  businessProfile = {}
+  products = []
 }) {
   // Direct responsive invoice state for instant, lag-free typing
   const safeClone = (inv) => {
@@ -86,7 +83,6 @@ export default function InvoiceEditor({
 
   const [currentInvoice, setCurrentInvoice] = useState(() => safeClone(initialInvoice))
   const [showExamples, setShowExamples] = useState(showPreviewExamples)
-  const [editorMode, setEditorMode] = useState(originTab === 'templates' ? 'templates' : 'form')
   const [paymentEntry, setPaymentEntry] = useState({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
   const [activePreviewHighlight, setActivePreviewHighlight] = useState({ section: '', itemIndex: null })
 
@@ -99,29 +95,33 @@ export default function InvoiceEditor({
     })
   }
 
-  // History state for Undo / Redo / Revert
+  // Keep a short edit history for Undo and Redo.
   const historyRef = useRef([safeClone(initialInvoice)])
   const historyIndexRef = useRef(0)
+  const initialSnapshotRef = useRef(safeClone(initialInvoice))
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
   const historyTimeoutRef = useRef(null)
   const editorCanvasRef = useRef(null)
-  const itemsSectionRef = useRef(null)
-  const customerSectionRef = useRef(null)
-  const documentSectionRef = useRef(null)
 
   // Sync state if initialInvoice changes
   useEffect(() => {
     if (initialInvoice) {
+      if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current)
       const cloned = safeClone(initialInvoice)
       setCurrentInvoice(cloned)
       setPaymentEntry({ amount: '', date: localDateValue(), method: 'Bank Transfer' })
       historyRef.current = [cloned]
       historyIndexRef.current = 0
+      initialSnapshotRef.current = cloned
+      setCanUndo(false)
+      setCanRedo(false)
     }
   }, [initialInvoice?.id])
 
   // Always keep Split View as default
   const viewMode = 'split'
-  const [openSections, setOpenSections] = useState({ items: true, customer: false, document: false })
+  const [openSections, setOpenSections] = useState({ items: true, customer: false, document: false, seller: false, bankUpi: false, branding: false, notesTerms: false, design: false })
   const [lineStepError, setLineStepError] = useState('')
   const toggleSectionOpen = (key) => {
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
@@ -149,12 +149,6 @@ export default function InvoiceEditor({
     }))
   }
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.scrollTo({ top: 0, behavior: 'instant' })
-    const scrollContainer = document.querySelector('.swipe-content-body')
-    if (scrollContainer) scrollContainer.scrollTop = 0
-  }, [editorMode])
   const documentType = currentInvoice.docType === 'quote' || currentInvoice.docType === 'quotation' ? 'quote' : 'invoice'
   const documentTypeLabel = documentType === 'quote' ? 'Quotation' : 'Tax Invoice'
   const documentNumberLabel = documentType === 'quote' ? 'Quotation Number' : 'Invoice Number'
@@ -172,14 +166,35 @@ export default function InvoiceEditor({
     if (items.some(item => !String(item.description || '').trim())) return 'Enter a name or description for each item.'
     return ''
   }
-  const showInvoiceSection = (section, sectionRef) => {
-    setOpenSections(previous => ({ ...previous, items: section === 'items', customer: section === 'customer', document: section === 'document' }))
-    requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  const invoiceFormSteps = [
+    { key: 'items', title: 'Products & Services' },
+    { key: 'customer', title: 'Customer' },
+    { key: 'document', title: documentType === 'quote' ? 'Quotation Details' : 'Invoice Details' },
+    { key: 'seller', title: 'Business Details' },
+    ...(!hiddenSections.bankUpi ? [{ key: 'bankUpi', title: 'Bank & UPI Payment' }] : []),
+    ...(!hiddenSections.branding ? [{ key: 'branding', title: 'Branding & Signature' }] : []),
+    ...(!hiddenSections.notesTerms ? [{ key: 'notesTerms', title: 'Notes & Terms' }] : []),
+    { key: 'design', title: 'Design & Layout' }
+  ]
+  const invoiceStepContinueLabel = key => {
+    const index = invoiceFormSteps.findIndex(step => step.key === key)
+    return `Continue to ${invoiceFormSteps[index + 1]?.title || 'invoice preview'}`
   }
-  const continueToCustomer = () => {
-    const error = getLineStepError()
-    setLineStepError(error)
-    if (!error) showInvoiceSection('customer', customerSectionRef)
+  const continueInvoiceSection = key => {
+    if (key === 'items') {
+      const error = getLineStepError()
+      setLineStepError(error)
+      if (error) return
+    }
+    const currentStepIndex = invoiceFormSteps.findIndex(step => step.key === key)
+    const nextStep = invoiceFormSteps[currentStepIndex + 1]
+    if (nextStep) return openInvoiceSection(nextStep.key)
+    document.querySelector('.preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const openInvoiceSection = section => {
+    const closedSections = Object.fromEntries(['items', 'customer', 'document', 'seller', 'bankUpi', 'branding', 'notesTerms', 'design'].map(key => [key, key === section]))
+    setOpenSections(previous => ({ ...previous, ...closedSections }))
+    requestAnimationFrame(() => document.getElementById(`invoice-section-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   // Debounced history record to ensure typing NEVER loses focus or lags
@@ -191,7 +206,37 @@ export default function InvoiceEditor({
       if (sliced.length > 50) sliced.shift()
       historyRef.current = sliced
       historyIndexRef.current = sliced.length - 1
+      setCanUndo(historyIndexRef.current > 0)
+      setCanRedo(false)
     }, 450)
+  }
+
+  const handleUndo = () => {
+    if (historyIndexRef.current <= 0) return
+    historyIndexRef.current -= 1
+    setCurrentInvoice(safeClone(historyRef.current[historyIndexRef.current]))
+    setCanUndo(historyIndexRef.current > 0)
+    setCanRedo(true)
+  }
+
+  const handleRedo = () => {
+    if (historyIndexRef.current >= historyRef.current.length - 1) return
+    historyIndexRef.current += 1
+    setCurrentInvoice(safeClone(historyRef.current[historyIndexRef.current]))
+    setCanUndo(true)
+    setCanRedo(historyIndexRef.current < historyRef.current.length - 1)
+  }
+
+  const handleRevertToDraft = () => {
+    if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current)
+    const restoredInvoice = safeClone(initialSnapshotRef.current)
+    setCurrentInvoice(restoredInvoice)
+    historyRef.current = [restoredInvoice]
+    historyIndexRef.current = 0
+    setCanUndo(false)
+    setCanRedo(false)
+    setSaveToast('Changes reverted to the saved draft.')
+    setTimeout(() => setSaveToast(''), 3000)
   }
 
   // Handlers for fields
@@ -629,13 +674,13 @@ export default function InvoiceEditor({
     const itemError = getLineStepError()
     if (itemError) {
       setLineStepError(itemError)
-      showInvoiceSection('items', itemsSectionRef)
+      openInvoiceSection('items')
       setSaveToastTone('error')
       setSaveToast(itemError)
       return
     }
     if (!String(currentInvoice.client?.name || '').trim()) {
-      showInvoiceSection('customer', customerSectionRef)
+      openInvoiceSection('customer')
       setSaveToastTone('error')
       setSaveToast('Enter or select a customer before saving.')
       return
@@ -788,48 +833,35 @@ export default function InvoiceEditor({
           <div className="invoice-title-pill">
             <strong>{currentInvoice.invoiceNumber}</strong>
           </div>
-          <div className="view-toggle-group editor-mode-switch" role="tablist" aria-label="Invoice creator mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={editorMode === 'form'}
-              className={`view-btn ${editorMode === 'form' ? 'active' : ''}`}
-              onClick={() => setEditorMode('form')}
-            >
-              Form
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={editorMode === 'templates'}
-              className={`view-btn ${editorMode === 'templates' ? 'active' : ''}`}
-              onClick={() => setEditorMode('templates')}
-            >
-              Templates
-            </button>
-          </div>
         </div>
 
-        {editorMode === 'form' && (
-          <>
-            {/* Keep only the primary Save and PDF actions in the invoice form. */}
-            <div className="toolbar-right">
-              <button
-                type="button"
-                className="row-action-btn"
-                onClick={handlePrintDraft}
-                title={`Download ${documentTypeLabel} PDF / Print`}
-                aria-label="Download PDF"
-              >
-                <Icon name="printer" size={15} />
-              </button>
+        <div className="toolbar-history" aria-label="Invoice editing actions">
+          <button type="button" className="history-btn" onClick={handleUndo} disabled={!canUndo} title="Undo" aria-label="Undo">
+            <Icon name="undo" size={15} /> Undo
+          </button>
+          <button type="button" className="history-btn" onClick={handleRedo} disabled={!canRedo} title="Redo" aria-label="Redo">
+            <Icon name="redo" size={15} /> Redo
+          </button>
+          <button type="button" className="history-btn revert" onClick={handleRevertToDraft} title="Revert unsaved changes to the draft" aria-label="Revert to Draft">
+            <Icon name="clock" size={15} /> Revert to Draft
+          </button>
+        </div>
 
-              <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
-                {isSavingInvoice ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </>
-        )}
+        <div className="toolbar-right">
+          <button
+            type="button"
+            className="row-action-btn"
+            onClick={handlePrintDraft}
+            title={`Download ${documentTypeLabel} PDF / Print`}
+            aria-label="Download PDF"
+          >
+            <Icon name="printer" size={15} />
+          </button>
+
+          <button type="button" className="btn-primary-action" onClick={handleSaveInvoice} disabled={isSavingInvoice}>
+            {isSavingInvoice ? 'Saving…' : 'Save'}
+          </button>
+        </div>
       </div>
 
       {saveToast && (
@@ -838,39 +870,7 @@ export default function InvoiceEditor({
         </div>
       )}
 
-      {editorMode === 'templates' ? (
-        <div className="editor-embedded-templates">
-          <TemplateMixer
-            invoiceToEdit={currentInvoice}
-            showPreviewExamples={showExamples}
-            onClearEditInvoice={() => setEditorMode('form')}
-            onSaveInvoice={async invoice => {
-              const result = await onSave(invoice)
-              setShowExamples(false)
-              return result
-            }}
-            onStyleChange={(stylePatch) => {
-              setCurrentInvoice(prev => ({
-                ...prev,
-                ...stylePatch,
-                templateStyle: {
-                  ...(prev.templateStyle || {}),
-                  ...(stylePatch.templateStyle || {})
-                }
-              }))
-            }}
-            onNavigateToInvoices={(docType) => onViewInvoices?.({ docType: docType || documentType })}
-            isPro={isPro}
-            onUpgrade={onUpgrade}
-            businessProfile={businessProfile}
-            customers={customers}
-            products={products}
-            invoices={invoices}
-            creditNotes={creditNotes}
-          />
-        </div>
-      ) : (
-      /* Main Content Area */
+      {/* Main Content Area */}
       <div className={`editor-layout mode-${viewMode}`}>
         {/* LEFT: EDITABLE FORM */}
         {(viewMode === 'split' || viewMode === 'edit') && (
@@ -894,7 +894,7 @@ export default function InvoiceEditor({
               </div>
             )}
             {/* Products and services */}
-            <div ref={itemsSectionRef} className="form-card accordion-card" data-preview-section="items">
+            <div id="invoice-section-items" className="form-card accordion-card" data-preview-section="items">
               <div className="card-header-flex">
                 <button
                   type="button"
@@ -1008,14 +1008,14 @@ export default function InvoiceEditor({
                   </div>
                   {lineStepError && <p className="invoice-line-error" role="alert">{lineStepError}</p>}
                   <div className="invoice-step-actions">
-                    <button type="button" className="btn-primary-action" onClick={continueToCustomer}>Continue to customer</button>
+                    <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('items')}>{invoiceStepContinueLabel('items')}</button>
                   </div>
                 </div>
               )}
             </div>
 
             {/* Bill To (Customer Details) */}
-            <div ref={customerSectionRef} className="form-card accordion-card" data-preview-section="customer">
+            <div id="invoice-section-customer" className="form-card accordion-card" data-preview-section="customer">
               <button
                 type="button"
                 className="accordion-card-header"
@@ -1167,8 +1167,8 @@ export default function InvoiceEditor({
                 </div>
               )}
               <div className="invoice-step-actions">
-                <button type="button" className="btn-primary-action" onClick={() => showInvoiceSection('document', documentSectionRef)}>
-                  Continue to {documentType === 'quote' ? 'quotation' : 'invoice'} details
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('customer')}>
+                  {invoiceStepContinueLabel('customer')}
                 </button>
               </div>
                 </div>
@@ -1176,7 +1176,7 @@ export default function InvoiceEditor({
             </div>
 
             {/* Template & Status bar */}
-            <div ref={documentSectionRef} className="form-card accordion-card" data-preview-section="document">
+            <div id="invoice-section-document" className="form-card accordion-card" data-preview-section="document">
               <button
                 type="button"
                 className="accordion-card-header"
@@ -1427,12 +1427,17 @@ export default function InvoiceEditor({
                   </div>
                 </div>
               )}
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('document')}>
+                  {invoiceStepContinueLabel('document')}
+                </button>
+              </div>
                 </div>
               )}
             </div>
 
             {/* Bill From (Seller / Your Business Details) */}
-            <div className="form-card accordion-card" data-preview-section="seller">
+            <div id="invoice-section-seller" className="form-card accordion-card" data-preview-section="seller">
               <button
                 type="button"
                 className="accordion-card-header"
@@ -1513,13 +1518,18 @@ export default function InvoiceEditor({
                   />
                 </div>
               </div>
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('seller')}>
+                  {invoiceStepContinueLabel('seller')}
+                </button>
+              </div>
                 </div>
               )}
             </div>
 
             {/* Discount, Terms & Payment Details */}
             {!hiddenSections.bankUpi && (
-            <div className="form-card accordion-card" data-preview-section="payment">
+            <div id="invoice-section-bankUpi" className="form-card accordion-card" data-preview-section="payment">
               <div className="card-title-row">
                 <button
                   type="button"
@@ -1716,6 +1726,11 @@ export default function InvoiceEditor({
                   />
                 </div>
               </div>
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('bankUpi')}>
+                  {invoiceStepContinueLabel('bankUpi')}
+                </button>
+              </div>
                 </div>
               )}
             </div>
@@ -1723,7 +1738,7 @@ export default function InvoiceEditor({
 
             {/* Branding, Logo, Company Seal & Signature Card */}
             {!hiddenSections.branding && (
-            <div className="form-card accordion-card" data-preview-section="seller">
+            <div id="invoice-section-branding" className="form-card accordion-card" data-preview-section="seller">
               <div className="card-title-row">
                 <button
                   type="button"
@@ -1949,13 +1964,18 @@ export default function InvoiceEditor({
                   )}
                 </div>
               </div>
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('branding')}>
+                  {invoiceStepContinueLabel('branding')}
+                </button>
+              </div>
                 </div>
               )}
             </div>
             )}
 
             {!hiddenSections.notesTerms && (
-            <div className="form-card accordion-card" data-preview-section="payment">
+            <div id="invoice-section-notesTerms" className="form-card accordion-card" data-preview-section="payment">
               <div className="card-title-row">
                 <button
                   type="button"
@@ -1991,12 +2011,17 @@ export default function InvoiceEditor({
                   onChange={(e) => handleFieldChange(null, 'notes', e.target.value)}
                 />
               </div>
+              <div className="invoice-step-actions">
+                <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('notesTerms')}>
+                  {invoiceStepContinueLabel('notesTerms')}
+                </button>
+              </div>
                 </div>
               )}
             </div>
             )}
             {/* Design & Layout Accordion */}
-            <div className="form-card accordion-card" data-preview-section="document">
+            <div id="invoice-section-design" className="form-card accordion-card" data-preview-section="document">
               <button
                 type="button"
                 className="accordion-card-header"
@@ -2066,6 +2091,11 @@ export default function InvoiceEditor({
                       </select>
                     </div>
                   </div>
+                  <div className="invoice-step-actions">
+                    <button type="button" className="btn-primary-action" onClick={() => continueInvoiceSection('design')}>
+                      {invoiceStepContinueLabel('design')}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -2093,10 +2123,9 @@ export default function InvoiceEditor({
           </div>
         )}
       </div>
-      )}
 
       {/* Mobile Sticky Bottom Action Bar — only shows on mobile */}
-      {editorMode === 'form' && <div className="mobile-editor-action-bar">
+      <div className="mobile-editor-action-bar">
         <button
           type="button"
           className="meab-btn meab-wa"
@@ -2123,7 +2152,7 @@ export default function InvoiceEditor({
         >
           <Icon name="fileCheck" size={15} /> Save
         </button>
-      </div>}
+      </div>
       {savedInvoiceForView && (
         <div
           className="saved-invoice-modal-backdrop"

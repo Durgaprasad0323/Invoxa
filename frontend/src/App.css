@@ -9529,6 +9529,13 @@ code {
   padding: 4px !important;
   gap: 4px !important;
   border: 1px solid #E2E8F0 !important;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.template-mixer-view .tabs .tab {
+  flex: 0 0 auto;
 }
 
 .template-mixer-view .tab[aria-selected="true"] {
