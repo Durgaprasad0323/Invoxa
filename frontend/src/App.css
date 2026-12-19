@@ -10023,6 +10023,7 @@ body {
   .editor-wrapper .editor-panel { padding: 2px 8px 12px 2px; }
   .editor-wrapper .editor-layout.mode-split .preview-panel {
     position: static;
+    align-self: stretch;
     padding: 12px;
     border: 1px solid #dce4ed;
     border-radius: 12px;
@@ -10094,6 +10095,9 @@ body {
 
 /* In width view the preview panel itself scrolls, like the template preview. */
 @media (min-width: 961px) {
+  .editor-wrapper .editor-layout.mode-split {
+    grid-template-rows: minmax(0, 1fr);
+  }
   .editor-wrapper .editor-layout.mode-split .preview-panel.is-fit-width {
     overflow-y: auto;
     overflow-x: hidden;

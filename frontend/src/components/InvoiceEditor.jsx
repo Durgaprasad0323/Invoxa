@@ -78,14 +78,23 @@ function FittedInvoicePreview({ children, fitPage, activeSection, activeStep, it
   const [size, setSize] = useState({ width: 0, height: 0, contentHeight: 0 })
   const paperWidth = Math.min(size.width || 750, 750)
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const viewport = viewportRef.current
     const content = contentRef.current
     if (!viewport || !content) return
+    let frame = 0
     const measure = () => {
-      const next = { width: viewport.clientWidth, height: viewport.clientHeight, contentHeight: content.offsetHeight }
-      setSize(previous => previous.width === next.width && previous.height === next.height &&
-        previous.contentHeight === next.contentHeight ? previous : next)
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const next = {
+          width: viewport.clientWidth,
+          height: fitPage ? viewport.clientHeight : 0,
+          contentHeight: content.offsetHeight
+        }
+        setSize(previous => previous.width === next.width && previous.height === next.height &&
+          previous.contentHeight === next.contentHeight ? previous : next)
+      })
     }
     measure()
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
@@ -93,10 +102,11 @@ function FittedInvoicePreview({ children, fitPage, activeSection, activeStep, it
     observer?.observe(content)
     window.addEventListener('resize', measure)
     return () => {
+      if (frame) window.cancelAnimationFrame(frame)
       observer?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [paperWidth])
+  }, [fitPage])
 
   // Scroll only the preview pane when a form section is selected.
   useLayoutEffect(() => {
