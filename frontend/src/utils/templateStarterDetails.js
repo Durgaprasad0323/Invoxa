@@ -28,7 +28,7 @@ export const emptyIndustryParty = () => ({ label: '', name: '', address: '', gst
 export function getTemplateStarterDetails(style, industryId, profile = {}) {
   const secondParty = FORMATS[style.id]?.parties?.[1]
   const meta = (FORMATS[style.id]?.meta || []).filter(([label]) => !standardMeta.has(String(label).toLowerCase())).map(([label]) => [label, ''])
-  const items = [{ itemType: '', desc: '', hsn: '', qty: 1, sub: '', rate: 0, unit: 'nos', gst: 18 }]
+  const items = [{ itemType: '', desc: '', hsn: '', qty: 1, sub: '', rate: '', unit: '', gst: '' }]
   return {
     biz: profile.companyName || profile.name || '',
     city: joinAddress(profile),
