@@ -658,7 +658,9 @@ export function fmtOf(t) {
     ...(isIndustryDetailFieldActive("checkOutDate", t.industryType) && t.checkOutDate ? [["Check-out", t.checkOutDate]] : []),
     ...(isIndustryDetailFieldActive("guestCount", t.industryType) && t.guestCount ? [["Guests / Rooms", t.guestCount]] : []),
     ...(isIndustryDetailFieldActive("hallmarkNote", t.industryType) && t.hallmarkNote ? [["Hallmark / HUID", t.hallmarkNote]] : []),
-    ...filterIndustryMeta(t.industryMeta, t.industryType).filter(([label, value]) => label && value && !isIndustryDetailMetaLabel(label) && !/^(place of supply|reverse charge)$/i.test(String(label).trim())),
+    ...(t.preserveTemplateMeta
+      ? (Array.isArray(t.industryMeta) ? t.industryMeta : []).filter(([label, value]) => label && value && !/^(place of supply|reverse charge)$/i.test(String(label).trim()))
+      : filterIndustryMeta(t.industryMeta, t.industryType).filter(([label, value]) => label && value && !isIndustryDetailMetaLabel(label) && !/^(place of supply|reverse charge)$/i.test(String(label).trim()))),
     ["Reverse charge", t.rcm ? "Yes" : "No"]
   ];
 
@@ -676,8 +678,8 @@ export function fmtOf(t) {
   // Strip CA/template-specific metadata for custom businesses
   const customClean = isCustomBiz ? {
     ids: t.ids || (t.pan ? 'PAN ' + t.pan : ''),
-    desig: 'Authorised Signatory',
-    stampLbl: undefined,
+    desig: t.desig || 'Authorised Signatory',
+    stampLbl: t.preserveTemplateMeta ? (t.stampLbl || baseF.stampLbl) : undefined,
     social: undefined,
     web: undefined,
     refs: undefined
@@ -999,7 +1001,9 @@ export function invoxaInvoiceToEngineTemplate(inv) {
   const posCode = getGstStateCode(clientState, client.gstin);
 
   const isCustomBiz = !!(seller.name) && seller.name !== "Sharma Interiors" && seller.name !== "Iyer & Associates";
-  const templateKey = isCustomBiz ? "studio" : (tpl.id || inv.templateId || "studio");
+  const templateKey = tpl.preserveTemplateMeta
+    ? (tpl.id || inv.templateId || "studio")
+    : (isCustomBiz ? "studio" : (tpl.id || inv.templateId || "studio"));
 
   // Strip CA/domain-specific fields from tpl when this is a user's custom business
   const safeTpl = isCustomBiz ? {
@@ -1024,8 +1028,10 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     id: templateKey,
     isCustomInvoice: true,
     industryType: inv.industryType || tpl.industryType || 'standard',
-    industryMeta: filterIndustryMeta(tpl.industryMeta, inv.industryType || tpl.industryType || 'standard'),
-    industryParty: tpl.industryParty && isIndustryMetaVisible(tpl.industryParty.label, inv.industryType || tpl.industryType || 'standard') ? tpl.industryParty : null,
+    industryMeta: tpl.preserveTemplateMeta && Array.isArray(tpl.industryMeta)
+      ? tpl.industryMeta
+      : filterIndustryMeta(tpl.industryMeta, inv.industryType || tpl.industryType || 'standard'),
+    industryParty: tpl.industryParty && (tpl.preserveTemplateMeta || isIndustryMetaVisible(tpl.industryParty.label, inv.industryType || tpl.industryType || 'standard')) ? tpl.industryParty : null,
     docType: inv.docType === 'quotation' ? 'quote' : (inv.docType || 'invoice'),
     rcm: Boolean(inv.rcm) && !['quote', 'quotation', 'estimate'].includes(String(inv.docType || '').toLowerCase()),
     showUpiDetails,
@@ -1043,7 +1049,8 @@ export function invoxaInvoiceToEngineTemplate(inv) {
     seal: hidden.branding ? false : (inv.verifiedSeal !== undefined ? inv.verifiedSeal : (tpl.seal !== undefined ? tpl.seal : true)),
     hideSignature: Boolean(hidden.branding),
     hideNotes: Boolean(hidden.notesTerms),
-    ids: seller.pan ? "PAN " + seller.pan : "",
+    ids: (seller.registrationDetails || seller.pan) ? (seller.registrationDetails || "PAN " + seller.pan) : "",
+    desig: seller.designation || safeTpl.desig || "Authorised Signatory",
     city: [seller.address, seller.city, seller.state, seller.pincode].filter(Boolean).join(", "),
     gstin: seller.gstin || "",
     pos: posCode ? `${clientState} (${posCode})` : clientState,

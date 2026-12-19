@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
   STYLES,
+  FORMATS,
   INDUSTRIES,
   LAYOUTS,
   ARTS,
@@ -462,7 +463,7 @@ export default function TemplateMixer({
     const sourceChanged = invoiceSourceRef.current !== invoiceSourceId
     if (invoiceSourceRef.current !== invoiceSourceId) {
       invoiceSourceRef.current = invoiceSourceId
-      setIndustryStarterHasBeenApplied(false)
+      setIndustryStarterHasBeenApplied(Boolean(invoiceToEdit?.templateStyle?.preserveTemplateMeta))
       setSavedInvoiceOverride(null)
       setCuPaymentAmount('')
       setCuPaymentDate(localDateValue())
@@ -524,7 +525,9 @@ export default function TemplateMixer({
         : splitTemplateAddress(bizCity))
       setCuSellerContact({
         phone: inv.seller?.phone ?? businessProfile.phone ?? '', email: inv.seller?.email ?? businessProfile.email ?? '',
-        pan: inv.seller?.pan ?? businessProfile.pan ?? '', pincode: inv.seller?.pincode ?? businessProfile.pincode ?? ''
+        pan: inv.seller?.pan ?? businessProfile.pan ?? '', pincode: inv.seller?.pincode ?? businessProfile.pincode ?? '',
+        registrationDetails: inv.seller?.registrationDetails ?? s.ids ?? '',
+        designation: inv.seller?.designation ?? s.desig ?? ''
       })
       setCuBranch(inv.paymentDetails?.branch ?? businessProfile.branch ?? s.bank?.[3] ?? '')
       setCuGstin(bizGstin)
@@ -938,8 +941,10 @@ export default function TemplateMixer({
     ack: undefined
   } : (invoiceToEdit?.templateStyle || {})
 
-  const visibleIndustryMeta = filterIndustryMeta(cuIndustryMeta, cuIndustryType)
-  const visibleIndustryParty = isIndustryMetaVisible(cuIndustryParty.label, cuIndustryType)
+  const visibleIndustryMeta = industryStarterHasBeenApplied
+    ? cuIndustryMeta
+    : filterIndustryMeta(cuIndustryMeta, cuIndustryType)
+  const visibleIndustryParty = (industryStarterHasBeenApplied || isIndustryMetaVisible(cuIndustryParty.label, cuIndustryType))
     ? cuIndustryParty
     : emptyIndustryParty()
   const getIndustryDetail = key => {
@@ -972,7 +977,8 @@ export default function TemplateMixer({
     sign: cuSign.trim(),
     phone: cuSellerContact.phone,
     email: cuSellerContact.email,
-    ids: cuSellerContact.pan ? `PAN ${cuSellerContact.pan}` : '',
+    ids: cuSellerContact.registrationDetails || (cuSellerContact.pan ? `PAN ${cuSellerContact.pan}` : ''),
+    desig: cuSellerContact.designation || 'Authorised Signatory',
     client: cuClient.trim(),
     ccity: hiddenSections.customerDetails ? '' : cuCcity.trim(),
     clientPincode: hiddenSections.customerDetails ? '' : cuClientPincode.trim(),
@@ -1169,6 +1175,142 @@ export default function TemplateMixer({
         setCuNo(generatedNo)
       }
     }
+  }
+
+  const loadSelectedTemplateDetails = (indId) => {
+    const industry = INDUSTRIES.find(item => item.id === indId)
+    const style = STYLES.find(item => item.id === industry?.s)
+    if (!industry || !style) return
+
+    const format = FORMATS[style.id] || {}
+    const industryType = templateIndustryProfile(industry.id)
+    const sampleRows = style.items?.length
+      ? style.items
+      : (format.rows || []).map(row => [row.desc, row.hsn, row.qty, row.rate, row.unit, row.gst, row.sub])
+    const rawMeta = format.meta || []
+    const activeDetailKeys = industryFieldKeys[industryType] || []
+    const mappedExtras = emptyTemplateExtras()
+    let poReference = ''
+    const meta = rawMeta.filter(([label, value]) => {
+      const text = String(label || '').trim()
+      if (/^(place of supply|reverse charge)$/i.test(text)) return false
+      if (/\bpo\b|purchase order|reference/i.test(text)) {
+        poReference ||= value || ''
+        return false
+      }
+      const matchingKey = Object.keys(templateExtraLabels).find(key =>
+        activeDetailKeys.includes(key) && industryMetaMatchesField(text, key)
+      )
+      if (matchingKey) {
+        mappedExtras[matchingKey] ||= value || ''
+        return false
+      }
+      return true
+    })
+    const firstParty = format.parties?.[0]
+    const secondParty = format.parties?.[1]
+    const hasShipToParty = /ship\s*to/i.test(secondParty?.h || '')
+    const sellerAddress = splitTemplateAddress(style.city)
+    const clientAddress = splitTemplateAddress(firstParty?.a || style.ccity)
+    if (!clientAddress.state && firstParty?.s) clientAddress.state = firstParty.s
+    const placeOfSupply = rawMeta.find(([label]) => /^place of supply$/i.test(String(label || '').trim()))?.[1] || style.pos || ''
+    const today = localDateValue()
+    const normalizedState = value => String(value || '').replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase()
+    const sellerState = normalizedState(sellerAddress.state)
+    const buyerState = normalizedState(clientAddress.state || placeOfSupply)
+    const isInterState = sellerState && buyerState ? sellerState !== buyerState : style.intra === false
+    const duplicateReference = rawMeta.some(([label]) => /purchase order|\bpo\b|reference|work order|ra bill|booking|matter ref|job card|client id/i.test(String(label || '')))
+    const reverseCharge = rawMeta.find(([label]) => /^reverse charge$/i.test(String(label || '').trim()))?.[1]
+    const pan = String(format.ids || '').match(/\bPAN\s*[:\-]?\s*([A-Z0-9]{10})\b/i)?.[1] || ''
+
+    // Keep the selected template's sample invoice consistent in the form and live preview.
+    // Users are told to replace sample details before saving.
+    setCuBiz(style.biz || '')
+    setCuCity(joinTemplateAddress(sellerAddress))
+    setCuSellerAddress(sellerAddress)
+    setCuSellerContact({
+      phone: style.phone || '',
+      email: style.email || '',
+      pan,
+      pincode: '',
+      registrationDetails: format.ids || '',
+      designation: format.desig || ''
+    })
+    setCuGstin(style.gstin || '')
+    setCuSign(style.sign || '')
+    setCuClient(firstParty?.n || style.client || '')
+    setCuCustomerId('')
+    setCuCcity(firstParty?.a || style.ccity || '')
+    setCuClientAddress(clientAddress)
+    setCuCg(firstParty?.g || style.cg || '')
+    setCuClientPhone(firstParty?.phone || '')
+    setCuClientEmail(firstParty?.email || '')
+    setCuClientPincode(firstParty?.pincode || '')
+    setCuPos(placeOfSupply || firstParty?.s || '')
+    setCuInter(isInterState)
+    setCuRcm(Boolean(style.rcm || format.rcm || /^yes$/i.test(String(reverseCharge || '').trim())))
+    setCuDate(today)
+    setCuDue(customerDueDate(today, '15 days'))
+    setCuExtras({
+      ...emptyTemplateExtras(),
+      ...mappedExtras,
+      po: poReference || (duplicateReference ? '' : (style.po || '')),
+      ship: hasShipToParty ? '' : (mappedExtras.ship || style.ship || ''),
+      eway: mappedExtras.eway || style.eway || '',
+      veh: mappedExtras.veh || style.veh || '',
+      siteName: mappedExtras.siteName || style.siteName || '',
+      workOrderNo: mappedExtras.workOrderNo || style.workOrderNo || '',
+      licenseNo: mappedExtras.licenseNo || style.licenseNo || '',
+      checkInDate: mappedExtras.checkInDate || style.checkInDate || '',
+      checkOutDate: mappedExtras.checkOutDate || style.checkOutDate || '',
+      guestCount: mappedExtras.guestCount || style.guestCount || '',
+      hallmarkNote: mappedExtras.hallmarkNote || style.hallmarkNote || ''
+    })
+    setCuIndustryType(industryType)
+    setCuIndustryMeta(meta)
+    setCuIndustryParty(secondParty ? {
+      label: secondParty.h || '',
+      name: secondParty.n || '',
+      address: secondParty.a || '',
+      gstin: secondParty.g || '',
+      state: secondParty.s || ''
+    } : emptyIndustryParty())
+    setCuItems(sampleRows.map((row, index) => {
+      const hsn = String(row[1] || '')
+      const formatRow = format.rows?.[index]
+      return {
+        productId: '',
+        itemType: /^99/.test(hsn) ? 'service' : 'product',
+        desc: row[0] || '',
+        sub: row[6] || formatRow?.sub || '',
+        industry: industryType,
+        hsn,
+        qty: row[2] ?? 1,
+        rate: row[3] ?? 0,
+        unit: row[4] || 'nos',
+        gst: row[5] ?? formatRow?.gst ?? style.gst ?? 18,
+        ...(style.itemExtras?.[index] || {})
+      }
+    }))
+    setCuBank(style.bank?.[0] || '')
+    setCuAc(style.bank?.[1] || '')
+    setCuIfsc(style.bank?.[2] || '')
+    setCuBranch(style.bank?.[3] || '')
+    setCuUpi(style.upi || '')
+    setUpiQrUrl(style.qrImg || null)
+    setReviewQrUrl(style.reviewQrImg || null)
+    setLogoImgUrl(style.logoImg || null)
+    setSigImgData(style.sigImg || null)
+    setCuAdv(style.adv ?? format.adv ?? 0)
+    setCuDiscount(style.disc ?? 0)
+    setCuNotes((format.notes || style.notes || []).join('\n'))
+    setCuTerms(style.terms || '')
+    setCuCreditApplied(0)
+    setCuPaymentAmount('')
+    setCuPaymentDate(localDateValue())
+    setCuPaymentMethod('Bank Transfer')
+    setHiddenSections({})
+    setCustomPreviewHtml(null)
   }
 
   // Upload Logo & Auto Extract 6 Palettes
@@ -1468,6 +1610,8 @@ export default function TemplateMixer({
         name: s.biz || '',
         gstin: invGstin,
         pan: cuSellerContact.pan || (invGstin.length >= 12 ? invGstin.substring(2, 12) : ''),
+        registrationDetails: cuSellerContact.registrationDetails || '',
+        designation: cuSellerContact.designation || '',
         address: sellerGeo.address,
         city: sellerGeo.city,
         state: sellerGeo.state,
@@ -1620,8 +1764,9 @@ export default function TemplateMixer({
                 type="button"
                 className="tm-template-gallery-card"
                 onClick={() => {
-                  handleApplyIndustry(industry.id)
-                  setExamplesEnabled(true)
+                  handleApplyIndustry(industry.id, true)
+                  loadSelectedTemplateDetails(industry.id)
+                  setExamplesEnabled(false)
                   setShowTemplateGallery(false)
                   setShowTemplatePreview(true)
                 }}
@@ -2502,8 +2647,8 @@ export default function TemplateMixer({
             {/* STEP 1: Form Fields */}
             <div className="cuBd cuBd-form" key="cu-modal-step-1">
                 <div className="cuBd-form-layout">
-                  <div className="cuBd-form-fields">
-                    {!invoiceToEdit && <p className="invoice-payment-status-help">Starter details are editable examples. Review the customer, items and tax rates before saving.</p>}
+                <div className="cuBd-form-fields">
+                  {!invoiceToEdit && <p className="invoice-payment-status-help">This template starts with editable example details and items. Replace the sample customer, business, tax and payment details with your own before saving.</p>}
                     {MIXER_OPTIONAL_SECTIONS.some(sec => hiddenSections[sec.key]) && (
                       <div className="removed-sections-bar" style={{ marginBottom: 14 }}>
                         <span className="removed-sections-label">Removed from invoice:</span>
@@ -2770,7 +2915,7 @@ export default function TemplateMixer({
                     <div key={key} data-preview-section="seller"><label>{label}</label>
                       <input value={cuSellerAddress[key] || ''} onChange={e => changeSellerAddress(key, e.target.value)} /></div>
                   ))}
-                  {Object.entries({ phone: 'Business Phone', email: 'Business Email', pan: 'Business PAN', pincode: 'Business Pincode' }).map(([key, label]) => (
+                  {Object.entries({ phone: 'Business Phone', email: 'Business Email', pan: 'Business PAN', pincode: 'Business Pincode', registrationDetails: 'Business registration / licence details', designation: 'Signatory title / role' }).map(([key, label]) => (
                     <div key={key} data-preview-section="seller"><label>{label}</label>
                       <input type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} value={cuSellerContact[key] || ''}
                         onChange={e => setCuSellerContact(prev => ({ ...prev, [key]: e.target.value }))} /></div>
